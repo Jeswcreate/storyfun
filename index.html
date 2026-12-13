@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111213">
+  <title>StoryFun · 互动短片</title>
+  <link rel="icon" type="image/png" href="assets/storyfun-logo.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="token-detail.css">
+  <link rel="stylesheet" href="production.css">
+  <link rel="stylesheet" href="community.css">
+  <script defer src="story.js"></script>
+  <script defer src="wallet.js"></script>
+  <script defer src="token-detail.js"></script>
+  <script defer src="catalog.js"></script>
+  <script defer src="viewer.js"></script>
+  <script defer src="collaboration.js"></script>
+  <script defer src="election.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="production.js"></script>
+  <script defer src="create.js"></script>
+  <script defer src="community.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到内容</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="#watch" data-route aria-label="StoryFun，返回首页">
+        <img src="assets/storyfun-logo.png" alt="" width="52" height="52">
+        <strong>StoryFun</strong>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a id="nav-home" href="#watch" data-route aria-current="true">首页</a>
+        <a id="nav-stories" href="#studio" data-route>故事中心</a>
+      </nav>
+      <div class="header-actions">
+        <div class="header-create">
+          <button id="create-story" class="wallet-entry create-story-button" type="button" aria-label="创建故事" aria-expanded="false" aria-controls="create-story-options">
+            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>创建故事</span><svg class="icon create-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="create-story-options" id="create-story-options" hidden>
+            <a href="#create" data-route>创建项目</a>
+            <button type="button" id="create-story-node">创建故事节点</button>
+          </div>
+        </div>
+        <div id="header-wallet" class="header-wallet"></div>
+      </div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <dialog id="sheet"></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

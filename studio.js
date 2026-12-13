@@ -1,0 +1,569 @@
+"use strict";
+
+const nodeMeta = {
+  opening: { type: "开场", icon: "film" },
+  choice: { type: "选择节点", icon: "branch" },
+  "train-choice": { type: "选择节点", icon: "branch" },
+  "office-choice": { type: "选择节点", icon: "branch" },
+  a: { type: "结局 A", icon: "flag" },
+  b: { type: "结局 B", icon: "flag" },
+  c: { type: "结局 C", icon: "flag" },
+  d: { type: "结局 D", icon: "flag" }
+};
+
+function storyNodeMeta(id) {
+  return nodeMeta[id] ?? { type: "新增节点", icon: "branch" };
+}
+
+function appendStoryNode(draft, parent) {
+  const prefix = parent ? "branch-" : "node-";
+  let sequence = 1;
+  while (Object.hasOwn(draft, prefix + sequence)) sequence++;
+  const id = prefix + sequence;
+  draft[id] = { title: "", asset: "", creator: demoWallet.address, ...(parent ? { parent } : { standalone: true }) };
+  return id;
+}
+
+const expandedDesktopNodes = {
+  opening: [138, 328], choice: [424, 328],
+  "train-choice": [710, 166], "office-choice": [710, 486],
+  a: [996, 88], c: [996, 245], b: [996, 407], d: [996, 565]
+};
+
+const expandedMobileNodes = {
+  opening: [210, 77], choice: [210, 249],
+  "train-choice": [105, 427], "office-choice": [315, 427],
+  a: [105, 617], c: [105, 798], b: [315, 617], d: [315, 798]
+};
+
+const compactDesktopNodes = { opening: [153, 260], choice: [480, 260], a: [806, 130], b: [806, 390] };
+const compactMobileNodes = { opening: [210, 88], choice: [210, 291], a: [101, 530], b: [319, 530] };
+
+function graphLayout(width, height, graphWidth, graphHeight, zoom, inset, fitHeight = true) {
+  const margin = 20;
+  const fit = Math.min(1, (width - 2 * margin) / graphWidth, fitHeight ? (height - 2 * margin) / graphHeight : 1);
+  const scale = fit * zoom / 100;
+  const extentWidth = Math.ceil(Math.max(width, graphWidth * scale + 2 * margin + inset));
+  const extentHeight = Math.ceil(Math.max(height, graphHeight * scale + 2 * margin));
+  return { scale, extentWidth, extentHeight, centerX: (extentWidth - inset) / 2, centerY: extentHeight / 2, inset };
+}
+
+function renderStudio(main, state) {
+  const { film } = state;
+  const access = projectEditAccess(film);
+  const { canEdit } = access;
+  const browsing = !activeCrewRole(state);
+  const canChangeStory = teamPermission(film, state.team, "script", "video");
+  const hasPreview = !film.localProject && !film.preproduction;
+  const mediaAssets = film.assets;
+  const abort = new AbortController();
+  let selected = null;
+  let zoom = state.zoom ?? 100;
+  let layout;
+  const draft = canEdit ? state.draft : state.saved;
+  const choices = storyChoiceIds(draft);
+  const endings = storyEndingIds(draft);
+  const addedBranches = Object.keys(draft).filter((id) => draft[id].parent === "a");
+  const standaloneNodes = Object.keys(draft).filter((id) => draft[id].standalone);
+  const expanded = choices.length > 1;
+  const customLayout = expanded || film.localProject || standaloneNodes.length > 0;
+  const showBranchCreate = expanded && film.id === "after-last-train";
+  main.innerHTML = `
+    <div class="studio-page page">
+      ${detailBar("studio-list", "返回项目列表", "项目详情")}
+      <div class="studio-heading">
+        <div>
+          <h1>${htmlText(film.title)}</h1>
+          <p>${icon("branch")}协作工作区${film.preproduction ? " · 剧情草稿" : ""}</p>
+          ${film.localProject ? `<p class="studio-project-synopsis">${htmlText(film.synopsis)}</p>` : ""}
+          ${renderProjectAccess(access)}
+        </div>
+        <div class="actions">
+          ${crewControls(state, "collab")}
+          <button id="save-story" class="button outline" type="button"${canChangeStory ? "" : " disabled"}>${icon("save")}保存更改</button>
+          ${hasPreview ? `<button id="preview" class="button primary" type="button">${icon("play")}预览作品</button>` : ""}
+        </div>
+      </div>
+      ${crewToolbar(state)}
+      <section class="studio-panel canvas-panel" aria-labelledby="canvas-title">
+        <div class="panel-heading">
+          <h2 id="canvas-title">${icon("branch")}剧情分支</h2>
+          <div class="canvas-meta">
+            <span id="save-status" role="status"></span>
+            <span class="canvas-count">${Object.keys(draft).length} 个节点</span>
+          </div>
+        </div>
+        <div class="workspace${expanded ? " expanded-story" : ""}">
+          <div class="canvas-window" tabindex="0" aria-label="剧情分支画布">
+            <div class="graph-extent"><div class="graph${customLayout ? " graph-multi" : ""}" id="graph"></div></div>
+          </div>
+          <div class="zoom-controls" aria-label="画布缩放">
+            <button class="icon-button" type="button" id="zoom-out" aria-label="缩小画布">${icon("minus")}</button>
+            <button type="button" id="zoom-reset" aria-label="重置画布缩放">100%</button>
+            <button class="icon-button" type="button" id="zoom-in" aria-label="放大画布">${icon("plus")}</button>
+          </div>
+          <span class="canvas-summary">${choices.length} 个选择 · ${endings.length} 个结局</span>
+          ${showBranchCreate ? `<span class="branch-cost-tooltip" id="branch-create-cost" role="tooltip" hidden>消费 100,000 $${access.symbol} 创建一个剧情分支</span>` : ""}
+          <aside class="inspector" id="inspector" aria-labelledby="inspector-title" hidden>
+            <div class="panel-heading">
+              <h2 id="inspector-title" tabindex="-1">${icon(browsing ? "lock" : "sliders")}${browsing ? "节点详情 · 只读" : "节点设置"}</h2>
+              <button class="icon-button" id="close-inspector" type="button" aria-label="关闭节点设置">${icon("close")}</button>
+            </div>
+            <form id="node-form"></form>
+          </aside>
+        </div>
+      </section>
+      <footer class="site-footer"><span>StoryFun</span><span>互动短片编辑台</span></footer>
+    </div>`;
+  const refreshRole = () => renderPage(activePage, true, selected);
+  bindCrewToolbar(main, state, null, refreshRole);
+  const workspace = main.querySelector(".workspace");
+  const canvas = main.querySelector(".canvas-window");
+  const extent = main.querySelector(".graph-extent");
+  const graph = main.querySelector("#graph");
+  const inspector = main.querySelector("#inspector");
+  const form = main.querySelector("#node-form");
+  const save = main.querySelector("#save-story");
+  const status = main.querySelector("#save-status");
+  const nodeCount = main.querySelector(".canvas-count");
+  const reset = main.querySelector("#zoom-reset");
+  const zoomOut = main.querySelector("#zoom-out");
+  const zoomIn = main.querySelector("#zoom-in");
+  const branchCost = showBranchCreate ? main.querySelector("#branch-create-cost") : null;
+  let branchCreateButton;
+
+  function positionBranchCost() {
+    const canvasBounds = workspace.getBoundingClientRect();
+    const buttonBounds = branchCreateButton.getBoundingClientRect();
+    if (buttonBounds.bottom < canvasBounds.top || buttonBounds.top > canvasBounds.bottom ||
+        buttonBounds.right < canvasBounds.left || buttonBounds.left > canvasBounds.right) {
+      branchCost.hidden = true;
+      return;
+    }
+
+    const gap = 8;
+    const after = buttonBounds.right - canvasBounds.left + gap;
+    const before = buttonBounds.left - canvasBounds.left - branchCost.offsetWidth - gap;
+    const left = after + branchCost.offsetWidth <= canvasBounds.width - gap ? after : Math.max(gap, before);
+    const center = buttonBounds.top - canvasBounds.top + (buttonBounds.height - branchCost.offsetHeight) / 2;
+    const top = Math.max(gap, Math.min(center, canvasBounds.height - branchCost.offsetHeight - gap));
+    branchCost.style.left = left + "px";
+    branchCost.style.top = top + "px";
+  }
+
+  function bindBranchCreate() {
+    branchCreateButton = graph.querySelector("#branch-create");
+    branchCost.hidden = true;
+    function showCost() {
+      branchCost.hidden = false;
+      positionBranchCost();
+    }
+    branchCreateButton.onpointerenter = (event) => { if (event.pointerType !== "touch") showCost(); };
+    branchCreateButton.onpointerleave = (event) => {
+      if (event.pointerType !== "touch" && !branchCreateButton.matches(":focus-visible")) branchCost.hidden = true;
+    };
+    branchCreateButton.onfocus = showCost;
+    branchCreateButton.onblur = () => { branchCost.hidden = true; };
+    branchCreateButton.onclick = () => {
+      if (!teamPermission(film, state.team, "script", "video")) {
+        branchCost.hidden = true;
+        showCrewRoles(state, {
+          allowed: ["script", "video"], reason: "选择编剧或 AI 导演即可继续创建分支。",
+          done: () => {
+            if (teamPermission(film, state.team, "script", "video")) {
+              renderPage(activePage, true, appendStoryNode(draft, "a"));
+            }
+          }
+        });
+        return;
+      }
+
+      const id = appendStoryNode(draft, "a");
+      addedBranches.push(id);
+      drawGraph();
+      resizeGraph(true);
+      updateDirty();
+      selectNode(id);
+      form.elements.title.focus({ preventScroll: true });
+    };
+  }
+
+  function resizeGraph(keepCenter = false) {
+    const width = canvas.offsetWidth;
+    const height = canvas.offsetHeight;
+    if (width <= 40 || height <= 40) return;
+    const inset = inspector.hidden ? 0 : parseFloat(getComputedStyle(workspace).getPropertyValue("--inspector-inset")) || 0;
+    const verticalGraph = (customLayout && graph.offsetWidth === 420) || standaloneNodes.length > 0;
+    const focusX = keepCenter && layout
+      ? (canvas.scrollLeft + (canvas.clientWidth - layout.inset) / 2 - layout.centerX) / layout.scale : 0;
+    const focusY = keepCenter && layout
+      ? (canvas.scrollTop + canvas.clientHeight / 2 - layout.centerY) / layout.scale : 0;
+    layout = graphLayout(width, height, graph.offsetWidth, graph.offsetHeight, zoom, inset, !verticalGraph);
+    extent.style.width = layout.extentWidth + "px";
+    extent.style.height = layout.extentHeight + "px";
+    graph.style.left = layout.centerX + "px";
+    graph.style.top = layout.centerY + "px";
+    graph.style.setProperty("--graph-scale", layout.scale);
+    canvas.scrollLeft = layout.centerX + focusX * layout.scale - (canvas.clientWidth - inset) / 2;
+    canvas.scrollTop = verticalGraph && !keepCenter ? 0 : layout.centerY + focusY * layout.scale - canvas.clientHeight / 2;
+    if (branchCost && !branchCost.hidden) positionBranchCost();
+  }
+
+  function setZoom(value, keepCenter = true) {
+    zoom = value;
+    state.onZoom(value);
+    reset.textContent = value + "%";
+    reset.setAttribute("aria-label", "当前缩放 " + value + "%，重置为 100%");
+    zoomOut.disabled = value === 50;
+    zoomIn.disabled = value === 200;
+    resizeGraph(keepCenter);
+  }
+
+  function expandedPosition(id, mobile) {
+    const index = addedBranches.indexOf(id);
+    if (index >= 0) return mobile ? [105, 970 + index * 157] : [1276, 88 + index * 157];
+    return (mobile ? expandedMobileNodes : expandedDesktopNodes)[id];
+  }
+
+  function graphPosition(id) {
+    if (!customLayout) return "";
+    function position(mobile) {
+      const index = standaloneNodes.indexOf(id);
+      if (index >= 0) {
+        const columns = mobile ? 2 : 3;
+        const top = film.localProject ? 0 : baseGraphSize(mobile)[1];
+        return [(mobile ? 105 : 153) + (index % columns) * (mobile ? 210 : 286), top + 88 + Math.floor(index / columns) * 157];
+      }
+      if (expanded) return expandedPosition(id, mobile);
+      return (mobile ? compactMobileNodes : compactDesktopNodes)[id];
+    }
+    const [desktopX, desktopY] = position(false);
+    const [mobileX, mobileY] = position(true);
+    return ` style="--desktop-x:${desktopX}px;--desktop-y:${desktopY}px;--mobile-x:${mobileX}px;--mobile-y:${mobileY}px"`;
+  }
+
+  function expandedCanvasSize(mobile) {
+    const count = addedBranches.length;
+    if (mobile) return [420, count ? 1060 + (count - 1) * 157 : 900];
+    return [count ? 1410 : 1152, Math.max(656, 178 + (count - 1) * 157)];
+  }
+
+  function baseGraphSize(mobile) {
+    return expanded ? expandedCanvasSize(mobile) : mobile ? [420, 624] : [960, 520];
+  }
+
+  function graphSize(mobile) {
+    const [width, baseHeight] = baseGraphSize(mobile);
+    const extraHeight = Math.ceil(standaloneNodes.length / (mobile ? 2 : 3)) * 157;
+    return [width, film.localProject ? Math.max(260, extraHeight + 32) : baseHeight + extraHeight];
+  }
+
+  function card(id) {
+    const node = draft[id];
+    const meta = storyNodeMeta(id);
+    const asset = mediaAssets[node.asset];
+    const poster = asset?.poster ?? film.cover;
+    const stage = state.team.data.nodes[id]?.stage;
+    const versions = (state.production[id]?.versions.length ?? 0) + (asset && !state.elections[id]?.current ? 1 : 0);
+    const versionLabel = versions > 1 ? `<span class="stage-label node-version-count">${versions} 个版本</span>` : "";
+    return `
+      <a class="node-card node-${id} ${selected === id ? "selected" : ""}" href="${productionHash(film, id)}" data-route data-node="${id}"${graphPosition(id)}>
+        <span class="node-kind">${icon(meta.icon)}${meta.type}${stage ? `<span class="stage-label" data-stage="${stage}">${nodeStages[stage].label}</span>` : versionLabel}</span>
+        <span class="node-visual">
+          ${(node.parent || node.standalone) && !asset ? `<span class="node-placeholder">${icon("film")}等待选片</span>` : `<img src="${poster}" alt="">`}
+          ${asset ? '<span class="current-branch-label node-current-branch">当前分支视频</span><span class="node-duration">' + mediaTime(asset.duration) + '</span>' : ""}
+        </span>
+        <span class="node-info">
+          <strong data-card-title>${htmlText(node.title || "未命名节点")}</strong>
+          ${node.options
+            ? '<span class="node-options">' + node.options.map((option, index) => '<span><b>' + optionLetter(index) + '</b><span data-card-option="' + index + '">' + htmlText(option.label || "未命名选项") + '</span></span>').join("") + '</span>'
+            : ""}
+        </span>
+      </a>`;
+  }
+
+  function connectionLabels() {
+    return endings.map((id) => `<span class="edge-label edge-${id}" aria-hidden="true">${optionLetter(draft.choice.options.findIndex((option) => option.target === id))}</span>`).join("");
+  }
+
+  function expandedWires(mobile) {
+    const links = [["opening", "choice"], ...choices.flatMap((id) => draft[id].options.map(({ target }) => [id, target])),
+      ...addedBranches.map((id) => [draft[id].parent, id])];
+    const paths = links.map(([from, to]) => {
+      const [fromX, fromY] = expandedPosition(from, mobile);
+      const [toX, toY] = expandedPosition(to, mobile);
+      const added = Boolean(draft[to].parent);
+      if (!mobile) {
+        const start = fromX + 109;
+        const end = toX - 109;
+        const middle = (start + end) / 2;
+        return `<path${added ? ' class="branch-draft-wire"' : ""} d="M${start} ${fromY} C${middle} ${fromY} ${middle} ${toY} ${end} ${toY}"/>`;
+      }
+      if (added) return `<path class="branch-draft-wire" d="M${fromX - 88} ${fromY} H8 V${toY} H${toX - 88}"/>`;
+      const start = fromY + (draft[from].options ? 88 : 64);
+      const end = toY - (draft[to].options ? 88 : 64);
+      if (to === "c" || to === "d") {
+        const side = toX < 210 ? 8 : 412;
+        const turn = (start + expandedMobileNodes.a[1] - 64) / 2;
+        return `<path d="M${fromX} ${start} V${turn - 4} Q${fromX} ${turn} ${fromX + (side < fromX ? -4 : 4)} ${turn} H${side} V${toY} H${toX}"/>`;
+      }
+      const middle = (start + end) / 2;
+      return `<path d="M${fromX} ${start} C${fromX} ${middle} ${toX} ${middle} ${toX} ${end}"/>`;
+    });
+    const [width, height] = expandedCanvasSize(mobile);
+    return `<svg class="wires wires-${mobile ? "mobile" : "desktop"}" viewBox="0 0 ${width} ${height}"${standaloneNodes.length ? ` style="height:${height}px"` : ""} aria-hidden="true">${paths.join("")}</svg>`;
+  }
+
+  function drawGraph() {
+    nodeCount.textContent = Object.keys(draft).length + " 个节点";
+    if (customLayout) {
+      const [width, height] = graphSize(false);
+      graph.style.setProperty("--expanded-width", width + "px");
+      graph.style.setProperty("--expanded-height", height + "px");
+      graph.style.setProperty("--expanded-mobile-height", graphSize(true)[1] + "px");
+    }
+    if (film.localProject) {
+      graph.innerHTML = standaloneNodes.length ? standaloneNodes.map(card).join("") : '<p class="canvas-empty">暂无故事节点，可从「创建故事」添加。</p>';
+      return;
+    }
+    if (expanded) {
+      graph.innerHTML = `${expandedWires(false)}${expandedWires(true)}
+        ${Object.keys(draft).map((id) => card(id) +
+        (showBranchCreate && id === "a" ? `<button class="icon-button branch-create-button" id="branch-create" type="button" aria-label="创建剧情分支" ${canChangeStory ? "" : 'aria-haspopup="dialog"'} aria-describedby="branch-create-cost"${graphPosition(id)}>${icon("plus")}</button>` : "")).join("")}`;
+      if (showBranchCreate) bindBranchCreate();
+      return;
+    }
+    graph.innerHTML = `
+      <svg class="wires wires-desktop" viewBox="0 0 960 520"${customLayout ? ' style="height:520px"' : ""} aria-hidden="true">
+        <path d="M269 260H365M595 260H611C654 260 630 130 679 130H692M595 260H611C654 260 630 390 679 390H692"/>
+        <circle cx="269" cy="260" r="4"/><circle cx="595" cy="260" r="4"/>
+      </svg>
+      <svg class="wires wires-mobile" viewBox="0 0 420 624"${customLayout ? ' style="height:624px"' : ""} aria-hidden="true">
+        <path d="M210 152V221M210 365V401Q210 419 191 419H119Q101 419 101 437V472M210 365V401Q210 419 229 419H301Q319 419 319 437V472"/>
+      </svg>
+      ${connectionLabels()}
+      ${["opening", "choice", ...endings, ...standaloneNodes].map(card).join("")}`;
+  }
+
+  function targetSelect(index, target, disabled) {
+    const destinations = film.story[selected].options;
+    return `<select aria-label="选项 ${optionLetter(index)} 指向的节点" name="target-${index}"${disabled}>${destinations.map(({ target: id }) => `
+      <option value="${id}" ${id === target ? "selected" : ""}>${nodeMeta[id].type} · ${htmlText(draft[id].title)}</option>`).join("")}</select>`;
+  }
+
+  function mayEditField(id, field) {
+    const node = draft[id];
+    const stage = nodeStage(state.team, id, node);
+    if (stage === "review" || stage === "approved") return false;
+    if (field === "title" && (node.parent || node.standalone)) return teamPermission(film, state.team, "script", "video");
+    return teamPermission(film, state.team, "script");
+  }
+
+  function drawForm() {
+    const node = draft[selected];
+    const meta = storyNodeMeta(selected);
+    const added = node.parent || node.standalone;
+    const scriptEditable = mayEditField(selected, "prompt");
+    const readOnly = scriptEditable ? "" : " readonly";
+    const disabled = scriptEditable ? "" : " disabled";
+    const asset = mediaAssets[node.asset];
+    const media = asset ? `<button class="asset-preview" id="asset-preview" type="button">
+        <img src="${asset.poster}" alt="">
+        <span>${icon("play")}当前分支视频</span>
+      </button>` : "";
+    form.innerHTML = `
+      <a class="button outline" href="${productionHash(film, selected)}" data-route>${icon("film")}打开视频制作画布</a>
+      ${browsing ? '<button type="button" class="button outline" id="join-node" aria-haspopup="dialog">选择岗位参与创作</button>' : ""}
+      <div class="node-type"><span>节点类型</span><span class="type-value">${icon(meta.icon)}${meta.type}</span></div>
+      ${renderTeamWorkflow(state, selected)}
+      <label class="field"><span>节点名称</span><input name="title" maxlength="28"${added ? ' placeholder="未命名节点"' : " required"}${mayEditField(selected, "title") ? "" : " readonly"} value="${htmlText(node.title)}"></label>
+      ${media}
+      ${node.options ? `
+        <label class="field"><span>选择提示</span><textarea name="prompt" required rows="2" maxlength="70"${readOnly}>${htmlText(node.prompt)}</textarea></label>
+        <div class="options-form">
+          <h3>选项设置</h3>
+          ${node.options.map((option, index) => `
+            <div class="branch-field">
+              <label class="field"><span>选项 ${optionLetter(index)}</span><input name="label-${index}" required maxlength="28"${readOnly} value="${htmlText(option.label)}"></label>
+              <span class="branch-arrow">${icon("right")}</span>
+              ${targetSelect(index, option.target, disabled)}
+            </div>`).join("")}
+        </div>
+        ${selected === "choice" ? `<button class="text-button assistant-link" id="suggest" type="button"${disabled}>${icon("spark")}AI 建议</button>` : ""}
+      ` : ""}
+      ${node.summary !== undefined ? `<label class="field"><span>结局简介</span><textarea name="summary" required rows="3" maxlength="120"${readOnly}>${htmlText(node.summary)}</textarea></label>` : ""}`;
+    if (browsing) form.querySelector("#join-node").onclick = () => showCrewRoles(state, { done: refreshRole });
+    const assetButton = form.querySelector("#asset-preview");
+    if (assetButton) assetButton.onclick = () => state.onAsset(draft[selected].asset);
+    const suggestButton = form.querySelector("#suggest");
+    if (scriptEditable && suggestButton) suggestButton.onclick = () => state.onSuggest((suggestion) => {
+      if (!mayEditField("choice", "prompt")) return;
+      draft.choice.prompt = suggestion.prompt;
+      draft.choice.options[0].label = suggestion.labels[0];
+      draft.choice.options[1].label = suggestion.labels[1];
+      form.elements.prompt.value = suggestion.prompt;
+      form.elements["label-0"].value = suggestion.labels[0];
+      form.elements["label-1"].value = suggestion.labels[1];
+      drawGraph();
+      updateDirty();
+    });
+  }
+
+  function updateDirty(message) {
+    if (!canEdit) {
+      status.innerHTML = icon("lock") + (access.balance === null ? "未连接钱包 · 只读" : "持仓不足 · 只读");
+      save.disabled = true;
+      return;
+    }
+    const dirty = JSON.stringify(draft) !== JSON.stringify(state.saved);
+    status.innerHTML = message || (dirty ? "未保存的更改" : icon("check") + "已保存");
+    save.disabled = !dirty || !canChangeStory;
+  }
+
+  function edit(event) {
+    const { name, value } = event.target;
+    if (!selected || !mayEditField(selected, name)) return;
+    const node = draft[selected];
+    if (name.startsWith("target-")) {
+      const index = Number(name.slice(-1));
+      if (node.options[index].target === value || !film.story[selected].options.some((option) => option.target === value)) return;
+      const other = node.options[1 - index];
+      other.target = node.options[index].target;
+      node.options[index].target = value;
+      form.elements["target-" + (1 - index)].value = other.target;
+      drawGraph();
+    } else if (name.startsWith("label-")) {
+      const index = Number(name.slice(-1));
+      node.options[index].label = value;
+      graph.querySelector('[data-node="' + selected + '"] [data-card-option="' + index + '"]').textContent = value || "未命名选项";
+    } else if (["title", "prompt", "summary"].includes(name)) {
+      node[name] = value;
+      if (name === "title") graph.querySelector('[data-node="' + selected + '"] [data-card-title]').textContent = value || "未命名节点";
+    }
+    if (teamPermission(film, state.team, "script")) node.writer = state.team.memberId;
+    updateDirty();
+  }
+
+  function updateSelection() {
+    for (const node of graph.querySelectorAll("[data-node]")) {
+      const active = node.dataset.node === selected;
+      node.classList.toggle("selected", active);
+    }
+  }
+
+  function selectNode(id, focus = false) {
+    if (selected !== id) {
+      const opened = inspector.hidden;
+      selected = id;
+      inspector.hidden = false;
+      updateSelection();
+      drawForm();
+
+      if (opened) resizeGraph();
+      if (layout) {
+        const card = graph.querySelector('[data-node="' + id + '"]').getBoundingClientRect();
+        const viewport = canvas.getBoundingClientRect();
+        const left = viewport.left + 10;
+        const right = viewport.left + canvas.clientWidth - layout.inset - 10;
+        const top = viewport.top + 10;
+        const bottom = viewport.top + canvas.clientHeight - 57;
+        if (card.right > right) canvas.scrollLeft += card.right - right;
+        else if (card.left < left) canvas.scrollLeft -= left - card.left;
+        if (card.bottom > bottom) canvas.scrollTop += card.bottom - bottom;
+        else if (card.top < top) canvas.scrollTop -= top - card.top;
+      }
+    }
+    if (focus) main.querySelector("#inspector-title").focus({ preventScroll: true });
+  }
+
+  function closeInspector(returnFocus) {
+    if (inspector.hidden) return;
+    const previous = selected;
+    inspector.hidden = true;
+    selected = null;
+    updateSelection();
+    resizeGraph();
+    if (returnFocus) graph.querySelector('[data-node="' + previous + '"]').focus();
+  }
+
+  function validDraft() {
+    const missing = Object.entries(draft).find(([, node]) =>
+      !node.parent && !node.standalone && (!node.title.trim() || (node.options && (!node.prompt.trim() || node.options.some(({ label }) => !label.trim()))) ||
+        (node.summary !== undefined && !node.summary.trim())));
+    if (!missing) return true;
+    selectNode(missing[0]);
+    for (const field of form.querySelectorAll("[required]")) if (!field.value.trim()) field.value = "";
+    form.reportValidity();
+    return false;
+  }
+
+  canvas.onclick = (event) => {
+    if (branchCost) {
+      if (event.target.closest("#branch-create")) return;
+      branchCost.hidden = true;
+    }
+    if (!event.target.closest("[data-node]")) closeInspector(false);
+  };
+  if (branchCost) canvas.addEventListener("scroll", () => { if (!branchCost.hidden) positionBranchCost(); });
+  main.querySelector("#close-inspector").onclick = () => closeInspector(true);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && branchCost && !branchCost.hidden) {
+      branchCost.hidden = true;
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("#sheet").open && !inspector.hidden) {
+      closeInspector(true);
+      event.preventDefault();
+    }
+  }, { signal: abort.signal });
+  form.oninput = (event) => {
+    if (!event.target.matches("select")) edit(event);
+  };
+  form.onchange = (event) => {
+    if (event.target.matches("select")) edit(event);
+  };
+  form.onclick = (event) => {
+    const button = event.target.closest("[data-team-stage]");
+    if (!button || !selected) return;
+    const note = form.elements.namedItem("reviewNote")?.value.trim() ?? "";
+    if (!advanceNodeWorkflow(state, selected, button.dataset.teamStage, note)) return;
+    drawGraph();
+    drawForm();
+    form.querySelector(".node-workflow-heading").setAttribute("tabindex", "-1");
+    form.querySelector(".node-workflow-heading").focus({ preventScroll: true });
+  };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (!save.disabled) save.click();
+  };
+  zoomOut.onclick = () => setZoom(zoom - 25);
+  zoomIn.onclick = () => setZoom(zoom + 25);
+  reset.onclick = () => setZoom(100, false);
+  main.querySelector("#collab").onclick = () => state.onCollab(selected ?? (draft.choice ? "choice" : Object.keys(draft)[0]));
+  if (hasPreview) main.querySelector("#preview").onclick = () => {
+    if (!canEdit || validDraft()) state.onPreview();
+  };
+  save.onclick = () => {
+    if (!teamPermission(film, state.team, "script", "video") || !validDraft()) return;
+    const persisted = state.onSave();
+    state.saved = structuredClone(draft);
+    updateDirty(persisted ? undefined : "已保存到当前会话");
+  };
+
+  drawGraph();
+  setZoom(zoom, false);
+  updateDirty();
+  const observer = new ResizeObserver(() => resizeGraph(true));
+  observer.observe(canvas);
+  if (canEdit && state.initialNode && Object.hasOwn(draft, state.initialNode)) {
+    selectNode(state.initialNode);
+    const focus = mayEditField(state.initialNode, "title") ? form.elements.title : main.querySelector("#inspector-title");
+    focus.focus({ preventScroll: true });
+  }
+
+  return () => {
+    observer.disconnect();
+    abort.abort();
+  };
+}
