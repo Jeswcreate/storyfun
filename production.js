@@ -131,7 +131,13 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       ${crewToolbar(state)}
       <section class="production-surface" aria-label="视频制作画布">
         ${renderTeamPresence(team)}
-        <div class="production-layout">
+        <div class="production-layout" data-pane="canvas">
+          <div class="production-switch" role="group" aria-label="制作视图">
+            <button type="button" data-pane-target="canvas" aria-pressed="true">画布</button>
+            <button type="button" data-pane-target="library" aria-pressed="false">素材库</button>
+            <button type="button" data-pane-target="settings" aria-pressed="false">制作设置</button>
+            <button type="button" data-pane-target="review" aria-pressed="false">审核投票</button>
+          </div>
           <aside class="production-library" aria-label="素材库">
             <h2>画布素材</h2>
             <div class="production-tool-list" id="production-tools"></div>
@@ -170,6 +176,27 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   const mediaList = main.querySelector("#production-media");
   const uploadField = main.querySelector("#production-upload");
   const uploadButton = main.querySelector("#production-upload-button");
+  const layout = main.querySelector(".production-layout");
+  const switcher = main.querySelector(".production-switch");
+
+  function changePane(name) {
+    if (!switcher.offsetHeight) return;
+    layout.dataset.pane = name;
+    for (const button of switcher.querySelectorAll("[data-pane-target]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.paneTarget === name));
+    }
+    for (const player of layout.querySelectorAll("video")) {
+      if (!player.getClientRects().length) player.pause();
+    }
+    const top = layout.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.35) layout.scrollIntoView({ block: "start" });
+    if (name === "canvas") presence?.refresh();
+  }
+
+  switcher.onclick = (event) => {
+    const button = event.target.closest("[data-pane-target]");
+    if (button) changePane(button.dataset.paneTarget);
+  };
 
   function save() {
     state.production[id] = data;
@@ -368,13 +395,16 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     if (!card) return;
     const { node: type } = card.dataset;
     select(type);
-    graph.querySelector(`[data-node="${type}"]`).focus({ preventScroll: true });
+    changePane("settings");
+    const target = switcher.offsetHeight ? tools.querySelector(`[data-work-tool="${type}"]`) : graph.querySelector(`[data-node="${type}"]`);
+    target.focus({ preventScroll: true });
   };
   tools.onclick = (event) => {
     const button = event.target.closest("[data-work-tool]");
     if (!button) return;
     const { workTool: type } = button.dataset;
     select(type);
+    changePane("settings");
     tools.querySelector(`[data-work-tool="${type}"]`).focus({ preventScroll: true });
   };
   mediaList.onclick = (event) => {
@@ -385,6 +415,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     const editable = canSupply();
     if (editable) { data[type] = key; markSource(data, type, team, library[key]); save(); }
     select(type, editable ? undefined : key);
+    changePane("settings");
   };
   uploadButton.onclick = () => {
     if (browsing) {
@@ -418,6 +449,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     previewMedia = undefined;
     save();
     showFiles(next, true);
+    changePane("settings");
     try {
       await productionMediaTransaction("readwrite", (store) => store.put(next, mediaKey));
     } catch {
@@ -450,9 +482,8 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
         reason: script ? "选择编剧即可编辑剧本。" : output ? "选择 AI 导演即可设置参数、生成视频。" : "选择素材编辑或 AI 导演即可调整参考素材。",
         done: () => {
           renderPage(activePage);
-          const panel = main.querySelector("#production-inspector");
-          if (script || output) panel.querySelector("textarea").focus();
-          else main.querySelector(`#production-tools [data-work-tool="${selected}"]`)?.click();
+          main.querySelector(`#production-tools [data-work-tool="${selected}"]`)?.click();
+          if (script || output) main.querySelector("#production-inspector textarea").focus();
         }
       });
       return;
@@ -470,6 +501,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
         versionIndex = data.versions.length - 1;
         notify(save() ? "演示版本已生成" : "演示版本已生成并保留在当前会话");
         select("output");
+        changePane("canvas");
       }, 650);
       drawInspector();
     } else if (event.target.closest("#production-nominate") && versionIndex >= 0 && nominateBranchVersion(state, id, versionIndex)) {
@@ -477,13 +509,17 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       ballot.draw();
       drawGraph();
       drawInspector();
+      changePane("review");
     }
   };
 
   function setZoom(level) {
     zoom = Math.min(150, Math.max(75, level));
     graph.style.zoom = zoom / 100;
+    graph.style.setProperty("--canvas-zoom", zoom / 100);
     main.querySelector("#production-zoom-reset").textContent = zoom + "%";
+    main.querySelector("#production-zoom-out").disabled = zoom <= 75;
+    main.querySelector("#production-zoom-in").disabled = zoom >= 150;
     presence.refresh();
   }
   main.querySelector("#production-zoom-out").onclick = () => setZoom(zoom - 25);
@@ -512,6 +548,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       versionIndex = index;
       select("output");
       ballot.draw();
+      changePane("canvas");
     });
   };
   presence = mountTeamCursors(workspace, canvas, graph, team, productionActions, main.querySelector("#team-demo-toggle"));

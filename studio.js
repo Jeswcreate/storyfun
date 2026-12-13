@@ -31,16 +31,17 @@ const expandedDesktopNodes = {
 };
 
 const expandedMobileNodes = {
-  opening: [210, 77], choice: [210, 249],
-  "train-choice": [105, 427], "office-choice": [315, 427],
-  a: [105, 617], c: [105, 798], b: [315, 617], d: [315, 798]
+  opening: [210, 85], choice: [210, 291],
+  "train-choice": [105, 538], "office-choice": [315, 538],
+  a: [105, 751], c: [105, 978], b: [315, 751], d: [315, 978]
 };
+const mobileBranchStart = 1170;
 
 const compactDesktopNodes = { opening: [153, 260], choice: [480, 260], a: [806, 130], b: [806, 390] };
 const compactMobileNodes = { opening: [210, 88], choice: [210, 291], a: [101, 530], b: [319, 530] };
 
 function graphLayout(width, height, graphWidth, graphHeight, zoom, inset, fitHeight = true) {
-  const margin = 20;
+  const margin = graphWidth === 420 ? 10 : 20;
   const fit = Math.min(1, (width - 2 * margin) / graphWidth, fitHeight ? (height - 2 * margin) / graphHeight : 1);
   const scale = fit * zoom / 100;
   const extentWidth = Math.ceil(Math.max(width, graphWidth * scale + 2 * margin + inset));
@@ -189,11 +190,11 @@ function renderStudio(main, state) {
   }
 
   function resizeGraph(keepCenter = false) {
-    const width = canvas.offsetWidth;
-    const height = canvas.offsetHeight;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
     if (width <= 40 || height <= 40) return;
     const inset = inspector.hidden ? 0 : parseFloat(getComputedStyle(workspace).getPropertyValue("--inspector-inset")) || 0;
-    const verticalGraph = (customLayout && graph.offsetWidth === 420) || standaloneNodes.length > 0;
+    const verticalGraph = graph.offsetWidth === 420 || standaloneNodes.length > 0;
     const focusX = keepCenter && layout
       ? (canvas.scrollLeft + (canvas.clientWidth - layout.inset) / 2 - layout.centerX) / layout.scale : 0;
     const focusY = keepCenter && layout
@@ -221,7 +222,7 @@ function renderStudio(main, state) {
 
   function expandedPosition(id, mobile) {
     const index = addedBranches.indexOf(id);
-    if (index >= 0) return mobile ? [105, 970 + index * 157] : [1276, 88 + index * 157];
+    if (index >= 0) return mobile ? [105, mobileBranchStart + index * 157] : [1276, 88 + index * 157];
     return (mobile ? expandedMobileNodes : expandedDesktopNodes)[id];
   }
 
@@ -244,7 +245,7 @@ function renderStudio(main, state) {
 
   function expandedCanvasSize(mobile) {
     const count = addedBranches.length;
-    if (mobile) return [420, count ? 1060 + (count - 1) * 157 : 900];
+    if (mobile) return [420, count ? mobileBranchStart + 90 + (count - 1) * 157 : expandedMobileNodes.c[1] + 90];
     return [count ? 1410 : 1152, Math.max(656, 178 + (count - 1) * 157)];
   }
 
@@ -474,6 +475,11 @@ function renderStudio(main, state) {
       }
     }
     if (focus) main.querySelector("#inspector-title").focus({ preventScroll: true });
+    if (graph.offsetWidth === 420) {
+      requestAnimationFrame(() => {
+        if (inspector.isConnected && !inspector.hidden) workspace.scrollIntoView({ block: "nearest" });
+      });
+    }
   }
 
   function closeInspector(returnFocus) {
@@ -483,7 +489,7 @@ function renderStudio(main, state) {
     selected = null;
     updateSelection();
     resizeGraph();
-    if (returnFocus) graph.querySelector('[data-node="' + previous + '"]').focus();
+    if (returnFocus) graph.querySelector('[data-node="' + previous + '"]').focus({ preventScroll: true });
   }
 
   function validDraft() {
