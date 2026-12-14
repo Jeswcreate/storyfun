@@ -167,6 +167,12 @@ function showRoutes(film, story, progress, onJump) {
         <path d="M2 12h20m-20 0 3-3m-3 3 3 3m17-3-3-3m3 3-3 3M12 2v20m0-20-3 3m3-3 3 3m-3 17-3-3m3 3 3-3"/>
       </svg>滑动查看</small>
       <span>已解锁结局 <b>${watched.length}</b> / ${storyEndingIds(story).length}</span>
+      <button type="button" class="route-locate" aria-label="定位当前节点" title="定位当前节点">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>
+          <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/>
+        </svg><span>定位当前节点</span>
+      </button>
     </div>
     <div class="route-stage" role="region" aria-label="剧情路线图，可上下左右滑动查看">
       <div class="route-board" style="--columns:${columns};--rows:${leaves}">
@@ -206,6 +212,17 @@ function showRoutes(film, story, progress, onJump) {
   }
   select(active);
   const centerSelection = enableRoutePan(sheet.querySelector(".route-stage"), visible, buttons);
+  sheet.querySelector(".route-locate").onclick = () => {
+    select(active);
+    info.scrollTop = 0;
+    centerSelection();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      buttons[visible.indexOf(active)].animate([
+        { filter: "drop-shadow(0 0 14px var(--accent)) brightness(1.25)" },
+        { filter: "drop-shadow(0 0 9px var(--accent-wash))" }
+      ], { duration: 560, easing: "ease-out" });
+    }
+  };
   buttons.forEach((button, i) => {
     button.onclick = () => {
       select(visible[i]);
