@@ -4,7 +4,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.token-detail > .section-line { border-color: #ffffff24; }
 .token-detail > .section-line h2 { font: 700 clamp(24px, 2.5vw, 32px)/1.25 var(--sans); letter-spacing: -.02em; }
 .token-detail h3 { margin: 0; font-size: 17px; font-weight: 650; }
 .token-detail code { font-family: var(--sans); }
@@ -19,11 +18,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 15px;
-  margin-bottom: 18px;
-  padding: 15px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--panel);
+  margin-bottom: clamp(26px, 3vw, 40px);
 }
 
 .token-identity > img { width: 76px; height: 76px; border-radius: 9px; object-fit: cover; }
@@ -43,14 +38,14 @@
 .token-links button, .token-segments button, .token-presets button {
   min-height: 34px;
   padding: 4px 9px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 999px;
   background: var(--raised);
   color: var(--muted);
   white-space: nowrap;
   font-size: 12px;
 }
-.token-links button:hover, .token-segments button:hover, .token-presets button:hover:not(:disabled) { color: var(--text); border-color: #ffffff35; }
+.token-links button:hover, .token-segments button:hover, .token-presets button:hover:not(:disabled) { color: var(--text); }
 
 .token-detail-layout {
   display: grid;
@@ -58,19 +53,20 @@
   grid-template-areas: "market sidebar" "history sidebar";
   grid-template-rows: auto 1fr;
   align-items: start;
-  gap: 16px;
+  gap: 32px clamp(22px, 3vw, 48px);
 }
-.token-panel { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.token-panel { min-width: 0; }
+.token-quote { padding: 20px; background: var(--panel); border-radius: var(--radius); }
 .token-detail-market { grid-area: market; }
-.token-detail-sidebar { grid-area: sidebar; display: grid; gap: 14px; min-width: 0; }
+.token-detail-sidebar { grid-area: sidebar; display: grid; gap: 28px; min-width: 0; }
 .token-detail-history { grid-area: history; }
 .token-price-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px 16px; }
 .token-price-heading h3 { margin-bottom: 3px; color: var(--muted); font-size: 13px; }
 .token-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 8px; color: var(--muted); font-size: 13px; }
 .token-price strong { color: var(--text); font-size: clamp(23px, 3.1vw, 34px); letter-spacing: -.035em; }
 .token-price [data-token-change] { font-size: 12px; font-weight: 650; }
-.token-segments { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); }
-.token-segments button { min-height: 30px; border-color: transparent; background: transparent; }
+.token-segments { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 999px; background: var(--raised); }
+.token-segments button { min-height: 30px; background: transparent; }
 .token-segments button[aria-pressed="true"] { color: var(--text); background: var(--control); }
 .token-detail .token-metrics {
   display: grid;
@@ -78,7 +74,6 @@
   gap: 8px 12px;
   margin: 14px 0 17px;
   padding: 11px 0;
-  border-block: 1px solid var(--line);
 }
 .token-metrics dd { overflow-wrap: anywhere; font-size: 15px; font-weight: 620; }
 .token-metrics dd span { color: var(--muted); font-size: 11px; font-weight: 450; }
@@ -92,10 +87,9 @@
 .token-plot-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 
 .token-quote .token-sides { margin: 10px 0; }
-.quote-access { background: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 12px 0; display: grid; gap: 6px; font-size: 13px; }
+.quote-access { margin: 12px 0; display: grid; gap: 6px; font-size: 13px; }
 .quote-access > div, .purchase-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .quote-access > div:not(:last-of-type) span, .purchase-summary dt { color: var(--muted); }
-.quote-access > div:nth-child(3) { border-top: 1px solid var(--line); padding-top: 6px; }
 .quote-access button, .quote-access .access-ready a { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 4px 8px; border-radius: 7px; font-size: 13px; color: var(--accent); background: var(--accent-wash); border: 0; text-decoration: none; }
 .quote-access button:hover, .quote-access .access-ready a:hover { background: var(--control); }
 .quote-access .access-ready span { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
@@ -107,7 +101,7 @@
 .draft-quote { max-width: 520px; }
 .draft-quote input { font-size: 16px; }
 .token-sides button { flex: 1; font-size: 14px; }
-.token-quote-box { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.token-quote-box { padding: 8px 10px; border-radius: 8px; background: var(--ink); }
 .token-quote-line, .token-quote-amount { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .token-quote-line { color: var(--muted); font-size: 12px; }
 .token-quote-amount { min-height: 42px; font-size: 21px; }
@@ -120,7 +114,7 @@
   background: none;
   font-size: 20px;
 }
-.token-quote-unit { flex: 0 0 auto; padding: 2px 7px; border-radius: 4px; background: var(--ink); font-size: 12px; }
+.token-quote-unit { flex: 0 0 auto; font-weight: 600; font-size: 12px; }
 .token-presets { display: flex; gap: 4px; margin: 7px 0; }
 .token-presets button { flex: 1; min-width: 0; padding-inline: 4px; }
 .token-presets .icon-button { flex: 0 0 36px; min-width: 36px; height: auto; }
@@ -140,7 +134,7 @@
 .token-detail .token-recipient { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .token-fees button, .token-recipient button { min-height: 27px; padding: 3px 6px; font-size: 11px; }
 
-.token-history-tabs { display: flex; gap: 17px; border-bottom: 1px solid var(--line); }
+.token-history-tabs { display: flex; gap: 17px; }
 .token-history-tabs button { min-height: 36px; padding: 3px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 14px; }
 .token-history-tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 650; }
 .token-table-scroll { overflow-x: auto; }
@@ -170,7 +164,7 @@
 
 @media (max-width: 460px) {
   .token-detail .section-line { align-items: center; }
-  .token-identity, .token-panel { padding: 11px; }
+  .token-quote { padding: 16px; }
   .token-identity { gap: 10px; }
   .token-identity > img { width: 53px; height: 53px; align-self: start; }
   .token-identity-links { grid-column: 1 / -1; }

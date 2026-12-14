@@ -6,7 +6,7 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 }
 #sheet:has(.route-map) .dialog-heading {
   position: sticky; top: 0; z-index: 3; background: #171b1dfa;
-  padding: 9px 18px 9px 28px; border-color: #ffffff1c;
+  padding: 9px 18px 9px 28px;
 }
 #sheet:has(.route-map) .dialog-body { padding: 0; }
 .route-map { isolation: isolate; position: relative; overflow: hidden; padding: 0 28px; --paper: #e4dfcf; }
@@ -50,12 +50,14 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 }
 .route-still {
   display: grid; place-items: center; position: relative; width: 93%; aspect-ratio: 2/1;
-  background: var(--edge); transition: background .18s;
+  background: var(--ink);
 }
 .route-still img {
-  position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px);
+  position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover; background: var(--ink);
 }
+.route-card[aria-pressed="true"] .route-still { background: var(--edge); }
+.route-card[aria-pressed="true"] .route-still img { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); }
 .route-card.locked:not(.in-path) { --edge: #a5a59e; }
 .route-card.locked img { filter: grayscale(.65) brightness(.4) blur(3px); }
 .route-still .icon { position: relative; width: 24px; height: 24px; color: var(--paper); }
@@ -69,7 +71,7 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   color: #161819; background: var(--edge); transition: background .18s;
 }
 .route-card.finish strong { font-size: 13px; padding-block: 4px; }
-.route-info { padding: 18px 0 21px; min-height: 128px; border-top: 1px solid #ffffff25; }
+.route-info { padding: 18px 0 21px; min-height: 128px; }
 .route-info h3 { font-size: 18px; display: flex; align-items: center; gap: 8px; }
 .route-info h3 .icon { width: 17px; color: var(--accent); }
 .route-info p, .route-trail { margin-top: 4px; color: #d1d3d4; font-size: 14px; }
@@ -162,29 +164,26 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 .vote-title h1 { font-size: clamp(26px, 3vw, 36px); font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
 .vote-title small { color: var(--accent); font-size: 17px; font-weight: 600; }
 .vote-title .text-button, .history-tools .text-button { color: var(--accent); font-size: 14px; }
-.vote-tabs { gap: 30px; border-bottom: 1px solid var(--line-light); margin-bottom: 22px; }
+.vote-tabs { gap: 30px; margin-bottom: 22px; }
 .vote-tabs a {
   display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 2px 8px;
-  margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); font-size: 16px; font-weight: 600;
+  border-bottom: 2px solid transparent; color: var(--muted); font-size: 16px; font-weight: 600;
 }
 .vote-tabs a:hover, .result-main a:hover { color: var(--text); }
 .vote-tabs a[aria-current] { color: var(--accent); border-color: var(--accent); }
 .vote-tabs span { font-size: 13px; font-variant-numeric: tabular-nums; }
 .vote-tabs .all-votes { font-weight: 500; font-size: 14px; margin-left: auto; color: var(--secondary); gap: 5px; }
 .vote-tabs .icon, .vote-story-footer .icon, .branch-jumps .icon, .vote-title .icon, .history-tools .icon { width: 17px; height: 17px; }
-.vote-stories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
-.vote-story {
-  overflow: hidden; border-radius: var(--radius); background: var(--panel);
-  border: 1px solid var(--line-light); transition: border-color .16s;
-}
-.vote-story:hover, .vote-story:focus-visible { border-color: var(--accent); }
-.vote-art { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 2.18; }
+.vote-stories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; }
+.vote-story { display: block; min-width: 0; border-radius: var(--radius); }
+.vote-story:hover .vote-story-footer > span { text-decoration: underline; text-underline-offset: 4px; }
+.vote-art { position: relative; isolation: isolate; aspect-ratio: 2.18; }
 .vote-art img, .vote-art::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
 .vote-art::after { content: ""; background: linear-gradient(0deg,#090c0ee6,transparent 60%); z-index: -1; }
 .vote-art > div { position: absolute; bottom: 7%; left: 4.5%; right: 4.5%; gap: 0 12px; align-items: baseline; flex-wrap: wrap; }
 .vote-art h2 { font-size: clamp(24px, 2.2vw, 32px); font-weight: 650; letter-spacing: .015em; line-height: 1.35; overflow-wrap: anywhere; }
 .vote-art span { color: var(--accent); font-size: 16px; font-weight: 650; }
-.vote-story-footer { justify-content: space-between; gap: 10px; padding: 15px 4.5%; min-height: 68px; font-size: 14px; }
+.vote-story-footer { justify-content: space-between; gap: 10px; padding: 12px 0 0; min-height: 44px; font-size: 14px; }
 .vote-story-footer > div { color: var(--secondary); gap: 5px 16px; flex-wrap: wrap; }
 .vote-story-footer strong { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-weight: 550; }
 .vote-story-footer > span { flex: none; gap: 6px; color: var(--accent); font-weight: 600; }
@@ -197,12 +196,13 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 .branch-jumps { flex-wrap: wrap; gap: 8px; margin-top: 19px; }
 .branch-jumps button {
   gap: 7px; min-height: 44px; padding: 7px 14px; font-size: 14px; border-radius: 10px;
-  border: 1px solid var(--line-light); background: var(--panel); overflow-wrap: anywhere;
+  border: 0; background: var(--panel); overflow-wrap: anywhere;
 }
-.branch-jumps button:hover { border-color: var(--accent); }
+.branch-jumps button:hover { background: var(--raised); color: var(--accent); }
 .branch-jumps span, .branch-jumps small { font-size: 12px; color: var(--accent); }
 .branch-jumps small:empty { display: none; }
-.ballots > div { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line-light); scroll-margin-top: 12px; }
+.ballots > div { margin-top: 36px; scroll-margin-top: 12px; }
+.ballots > div + div { margin-top: 52px; }
 .ballots > div:focus { outline: none; }
 .ballots .watch-branch-heading h3 { font-size: 21px; }
 .ballots .watch-branch-heading .icon { color: var(--accent); }
@@ -210,7 +210,7 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 .ballots .watch-version-body .button { min-height: 44px; }
 .vote-empty {
   display: grid; justify-items: center; align-content: center; padding: 68px 14px; gap: 8px;
-  color: var(--secondary); border-top: 1px solid var(--line); font-size: 14px; text-align: center;
+  color: var(--secondary); font-size: 14px; text-align: center;
 }
 .vote-empty h2 { font-size: 22px; color: var(--text); }
 .vote-empty > .icon { width: 32px; height: 32px; margin-bottom: 8px; }
@@ -218,15 +218,16 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 .history-tools { justify-content: space-between; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
 .history-tools select {
   max-width: 100%; min-width: 145px; padding: 7px 12px; min-height: 44px; border-radius: 10px;
-  border: 1px solid var(--line-light); background: var(--panel); color: var(--text); font-size: 15px;
+  border: 0; background: var(--panel); color: var(--text); font-size: 15px;
 }
 .history-tools label { color: var(--secondary); font-size: 14px; cursor: pointer; gap: 6px; min-height: 44px; }
 .vote-reward-note { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }
 .history-tools input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
-.vote-records { display: grid; gap: 14px; }
+.vote-records { display: grid; }
+.history-row + .history-row { border-top: 1px solid var(--line); }
 .history-row {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 2fr); align-items: center;
-  gap: 14px 20px; padding: 19px 22px 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  gap: 6px 20px; padding: 24px 0 12px;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
 .result-main { gap: 15px; }
@@ -241,7 +242,8 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 .history-row dd small { margin-top: 4px; }
 .result-reward strong, .result-reward b { font-weight: 600; color: var(--accent); gap: 5px; }
 .result-reward .icon { width: 15px; height: 15px; }
-.history-row details { grid-column: 1/-1; border-top: 1px solid var(--line-light); }
+.history-row details { grid-column: 1/-1; }
+.history-row summary:hover, .history-row details[open] summary { color: var(--accent); }
 .history-row summary { color: var(--secondary); cursor: pointer; font-size: 13px; line-height: 44px; }
 .result-line { display: grid; align-items: center; grid-template-columns: 1fr 1fr auto; gap: 15px; padding: 0 0 14px; font-size: 14px; }
 .result-line b { min-width: 135px; text-align: right; font-weight: 500; }
@@ -254,8 +256,8 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 }
 @media (max-width: 860px) {
   .ballots .watch-version-grid:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr); }
-  .vote-stories { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .vote-story-footer { min-height: 54px; }
+  .vote-stories { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .vote-story-footer { min-height: 40px; }
 }
 @media (max-width: 620px) {
   .vote-page { width: calc(100% - 28px); padding-top: 19px; }
@@ -268,7 +270,7 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   .vote-art { aspect-ratio: 2; }
   .vote-art h2 { font-size: 22px; }
   .vote-art span { font-size: 14px; }
-  .vote-story-footer { padding-block: 12px; gap: 5px; }
+  .vote-story-footer { padding-top: 10px; gap: 5px; }
   .vote-story-footer strong { gap: 4px; }
   .vote-detail { padding-top: 5px; }
   .vote-detail .detail-bar { margin-bottom: 12px; }
@@ -276,12 +278,13 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   .vote-access .button { width: 100%; }
   .branch-jumps { margin-top: 13px; }
   .branch-jumps button { gap: 5px; padding: 5px 8px; font-size: 13px; }
-  .ballots > div { margin-top: 16px; padding-top: 16px; }
+  .ballots > div { margin-top: 26px; }
+  .ballots > div + div { margin-top: 40px; }
   .ballots .watch-branch-heading h3 { font-size: 18px; }
   .history-tools { margin-bottom: 8px; }
   .history-tools .text-button { font-size: 13px; gap: 4px; }
   .history-tools select { min-width: 114px; max-width: 46%; padding-inline: 5px; }
-  .history-row { padding: 12px 13px 0; gap: 10px; }
+  .history-row { padding: 18px 0 8px; gap: 10px; }
   .result-main { gap: 12px; }
   .result-main h3 { font-size: 17px; }
   .result-main a { min-height: 28px; }
