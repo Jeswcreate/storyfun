@@ -40,13 +40,13 @@ const mobileBranchStart = 1170;
 const compactDesktopNodes = { opening: [153, 260], choice: [480, 260], a: [806, 130], b: [806, 390] };
 const compactMobileNodes = { opening: [210, 88], choice: [210, 291], a: [101, 530], b: [319, 530] };
 
-function graphLayout(width, height, graphWidth, graphHeight, zoom, inset, fitHeight = true) {
+function graphLayout(width, height, graphWidth, graphHeight, zoom, inset, fitHeight = true, minFit = 0) {
   const margin = graphWidth === 420 ? 10 : 20;
   const fit = Math.min(1, (width - 2 * margin) / graphWidth, fitHeight ? (height - 2 * margin) / graphHeight : 1);
-  const scale = fit * zoom / 100;
+  const scale = Math.max(fit, minFit) * zoom / 100;
   const extentWidth = Math.ceil(Math.max(width, graphWidth * scale + 2 * margin + inset));
   const extentHeight = Math.ceil(Math.max(height, graphHeight * scale + 2 * margin));
-  return { scale, extentWidth, extentHeight, centerX: (extentWidth - inset) / 2, centerY: extentHeight / 2, inset };
+  return { width, height, graphWidth, scale, extentWidth, extentHeight, centerX: (extentWidth - inset) / 2, centerY: extentHeight / 2, inset };
 }
 
 function renderStudio(main, state) {
@@ -193,20 +193,38 @@ function renderStudio(main, state) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (width <= 40 || height <= 40) return;
-    const inset = inspector.hidden ? 0 : parseFloat(getComputedStyle(workspace).getPropertyValue("--inspector-inset")) || 0;
+    const styles = getComputedStyle(workspace);
+    const inset = inspector.hidden ? 0 : parseFloat(styles.getPropertyValue("--inspector-inset")) || 0;
+    const minFit = parseFloat(styles.getPropertyValue("--min-graph-fit")) || 0;
     const verticalGraph = graph.offsetWidth === 420 || standaloneNodes.length > 0;
     const focusX = keepCenter && layout
-      ? (canvas.scrollLeft + (canvas.clientWidth - layout.inset) / 2 - layout.centerX) / layout.scale : 0;
+      ? (canvas.scrollLeft + (layout.width - layout.inset) / 2 - layout.centerX) / layout.scale : 0;
     const focusY = keepCenter && layout
-      ? (canvas.scrollTop + canvas.clientHeight / 2 - layout.centerY) / layout.scale : 0;
-    layout = graphLayout(width, height, graph.offsetWidth, graph.offsetHeight, zoom, inset, !verticalGraph);
+      ? (canvas.scrollTop + layout.height / 2 - layout.centerY) / layout.scale : 0;
+    // Keep the original focus for a round trip unless the user panned in between.
+    const rotated = keepCenter && layout && (layout.graphWidth === 420) !== (graph.offsetWidth === 420);
+    const previousFocus = keepCenter && layout && Math.abs(canvas.scrollLeft - layout.left) < 2 &&
+      Math.abs(canvas.scrollTop - layout.top) < 2 ? layout.previousFocus : null;
+    const distance = ({ x, y }) => Math.hypot(x - focusX, y - focusY);
+    const anchor = rotated && !previousFocus && layout.nodes.reduce((best, node) =>
+      !best || distance(node) < distance(best) ? node : best, null);
+    layout = graphLayout(width, height, graph.offsetWidth, graph.offsetHeight, zoom, inset, !verticalGraph, minFit);
     extent.style.width = layout.extentWidth + "px";
     extent.style.height = layout.extentHeight + "px";
     graph.style.left = layout.centerX + "px";
     graph.style.top = layout.centerY + "px";
     graph.style.setProperty("--graph-scale", layout.scale);
-    canvas.scrollLeft = layout.centerX + focusX * layout.scale - (canvas.clientWidth - inset) / 2;
-    canvas.scrollTop = verticalGraph && !keepCenter ? 0 : layout.centerY + focusY * layout.scale - canvas.clientHeight / 2;
+    layout.nodes = Array.from(graph.querySelectorAll("[data-node]"), card => ({
+      id: card.dataset.node,
+      x: card.offsetLeft + (customLayout ? 0 : card.offsetWidth / 2) - graph.offsetWidth / 2,
+      y: card.offsetTop - graph.offsetHeight / 2
+    }));
+    layout.previousFocus = rotated ? { x: focusX, y: focusY } : previousFocus;
+    const target = rotated && (previousFocus || layout.nodes.find(node => node.id === anchor?.id));
+    canvas.scrollLeft = minFit && !keepCenter ? 0 : layout.centerX + (target?.x ?? focusX) * layout.scale - (width - inset) / 2;
+    canvas.scrollTop = verticalGraph && !keepCenter ? 0 : layout.centerY + (target?.y ?? focusY) * layout.scale - height / 2;
+    layout.left = canvas.scrollLeft;
+    layout.top = canvas.scrollTop;
     if (branchCost && !branchCost.hidden) positionBranchCost();
   }
 
@@ -475,7 +493,7 @@ function renderStudio(main, state) {
       }
     }
     if (focus) main.querySelector("#inspector-title").focus({ preventScroll: true });
-    if (graph.offsetWidth === 420) {
+    if (layout?.inset === 0) {
       requestAnimationFrame(() => {
         if (inspector.isConnected && !inspector.hidden) workspace.scrollIntoView({ block: "nearest" });
       });
@@ -488,7 +506,7 @@ function renderStudio(main, state) {
     inspector.hidden = true;
     selected = null;
     updateSelection();
-    resizeGraph();
+    resizeGraph(true);
     if (returnFocus) graph.querySelector('[data-node="' + previous + '"]').focus({ preventScroll: true });
   }
 

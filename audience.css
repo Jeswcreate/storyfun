@@ -85,7 +85,10 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   .route-top { padding-top: 10px; }
   .route-top strong { font-size: 17px; }
   .route-top span, .route-info p { font-size: 13px; }
-  .route-stage { height: clamp(400px, 57svh, 520px); margin-block: 6px 13px; }
+  .route-stage {
+    height: clamp(370px, min(57svh, 100dvh - var(--safe-top) - var(--safe-bottom) - 305px), 520px);
+    margin-block: 6px 13px;
+  }
   .route-map[data-leaves="2"] .route-stage { height: clamp(320px, 46svh, 420px); }
   .route-lines.horizontal { display: none; }
   .route-lines.vertical { display: block; }
@@ -105,10 +108,21 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   .route-trail .icon { margin-inline: 3px; }
 }
 @media (max-width: 740px) and (max-height: 700px) {
-  .route-stage { height: 372px; }
+  .route-stage { height: clamp(345px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 283px), 372px); }
   .route-card { width: min(40%, 109px); }
   .route-card.finish { max-width: 86px; }
   .route-info { padding-block: 8px; gap: 6px; }
+}
+@media (max-width: 620px) and (max-height: 649px) {
+  .route-stage, .route-map[data-leaves="2"] .route-stage {
+    height: clamp(290px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 271px), 372px);
+    margin-block: 4px;
+  }
+  .route-card { width: min(39%, 16svh); }
+  .route-still, .route-card.finish .route-still { aspect-ratio: 2.6; }
+  .route-index { width: 16px; height: 16px; font-size: 11px; }
+  .route-top { padding-top: 4px; }
+  .route-info { gap: 4px; padding-top: 6px; }
 }
 @media (min-width: 621px) and (max-width: 760px) {
   .site-header-inner { gap: 12px; width: calc(100% - 28px); }
@@ -251,6 +265,7 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 @media (max-width: 960px) {
   .history-row { grid-template-columns: minmax(0, 1fr); }
   .history-tools select { font-size: 16px; }
+  .history-row .result-main a { min-height: 44px; }
   .vote-story-footer { font-size: 13px; }
   .vote-story-footer > div { gap: 5px 10px; }
 }
@@ -287,7 +302,6 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   .history-row { padding: 18px 0 8px; gap: 10px; }
   .result-main { gap: 12px; }
   .result-main h3 { font-size: 17px; }
-  .result-main a { min-height: 28px; }
   .history-row dl { grid-template-columns: 1fr; gap: 7px; }
   .history-row dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .history-row dt { flex: none; }
