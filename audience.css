@@ -90,10 +90,10 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 }
 .route-card.in-path { --edge: var(--accent); }
 .route-card.visited { --edge: #aeb4b7; }
-.route-card.visited img { filter: grayscale(1) brightness(.72); }
+.route-card.visited :is(img, .ninth-still) { filter: grayscale(1) brightness(.72); }
 .route-card.visited:is(:hover, [aria-pressed="true"]) { --edge: #e1e4e5; }
 .route-card[aria-pressed="true"] { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--edge) 24%, transparent)); }
-.route-still, .route-still img {
+.route-still, .route-still :is(img, .ninth-still) {
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 .route-still {
@@ -105,7 +105,7 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   object-fit: cover; background: var(--ink); -webkit-user-drag: none;
 }
 .route-card[aria-pressed="true"] .route-still { background: var(--edge); }
-.route-card[aria-pressed="true"] .route-still img {
+.route-card[aria-pressed="true"] .route-still :is(img, .ninth-still) {
   --inner-cut: calc(var(--cut) + 1px);
   clip-path: polygon(2px 2px, calc(100% - var(--inner-cut)) 2px, calc(100% - 2px) var(--inner-cut),
     calc(100% - 2px) calc(100% - 2px), var(--inner-cut) calc(100% - 2px), 2px calc(100% - var(--inner-cut)));
@@ -221,6 +221,54 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 @media (min-width: 540px) and (max-height: 330px) {
   .route-info p, .route-trail { margin-top: 2px; line-height: 1.3; }
   .route-info { padding-top: 0; gap: 4px; }
+}
+
+/* The Ninth Window has fixed audience progress and no player. */
+.ninth-still {
+  position: absolute; inset: 0;
+  background: url("ninth-scenes.webp") no-repeat;
+  background-size: 424.07% 530.48%;
+}
+.route-description h3 small { font-size: 12px; font-weight: 400; color: var(--secondary); }
+.route-description p { max-width: 45em; text-wrap: pretty; }
+.route-steps {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  isolation: isolate; min-width: 0;
+  font-size: 13px; color: var(--secondary); white-space: nowrap;
+}
+.route-steps span { margin-right: 8px; }
+.route-steps button {
+  display: grid; place-items: center; width: 44px; min-height: 44px; color: var(--accent);
+  background: transparent; border: 0; padding: 0; position: relative;
+}
+.route-steps button + button::before {
+  content: ""; position: absolute; right: 50%; width: 100%; height: 1px; background: #bdec6859; z-index: -1; pointer-events: none;
+}
+.route-steps b {
+  border-radius: 50%; display: grid; place-items: center; background: #314033; width: 28px; height: 28px;
+  font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.route-steps button[aria-pressed="true"] b { background: var(--accent); color: var(--accent-ink); }
+@media (hover: hover) {
+  .route-steps button:hover b { box-shadow: 0 0 0 1px var(--accent); }
+}
+@media (max-width: 990px) {
+  .route-steps span { display: none; }
+  .route-steps button { flex: 1; min-width: 0; max-width: 46px; }
+}
+@media (min-width: 540px) and (max-height: 560px) {
+  .route-map:has(.route-steps) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .route-info:has(.route-steps) { display: contents; }
+  .route-description { grid-area: 2/2/4/3; overflow-y: auto; align-self: start; max-height: 100%; padding-top: 8px; }
+  .route-steps { grid-area: 3/1/4/2; }
+  .route-steps span { display: none; }
+  .route-steps button { flex: 1; max-width: 46px; min-width: 0; }
+  .route-description h3 { flex-wrap: wrap; gap: 4px; }
+  .route-description h3 small { width: 100%; }
+}
+@media (max-width: 374px) {
+  .route-description h3 { font-size: 14px; gap: 5px; }
+  .route-description h3 small { font-size: 11px; }
 }
 
 /* Public voting shares the editor's published versions but only shows approved candidates. */

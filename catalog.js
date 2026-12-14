@@ -62,6 +62,8 @@ function renderFilmCard(film, state) {
   let meta;
   if (local) {
     meta = `${publishedExtras(state).length} 个已发布节点`;
+  } else if (film.id === "ninth-window") {
+    meta = `剧情路线 · 已解锁 ${ninthWindowRoute.progress.watched.length} / ${storyEndingIds(ninthWindowRoute.story).length} 个结局`;
   } else if (state && !film.preproduction) {
     meta = `<span>1 集 · ${mediaTime(episodeDuration(film, state.saved))}</span>
       <span>已解锁 ${state.watched.length} / ${storyEndingIds(state.saved).length} 个结局</span>`;
@@ -224,13 +226,13 @@ function detailBar(listView, label, section) {
     </div>`;
 }
 
-function filmHero(film, actions = "") {
+function filmHero(film, actions = "", format = film.localProject ? "社区共创" : film.story ? "互动剧情" : "封面预览") {
   return `
     <section class="feature${film.story ? "" : " cover-feature"}" aria-labelledby="feature-title">
       <img class="feature-art" src="${htmlText(film.cover)}" alt="">
       <div class="feature-copy">
         <h1 id="feature-title">${htmlText(film.title)}</h1>
-        <p class="feature-genre">${htmlText(film.genre)} <span>·</span> ${film.localProject ? "社区共创" : film.story ? "互动剧情" : "封面预览"}</p>
+        <p class="feature-genre">${htmlText(film.genre)} <span>·</span> ${format}</p>
         <p class="feature-desc">${htmlText(film.synopsis)}</p>
         ${actions}
       </div>
@@ -238,11 +240,19 @@ function filmHero(film, actions = "") {
 }
 
 function renderCoverDetail(main, film, studio) {
+  const exhibit = !studio && film.id === "ninth-window";
+  const actions = studio ? renderProjectAccess(projectEditAccess(film)) : exhibit ? `
+    <div class="actions">
+      <button class="button primary" id="story-routes" type="button" aria-haspopup="dialog">${icon("branch")}剧情路线</button>
+      <span class="section-meta">当前路线 · 7 个节点</span>
+    </div>` : "";
   main.innerHTML = `
     <div class="watch-page page">
       ${studio ? detailBar("studio-list", "返回项目列表", "项目详情") : detailBar("watch-list", "返回剧集列表", "剧集详情")}
-      ${filmHero(film, studio ? renderProjectAccess(projectEditAccess(film)) : "")}
+      ${filmHero(film, actions, exhibit ? "路线预览" : undefined)}
       ${studio ? "" : '<div data-extras></div><div data-token-detail></div>'}
     </div>`;
+  if (exhibit) main.querySelector("#story-routes").onclick = () =>
+    showRoutes(film, ninthWindowRoute.story, ninthWindowRoute.progress);
   if (!studio) mountTokenDetail(main, film);
 }

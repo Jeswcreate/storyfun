@@ -20,8 +20,9 @@ function restoreRouteProgress(film, story, storage, plays) {
 }
 
 // Recover the paths from older saves which contain only ending IDs or individual plays.
-function storyRouteLayout(story, { current, seen = [], preview }) {
-  const parents = new Map([["choice", "opening"]]);
+function storyRouteLayout(story, { current, seen = [], preview, rows }) {
+  const parents = new Map();
+  if (!story.opening.options) parents.set("choice", "opening");
   for (const id of storyChoiceIds(story)) {
     for (const { target } of story[id].options) parents.set(target, id);
   }
@@ -45,14 +46,16 @@ function storyRouteLayout(story, { current, seen = [], preview }) {
     const state = unknown ? "unexplored" : active.has(id) ? "in-path" : preview ? "alternate" : "visited";
     const node = { id: unknown ? null : id, state, parent, option, depth: parent ? parent.depth + 1 : 0 };
     nodes.push(node);
-    const children = !unknown && (id === "opening" ? [{ target: "choice" }] : story[id].options);
+    const children = !unknown && (story[id].options ?? (id === "opening" ? [{ target: "choice" }] : null));
     if (children?.length) {
       const rows = children.map(({ target }, i) => visit(target, node, i));
       node.row = (rows[0] + rows.at(-1)) / 2;
     } else node.row = leaves++;
+    if (rows) node.row = rows[id];
     return node.row;
   }
   visit("opening");
+  if (rows) leaves = Math.max(...nodes.map(node => node.row)) + 1;
   // One fixed-size cell per scene. Leave only a short tail beyond a final dashed line.
   const columns = Math.max(...nodes.map((node) => node.depth + (node.id ? 1 : .44)));
   for (const node of nodes) {
@@ -62,7 +65,7 @@ function storyRouteLayout(story, { current, seen = [], preview }) {
   return { nodes, leaves, columns };
 }
 
-function enableRoutePan(stage, nodes, buttons) {
+function enableRoutePan(stage, nodes, buttons, centerFork) {
   const hint = sheet.querySelector(".route-pan-hint");
   let centeredWidth;
   let panned = false;
@@ -73,7 +76,7 @@ function enableRoutePan(stage, nodes, buttons) {
     const sibling = buttons[nodes.findIndex((node, i) => i !== index && node.parent === nodes[index].parent)];
     let x = selected.offsetLeft;
     let y = selected.offsetTop;
-    if (sibling && Math.abs(sibling.offsetLeft - x) + selected.offsetWidth <= stage.clientWidth &&
+    if (centerFork && sibling && Math.abs(sibling.offsetLeft - x) + selected.offsetWidth <= stage.clientWidth &&
         Math.abs(sibling.offsetTop - y) + selected.offsetHeight <= stage.clientHeight) {
       x = (x + sibling.offsetLeft) / 2;
       y = (y + sibling.offsetTop) / 2;
@@ -127,12 +130,18 @@ function enableRoutePan(stage, nodes, buttons) {
 
 function showRoutes(film, story, progress, onJump) {
   const { current, watched, preview } = progress;
+  const exhibit = !onJump;
   const { nodes, leaves, columns } = storyRouteLayout(story, progress);
   const visible = nodes.filter((node) => node.id);
   const active = visible.find((node) => node.id === current) ?? visible[0];
   const ending = (node) => typeof story[node.id].summary === "string";
-  const phase = (node) => node.id === "opening" ? "开场" : ending(node)
-    ? "结局 " + endLetter(node.id) : "第 " + node.depth + " 次选择";
+  function phase(node) {
+    if (node.id === "opening") return "开场";
+    if (ending(node)) return "结局 " + endLetter(node.id);
+    if (!exhibit) return "第 " + node.depth + " 次选择";
+    if (node === active) return "当前节点";
+    return node.state === "visited" ? "支线" : "第 " + (node.depth + 1) + " 步";
+  }
   const labels = { "in-path": "当前路线", visited: "已探索", unexplored: "未探索", alternate: "其他路线" };
   const links = nodes.filter((node) => node.parent);
   const legend = Object.keys(labels).filter((state) => nodes.some((node) => node.state === state));
@@ -151,12 +160,14 @@ function showRoutes(film, story, progress, onJump) {
   }
   function card(node) {
     const { id, x, y, state } = node;
-    const poster = film.assets[story[id].asset]?.poster ?? film.cover;
+    const poster = film.assets?.[story[id].asset]?.poster ?? film.cover;
+    const still = story[id].still ? ninthWindowStill(story[id].still)
+      : `<img alt="" draggable="false" src="${htmlText(poster)}">`;
     const hints = links.filter((edge) => edge.parent === node && !edge.id).length;
     const label = [labels[state], phase(node), story[id].title].join("，") + (hints ? "，有 " + hints + " 条未探索分支" : "");
     return `<button type="button" class="route-card ${state}"
       style="--x:${x}%;--y:${y}%" data-route-node="${id}" aria-label="${htmlText(label)}"${node === active ? ' aria-current="step"' : ""}>
-      <span class="route-still"><img alt="" draggable="false" src="${htmlText(poster)}"><small>${phase(node)}</small></span>
+      <span class="route-still">${still}<small>${phase(node)}</small></span>
       <strong>${htmlText(story[id].title)}</strong>
     </button>`;
   }
@@ -177,7 +188,7 @@ function showRoutes(film, story, progress, onJump) {
     <div class="route-stage" role="region" aria-label="剧情路线图，可上下左右滑动查看">
       <div class="route-board" style="--columns:${columns};--rows:${leaves}">
         ${wires(false)}${wires(true)}
-        ${visible.filter((item) => item.depth > 1).map((item) => `<span class="route-index ${item.state}" aria-hidden="true"
+        ${visible.filter((item) => item.parent && story[item.parent.id].options).map((item) => `<span class="route-index ${item.state}" aria-hidden="true"
           style="--x:${(item.parent.x + item.x)/2}%;--y:${(item.parent.y + item.y)/2}%">${item.option + 1}</span>`).join("")}
         ${visible.map(card).join("")}
       </div>
@@ -191,12 +202,14 @@ function showRoutes(film, story, progress, onJump) {
 
   const info = sheet.querySelector(".route-info");
   const buttons = [...sheet.querySelectorAll("[data-route-node]")];
+  const describe = exhibit && setupRouteExhibit(info, visible, story, current, focusNode);
   function select(node) {
+    for (const [i, button] of buttons.entries()) button.setAttribute("aria-pressed", String(visible[i] === node));
+    if (describe) return describe(node);
     const steps = [];
     for (let item = node; item.depth > 1; item = item.parent) {
       steps.unshift(story[item.parent.id].options[item.option].label);
     }
-    for (const [i, button] of buttons.entries()) button.setAttribute("aria-pressed", String(visible[i] === node));
     const clip = story[node.id];
     const unfinished = ending(node) && !preview && !watched.includes(node.id);
     const detail = unfinished ? "看完这段视频后解锁结局。" : clip.summary ?? clip.prompt ?? film.teaser;
@@ -211,11 +224,14 @@ function showRoutes(film, story, progress, onJump) {
     };
   }
   select(active);
-  const centerSelection = enableRoutePan(sheet.querySelector(".route-stage"), visible, buttons);
-  sheet.querySelector(".route-locate").onclick = () => {
-    select(active);
+  const centerSelection = enableRoutePan(sheet.querySelector(".route-stage"), visible, buttons, !exhibit);
+  function focusNode(node) {
+    select(node);
     info.scrollTop = 0;
     centerSelection();
+  }
+  sheet.querySelector(".route-locate").onclick = () => {
+    focusNode(active);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       buttons[visible.indexOf(active)].animate([
         { filter: "drop-shadow(0 0 14px var(--accent)) brightness(1.25)" },
@@ -224,9 +240,6 @@ function showRoutes(film, story, progress, onJump) {
     }
   };
   buttons.forEach((button, i) => {
-    button.onclick = () => {
-      select(visible[i]);
-      centerSelection();
-    };
+    button.onclick = () => focusNode(visible[i]);
   });
 }
