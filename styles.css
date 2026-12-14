@@ -480,20 +480,9 @@ dialog::backdrop { background: #090a0bc9; backdrop-filter: blur(4px); }
 .dialog-heading h2 { font-size: 21px; }
 .dialog-body { padding: 18px 22px 22px; }
 .dialog-intro { color: var(--muted); font-size: 13px; margin-bottom: 15px; }
-.route-progress { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.route-progress strong { color: var(--accent); font: 700 20px var(--sans); }
-.route-start { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 16px 0; }
-.route-start > span { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
-.route-start .icon { width: 16px; height: 16px; color: var(--accent); }
-.route-endings, .suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.route-group + .route-group { margin-top: 15px; }
-.route-group h3 { margin-bottom: 7px; font-size: 13px; font-weight: 650; }
-.route-ending, .suggestions article { border: 1px solid var(--line); background: var(--ink); border-radius: 8px; padding: 11px; overflow-wrap: anywhere; }
-.route-ending.unlocked { border-color: var(--line-light); }
-.route-ending > span { display: flex; gap: 5px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-.route-ending .icon { width: 15px; height: 15px; }
-.route-ending.unlocked > span { color: var(--accent); }
-.route-ending p, .suggestions p { margin-top: 4px; color: var(--secondary); font-size: 13px; }
+.suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.suggestions article { border: 1px solid var(--line); background: var(--ink); border-radius: 8px; padding: 11px; overflow-wrap: anywhere; }
+.suggestions p { margin-top: 4px; color: var(--secondary); font-size: 13px; }
 .suggestions article { display: flex; flex-direction: column; align-items: start; }
 .suggestions .button { min-height: 36px; margin-top: 10px; padding: 6px 8px; font-size: 12px; }
 .suggestions .button .icon { width: 15px; height: 15px; }

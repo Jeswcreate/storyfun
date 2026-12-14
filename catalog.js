@@ -49,7 +49,6 @@ function renderFeaturedFilm(film) {
         <p class="featured-teaser">${film.teaser}</p>
         <div class="featured-actions">
           <a class="button primary featured-link" ${routeLink("watch-detail", film)}>查看剧集${icon("right")}</a>
-          ${voteLink(filmStates.get(film.id))}
         </div>
       </div>
     </section>`;
@@ -65,7 +64,6 @@ function renderWatchList(main, films, filmStates) {
     cards: films.map((film) => {
       const state = filmStates.get(film.id);
       if (film.localProject) {
-        const voting = openVoteIds(state).length;
         return `<article class="catalog-card film-card">
           <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="lazy"></div>
           <div class="catalog-copy">
@@ -73,10 +71,9 @@ function renderWatchList(main, films, filmStates) {
             <h3>${htmlText(film.title)}</h3>
             <span class="token-symbol">$${htmlText(demoMarkets[film.id].symbol)}</span>
             <p>${htmlText(film.synopsis.slice(0, 60))}${film.synopsis.length > 60 ? "…" : ""}</p>
-            <div class="catalog-meta">${publishedExtras(state).length} 个当选节点 · ${voting} 个投票中</div>
+            <div class="catalog-meta">${publishedExtras(state).length} 个已发布节点</div>
             <div class="watch-card-actions">
               <a class="catalog-action card-open" ${routeLink("watch-detail", film)}>查看剧集${icon("right")}</a>
-              ${voteLink(state)}
             </div>
           </div>
         </article>`;
@@ -95,7 +92,6 @@ function renderWatchList(main, films, filmStates) {
             </div>
             <div class="watch-card-actions">
               <a class="catalog-action card-open" ${routeLink("watch-detail", film)} aria-label="查看剧集，${htmlText(film.title)}">查看剧集${icon("right")}</a>
-              ${voteLink(state)}
             </div>
           </div>
         </article>`;
@@ -242,8 +238,8 @@ function renderCoverDetail(main, film, studio) {
   main.innerHTML = `
     <div class="watch-page page">
       ${studio ? detailBar("studio-list", "返回项目列表", "项目详情") : detailBar("watch-list", "返回剧集列表", "剧集详情")}
-      ${filmHero(film, studio ? renderProjectAccess(projectEditAccess(film)) : voteLink(filmStates.get(film.id)))}
-      ${studio ? "" : '<div data-extras></div><div data-watch-elections hidden></div><div data-token-detail></div>'}
+      ${filmHero(film, studio ? renderProjectAccess(projectEditAccess(film)) : "")}
+      ${studio ? "" : '<div data-extras></div><div data-token-detail></div>'}
     </div>`;
   if (!studio) mountTokenDetail(main, film);
 }

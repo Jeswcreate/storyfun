@@ -18,7 +18,6 @@ function renderWatchDetail(main, film, story, watched, start, routes) {
         <div class="actions">
           <button class="button primary" id="start-film" type="button">${icon("play")}开始观看</button>
           <button class="button outline" id="story-routes" type="button">${icon("branch")}剧情路线</button>
-          ${voteLink(filmStates.get(film.id))}
         </div>`)}
       <section class="episodes" aria-labelledby="episode-heading">
         <div class="section-line compact">
@@ -34,7 +33,6 @@ function renderWatchDetail(main, film, story, watched, start, routes) {
         </button>
       </section>
       <div data-extras></div>
-      <div data-watch-elections hidden></div>
       <div data-token-detail></div>
       <footer class="site-footer"><span>StoryFun</span><span>原创互动短片</span></footer>
     </div>`;
@@ -44,7 +42,7 @@ function renderWatchDetail(main, film, story, watched, start, routes) {
   main.querySelector("#story-routes").onclick = routes;
 }
 
-function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDiscover, watched, onRoutes, onPlay, onExtra }) {
+function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDiscover, watched, initialNode, onPlay, onExtra }) {
   const abort = new AbortController();
   const mediaAssets = film.assets;
   const sound = { muted: false, subtitles: true };
@@ -80,7 +78,7 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDisco
   main.querySelector("#player-back").onclick = onBack;
   main.querySelector("#player-routes").onclick = () => {
     video?.pause();
-    onRoutes();
+    showRoutes(film, story, watched, scene, jumpTo);
   };
   skip.onclick = () => showChoice(scene === "opening" ? "choice" : scene, true);
 
@@ -283,7 +281,15 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDisco
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !document.querySelector("#sheet").open) frame.classList.remove("expanded");
   }, { signal: abort.signal });
-  playScene("opening", true);
+  function jumpTo(id) {
+    if (endings.includes(id)) {
+      if (!watched.includes(id)) return;
+      lastChoice = storyChoiceIds(story).find((key) => story[key].options.some((o) => o.target === id)) ?? "choice";
+    }
+    if (story[id].options && !mediaAssets[story[id].asset]) showChoice(id, true);
+    else playScene(id, true);
+  }
+  jumpTo(initialNode ?? "opening");
 
   return () => {
     video?.pause();

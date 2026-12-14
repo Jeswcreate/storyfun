@@ -169,7 +169,9 @@ function restoreCommunityVideos(film, saved, production, elections) {
   }[film.id];
   if (sample) {
     const [id, asset, votes, total] = sample;
-    if (saved[id]?.asset && film.assets[asset] && !elections[id]?.round && !elections[id]?.current) {
+    const seeded = elections[id]?.trainBallot || Object.values(elections[id]?.results ?? {})
+      .some((result) => result.number === 1 && result.total === total);
+    if (saved[id]?.asset && film.assets[asset] && (seeded || (!elections[id]?.round && !elections[id]?.current))) {
       const data = production[id] ??= defaultProduction(film, saved[id]);
       function example(clip) {
         const found = data.versions.findIndex((v) => v.archiveExample && v.asset === clip);
@@ -177,9 +179,10 @@ function restoreCommunityVideos(film, saved, production, elections) {
         const { versions, ...settings } = defaultProduction(film, { asset: clip });
         return data.versions.push({ ...settings, asset: clip, author: "producer", archiveExample: true }) - 1;
       }
-      const winner = example(saved[id].asset);
+      const original = seeded ? film.story[id].asset : saved[id].asset;
+      const winner = example(original);
       const other = example(asset);
-      elections[id] = {
+      elections[id] ??= {
         current: { version: winner, clip: saved[id].asset },
         results: { [winner]: { number: 1, votes: total - votes, total }, [other]: { number: 1, votes, total } },
         archive: { [other]: { number: 1, votes, total } }
@@ -458,8 +461,7 @@ function showCredits(state, node) {
 }
 
 function hasPublicNodes(state) {
-  return Object.entries(state.elections).some(([id, election]) =>
-    state.saved[id] && (election.current || ["voting", "closed"].includes(election.round?.phase)));
+  return Object.entries(state.elections).some(([id, election]) => state.saved[id] && election.current);
 }
 
 function renderCommunityDetail(main, state) {
@@ -467,8 +469,8 @@ function renderCommunityDetail(main, state) {
   const { symbol } = projectEditAccess(film);
   main.innerHTML = `<div class="watch-page page">
     ${detailBar("watch-list", "返回剧集列表", "共创故事")}
-    ${filmHero(film, `<span class="project-token">$${htmlText(symbol)}</span>${voteLink(state)}`)}
-    <div data-extras></div><div data-watch-elections></div><div data-token-detail></div>
+    ${filmHero(film, `<span class="project-token">$${htmlText(symbol)}</span>`)}
+    <div data-extras></div><div data-token-detail></div>
   </div>`;
   mountDraftQuote(main, film);
 }

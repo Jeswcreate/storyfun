@@ -5,12 +5,17 @@ const sheet = document.querySelector("#sheet");
 const toast = document.querySelector("#toast");
 const homeNav = document.querySelector("#nav-home");
 const storiesNav = document.querySelector("#nav-stories");
+const voteNav = document.querySelector("#nav-vote");
 const headerWallet = document.querySelector("#header-wallet");
 const createStoryButton = document.querySelector("#create-story");
 const createStoryOptions = document.querySelector("#create-story-options");
 const pages = {
   "watch-list": { title: "剧集列表" },
   "watch-detail": { title: "剧集详情" },
+  "vote-list": { title: "分支视频投票", vote: true, hash: "#vote" },
+  "vote-all": { title: "全部剧集投票", vote: true, hash: "#vote/all" },
+  "vote-history": { title: "历史投票", vote: true, hash: "#vote/history" },
+  "vote-detail": { title: "分支视频投票", vote: true },
   player: { title: "播放短片", suffix: "/play" },
   "studio-list": { title: "项目列表", studio: true },
   "studio-detail": { title: "项目详情", studio: true },
@@ -40,6 +45,7 @@ function buildFilmState(film) {
     seedTrainChoice(film, saved.choice, production, elections);
   }
   restoreCommunityVideos(film, saved, production, elections);
+  restoreVotingRecords(film, saved, production, elections);
   for (const [id, { current }] of Object.entries(elections)) {
     if (saved[id] && current && Object.hasOwn(film.assets, current.clip)) saved[id].asset = current.clip;
   }
@@ -64,7 +70,7 @@ let toastTimer;
 function routeHash(view, film) {
   const page = pages[view];
   if (page.hash) return page.hash;
-  const base = page.studio ? "#studio" : "#watch";
+  const base = page.vote ? "#vote" : page.studio ? "#studio" : "#watch";
   return film ? base + "/" + film.id + (page.suffix ?? "") : base;
 }
 
@@ -78,10 +84,25 @@ function storySectionLink(film, section) {
 
 function resolveRoute(hash) {
   if (routes.has(hash)) return routes.get(hash);
+  const archive = /^#vote\/history\/([a-z0-9-]+)$/.exec(hash);
+  if (archive) {
+    const state = filmStates.get(archive[1]);
+    if (!state || (state.film.localProject && !hasVotingHistory(state))) return routes.get("#vote/history");
+    return { ...routes.get("#vote/history"), film: state.film, hash };
+  }
+  const vote = /^#vote\/([a-z0-9-]+)$/.exec(hash);
+  if (vote) {
+    const state = filmStates.get(vote[1]);
+    if (state && (!state.film.localProject || hasPublicNodes(state) || openVoteIds(state).length || hasVotingHistory(state))) {
+      return { ...pages["vote-detail"], view: "vote-detail", film: state.film, hash };
+    }
+    return routes.get("#vote");
+  }
   const section = /^#watch\/([a-z0-9-]+)\/(trade|vote)$/.exec(hash);
   if (section) {
     const film = filmStates.get(section[1])?.film;
     if (!film) return;
+    if (section[2] === "vote") return resolveRoute(routeHash("vote-detail", film));
     const detail = routes.get(routeHash("watch-detail", film)) ?? { ...pages["watch-detail"], view: "watch-detail", film };
     return { ...detail, hash, section: section[2] };
   }
@@ -100,7 +121,9 @@ function resolveRoute(hash) {
 }
 
 function pageFromHash() {
-  return resolveRoute(location.hash) ?? routes.get(location.hash.startsWith("#studio/") ? "#studio" : "#watch");
+  const page = resolveRoute(location.hash);
+  if (page?.vote && page.hash !== location.hash) history.replaceState(history.state, "", page.hash);
+  return page ?? routes.get(location.hash.startsWith("#studio/") ? "#studio" : "#watch");
 }
 
 function productionHash(film, node) {
@@ -108,7 +131,7 @@ function productionHash(film, node) {
 }
 
 function focusStorySection(page) {
-  const target = page.section === "trade" ? main.querySelector(".token-quote") : main.querySelector("[data-watch-elections]");
+  const target = page.section === "trade" && main.querySelector(".token-quote");
   if (!target || target.hidden) return;
   target.tabIndex = -1;
   target.focus({ preventScroll: true });
@@ -136,6 +159,7 @@ function navigate(page, back = false, initialNode) {
 }
 
 function renderPage(page, focus = true, initialNode) {
+  toast.hidden = true;
   activePage = page;
   setCreateStoryMenu(false);
   if (sheet.open) sheet.close();
@@ -146,7 +170,8 @@ function renderPage(page, focus = true, initialNode) {
   document.title = [film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
   homeNav.removeAttribute("aria-current");
   storiesNav.removeAttribute("aria-current");
-  if (view !== "holdings") (page.studio ? storiesNav : homeNav).setAttribute("aria-current", "true");
+  voteNav.removeAttribute("aria-current");
+  if (view !== "holdings") (page.vote ? voteNav : page.studio ? storiesNav : homeNav).setAttribute("aria-current", "page");
   renderHeaderWallet();
 
   if (state && page.studio && !projectEditAccess(film).canEdit) {
@@ -155,17 +180,19 @@ function renderPage(page, focus = true, initialNode) {
     renderHoldings(main, { filmStates, onConnect: showWalletConnect, onDisconnect: () => changeWallet(false) });
   } else if (view === "project-create") {
     renderCreateProject(main, saveLocalProject);
+  } else if (page.vote) {
+    renderVoting(main, view, state);
   } else if (film && !state) {
     renderCoverDetail(main, film, page.studio);
   } else if (view === "watch-list") {
-    renderWatchList(main, projectFilms.filter((item) => !item.localProject || hasPublicNodes(filmStates.get(item.id))), filmStates);
+    renderWatchList(main, projectFilms.filter((item) => !item.localProject || publishedExtras(filmStates.get(item.id)).length), filmStates);
   } else if (view === "watch-detail") {
     if (state.film.preproduction) renderCoverDetail(main, film, false);
     else if (film.localProject) renderCommunityDetail(main, state);
     else renderWatchDetail(main, film, state.saved, state.watched,
       () => navigate(routes.get(routeHash("player", film))),
-      () => showRoutes(state.saved, state.watched));
-    renderWatchElections(main, state);
+      () => showRoutes(film, state.saved, state.watched, "opening",
+        (id) => navigate(routes.get(routeHash("player", film)), false, id)));
     mountPublishedExtras(main, state);
   } else if (view === "studio-list") {
     renderStudioList(main, projectFilms, filmStates);
@@ -209,12 +236,11 @@ function renderPage(page, focus = true, initialNode) {
     const watched = preview ? [] : state.watched;
     const detail = routes.get(routeHash(preview ? "studio-detail" : "watch-detail", film));
     viewCleanup = mountPlayer(main, {
-      film, story, preview, draftPreview, watched,
+      film, story, preview, draftPreview, watched, initialNode,
       onBack: () => navigate(detail, true),
       onDiscover: (reached) => writeLocal(state.storage.discovered, reached),
       onPlay: (id) => recordStoryPlayback(state, id),
-      onExtra: (id) => playExtra(state, id, preview),
-      onRoutes: () => showRoutes(story, watched)
+      onExtra: (id) => playExtra(state, id, preview)
     });
   }
 
@@ -291,13 +317,12 @@ function renderHeaderWallet() {
 
 function changeWallet(connected) {
   setWalletConnection(connected);
-  if (["holdings", "studio-detail", "studio-list", "production", "preview"].includes(activePage.view)) {
+  if (activePage.vote || ["holdings", "studio-detail", "studio-list", "production", "preview"].includes(activePage.view)) {
     renderPage(activePage);
   } else {
     renderHeaderWallet();
     main.querySelector("[data-token-detail]")?.dispatchEvent(new Event("walletchange"));
     main.querySelector("#create-project-form")?.dispatchEvent(new Event("walletchange"));
-    if (activePage.view === "watch-detail") renderWatchElections(main, filmStates.get(activePage.film.id));
   }
   notify(connected ? "演示钱包已连接" : "钱包已断开");
 }
@@ -342,26 +367,6 @@ sheet.addEventListener("close", () => {
   if (!sheet.open) for (const video of sheet.querySelectorAll("video")) video.pause();
 });
 
-function showRoutes(story, watched) {
-  function endingCard({ target: id }) {
-    const unlocked = watched.includes(id);
-    return `<article class="route-ending ${unlocked ? "unlocked" : ""}">
-      <span>${icon(unlocked ? "check" : "lock")}结局 ${endLetter(id)}</span>
-      <strong>${unlocked ? htmlText(story[id].title) : "未解锁结局"}</strong>
-      ${unlocked ? "<p>" + htmlText(story[id].summary) + "</p>" : ""}
-    </article>`;
-  }
-
-  const options = story.choice.options;
-  const routes = storyChoiceIds(story).length > 1
-    ? options.map(({ label, target }) => `<section class="route-group"><h3>${htmlText(label)}</h3>
-        <div class="route-endings">${story[target].options.map(endingCard).join("")}</div></section>`).join("")
-    : `<div class="route-endings">${options.map(endingCard).join("")}</div>`;
-  openSheet("剧情路线", `
-    <div class="route-progress"><span>已解锁结局</span><strong>${watched.length} / ${storyEndingIds(story).length}</strong></div>
-    <div class="route-start"><span>${icon("film")}${htmlText(story.opening.title)}</span>${icon("right")}<span>${icon("branch")}${htmlText(story.choice.title)}</span></div>
-    ${routes}`);
-}
 
 function showAsset(asset) {
   openSheet(asset.title, `<video class="asset-video" src="${asset.file}" poster="${asset.poster}" controls playsinline preload="metadata"></video>`);

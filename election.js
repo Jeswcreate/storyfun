@@ -78,7 +78,7 @@ function publicVoteLabel(state, ids) {
 function voteLink(state) {
   const ids = openVoteIds(state);
   if (!ids.length) return "";
-  return `<a class="button outline public-vote-link" ${storySectionLink(state.film, "vote")}>
+  return `<a class="button outline public-vote-link" ${routeLink("vote-detail", state.film)}>
     ${icon("branch")}<span>${publicVoteLabel(state, ids)}</span></a>`;
 }
 
@@ -220,6 +220,8 @@ function settleBranchVote(state, id) {
   const total = counts.reduce((sum, [, votes]) => sum + votes, 0);
   for (const [index, votes] of counts) results[index] = { number: round.number, votes, total };
   const result = { ...election, results, round: { ...round, phase: "closed", outcome, winner } };
+  const record = voteRecord(state.film, state.saved, state.production, id, result.round);
+  result.history = { ...election.history, [round.number]: record };
   if (winner !== undefined) {
     const version = state.production[id]?.versions[winner];
     if (!version || !referenceAllowed(state.film, id, state.production[id], version)) return false;
@@ -285,7 +287,7 @@ function renderWatchComparison(state, id, items) {
   const voting = round.phase === "voting";
   const result = { tie: "最高票并列，保留原成片。", empty: "本轮无有效投票，保留原成片。", winner: round.winner === undefined ? "" : `${branchVersionLabel(round.winner)} 已当选。` };
   const message = !voting ? result[round.outcome] : voted !== undefined ? `已投给 ${branchVersionLabel(voted)}。` :
-    connected && !eligible ? `可先播放对比，持有 $${symbol} 后即可投票。` : `持有 $${symbol} 即可投票，每个钱包每轮一票。`;
+    connected && !eligible ? `持有 $${symbol} 后即可投票。` : `本轮共 ${tokenNumber(branchVoteTotal(round))} 票`;
 
   function action(item) {
     const { index, status } = item;
@@ -433,6 +435,7 @@ function mountBranchElection(host, state, id, { internal = false, onChange, onCo
     if (!changed) return;
     draw();
     onChange?.();
+    if (!internal && action === "vote") notify("已投给" + branchVersionLabel(index));
   };
   host.onchange = (event) => {
     if (!event.target.matches("[data-branch-voter]")) return;
@@ -444,29 +447,3 @@ function mountBranchElection(host, state, id, { internal = false, onChange, onCo
   return { draw, get voter() { return voter; } };
 }
 
-function renderWatchElections(main, state) {
-  const host = main.querySelector("[data-watch-elections]");
-  const voting = openVoteIds(state);
-  const ids = [...voting, ...Object.keys(state.elections).filter((id) => state.saved[id] &&
-    state.elections[id].round?.phase === "closed")];
-  host.hidden = !ids.length && activePage.section !== "vote";
-  if (!ids.length) {
-    host.innerHTML = host.hidden ? "" : '<p class="public-vote-info">当前没有开放的分支投票。</p>';
-    return;
-  }
-  const access = projectEditAccess(state.film);
-  host.innerHTML = `<section class="watch-elections watch-elections-cards" aria-labelledby="watch-election-heading">
-    <div class="section-line compact"><h2 id="watch-election-heading">分支视频投票</h2><span class="section-meta">得票占比按各自轮次计算</span></div>
-    ${voting.length ? `<div class="public-vote-info">
-      <div><strong>${htmlText(state.film.title)} · $${access.symbol}</strong>
-        <p>点击封面对比成片，选出你希望播出的版本。投票无需达到共创持币门槛或选择岗位。</p></div>
-      ${access.balance === 0 ? buyTokenLink(state.film) : access.balance > 0 ? `<span>${icon("check")}具备投票资格</span>` : ""}
-    </div>` : ""}
-    <div class="watch-election-grid">${ids.map((id) => `<div data-watch-branch="${id}"></div>`).join("")}</div>
-  </section>`;
-  function updateVoteLinks() {
-    for (const label of main.querySelectorAll(".public-vote-link > span")) label.textContent = publicVoteLabel(state, voting);
-  }
-  updateVoteLinks();
-  for (const id of ids) mountBranchElection(host.querySelector(`[data-watch-branch="${id}"]`), state, id, { onChange: updateVoteLinks });
-}

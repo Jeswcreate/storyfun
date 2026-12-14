@@ -296,8 +296,7 @@ function showQuoteAccess(host, film, fill) {
     <div><span>共创门槛</span><strong>${tokenNumber(editMinimum)} $${symbol}</strong></div>
     ${balance === null ? "" : canEdit
       ? `<div class="access-ready"><span>${icon("check")}持仓达标</span><a ${routeLink("studio-detail", film)}>进入共创${icon("right")}</a></div>`
-      : `<div><span>还差 ${tokenNumber(gap)} $${symbol}</span><button type="button" data-fill-gap>补齐差额</button></div>`}
-    ${voteLink(filmStates.get(film.id))}`;
+      : `<div><span>还差 ${tokenNumber(gap)} $${symbol}</span><button type="button" data-fill-gap>补齐差额</button></div>`}`;
   if (balance !== null && !canEdit) panel.querySelector("[data-fill-gap]").onclick = () => fill(gap);
 }
 
@@ -393,7 +392,7 @@ function mountTokenDetail(main, film) {
       : !connected ? "连接演示钱包后可查看余额和估算报价。"
       : !buying ? "卖出仅展示估算报价。"
       : valid && quantity <= 0 ? "输入金额过小，请增加买入金额。"
-      : "仅使用本地演示余额。持有任意数量即可投票，共创需达到门槛。";
+      : "仅使用本地演示余额。持仓达到门槛后即可参与共创。";
     amount.setAttribute("aria-invalid", String(exceedsBalance));
     wallet.textContent = !connected ? "连接钱包" : buying ? "模拟买入 $" + data.symbol : "查看我的资产";
     wallet.disabled = connected && buying && (!valid || quantity <= 0);
