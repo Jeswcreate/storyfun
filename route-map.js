@@ -53,18 +53,81 @@ function storyRouteLayout(story, { current, seen = [], preview }) {
     return node.row;
   }
   visit("opening");
-  const depth = Math.max(...nodes.map((item) => item.depth));
-  const inset = depth === 1 ? 30 : depth === 2 ? 14 : 11;
+  // One fixed-size cell per scene. Leave only a short tail beyond a final dashed line.
+  const columns = Math.max(...nodes.map((node) => node.depth + (node.id ? 1 : .44)));
   for (const node of nodes) {
-    node.x = inset + (100 - 2 * inset) * node.depth / depth;
+    node.x = 100 * (node.depth + .5) / columns;
     node.y = 100 * (node.row + 0.5) / leaves;
   }
-  return { nodes, leaves };
+  return { nodes, leaves, columns };
+}
+
+function enableRoutePan(stage, nodes, buttons) {
+  const hint = sheet.querySelector(".route-pan-hint");
+  let centeredWidth;
+  let panned = false;
+  function centerSelection() {
+    const index = buttons.findIndex((button) => button.getAttribute("aria-pressed") === "true");
+    const selected = buttons[index];
+    // Keep both explored options in view when the fork fits in either orientation.
+    const sibling = buttons[nodes.findIndex((node, i) => i !== index && node.parent === nodes[index].parent)];
+    let x = selected.offsetLeft;
+    let y = selected.offsetTop;
+    if (sibling && Math.abs(sibling.offsetLeft - x) + selected.offsetWidth <= stage.clientWidth &&
+        Math.abs(sibling.offsetTop - y) + selected.offsetHeight <= stage.clientHeight) {
+      x = (x + sibling.offsetLeft) / 2;
+      y = (y + sibling.offsetTop) / 2;
+    }
+    stage.scrollLeft = x - stage.clientWidth / 2;
+    stage.scrollTop = y - stage.clientHeight / 2;
+    centeredWidth = stage.clientWidth;
+    panned = false;
+  }
+  function syncViewport() {
+    const overflow = stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight;
+    hint.hidden = !overflow;
+    stage.classList.toggle("can-pan", overflow);
+    stage.tabIndex = overflow ? 0 : -1;
+    // Follow rotation and safe-area changes without undoing a manual pan on toolbar resize.
+    if (!panned || centeredWidth !== stage.clientWidth) centerSelection();
+  }
+  syncViewport();
+  const observer = new ResizeObserver(syncViewport);
+  observer.observe(stage);
+  sheet.addEventListener("close", () => observer.disconnect(), { once: true });
+
+  // Touch and trackpads scroll natively. Capture a mouse drag only after it leaves tap range.
+  let drag;
+  stage.addEventListener("wheel", () => { panned = true; }, { passive: true });
+  stage.onkeydown = () => { panned = true; };
+  stage.onpointerdown = (event) => {
+    panned = true;
+    if (event.pointerType !== "mouse" || event.button !== 0 || !stage.classList.contains("can-pan")) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+  };
+  stage.onpointermove = (event) => {
+    if (event.pointerId !== drag?.id || !(event.buttons & 1)) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!stage.hasPointerCapture(event.pointerId)) {
+      if (Math.hypot(dx, dy) < 5) return;
+      stage.setPointerCapture(event.pointerId);
+      stage.classList.add("panning");
+    }
+    stage.scrollLeft = drag.left - dx;
+    stage.scrollTop = drag.top - dy;
+  };
+  stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = (event) => {
+    if (event.pointerId !== drag?.id) return;
+    drag = null;
+    stage.classList.remove("panning");
+  };
+  return centerSelection;
 }
 
 function showRoutes(film, story, progress, onJump) {
   const { current, watched, preview } = progress;
-  const { nodes, leaves } = storyRouteLayout(story, progress);
+  const { nodes, leaves, columns } = storyRouteLayout(story, progress);
   const visible = nodes.filter((node) => node.id);
   const active = visible.find((node) => node.id === current) ?? visible[0];
   const ending = (node) => typeof story[node.id].summary === "string";
@@ -81,7 +144,7 @@ function showRoutes(film, story, progress, onJump) {
       ${wiresByState.map((node) => {
         const from = node.parent;
         const dx = node.x - from.x;
-        const end = node.id ? node.x : node.x - .12 * dx;
+        const end = node.id ? node.x : node.x - .18 * dx;
         return `<polyline class="${node.state}" points="${pt(from.x, from.y)} ${pt(from.x + .39 * dx, from.y)} ${pt(from.x + .61 * dx, node.y)} ${pt(end, node.y)}"/>`;
       }).join("")}
     </svg>`;
@@ -91,22 +154,27 @@ function showRoutes(film, story, progress, onJump) {
     const poster = film.assets[story[id].asset]?.poster ?? film.cover;
     const hints = links.filter((edge) => edge.parent === node && !edge.id).length;
     const label = [labels[state], phase(node), story[id].title].join("，") + (hints ? "，有 " + hints + " 条未探索分支" : "");
-    return `<button type="button" class="route-card ${state}${ending(node) ? " finish" : ""}"
+    return `<button type="button" class="route-card ${state}"
       style="--x:${x}%;--y:${y}%" data-route-node="${id}" aria-label="${htmlText(label)}"${node === active ? ' aria-current="step"' : ""}>
-      <span class="route-still"><img alt="" src="${htmlText(poster)}"><small>${phase(node)}</small></span>
+      <span class="route-still"><img alt="" draggable="false" src="${htmlText(poster)}"><small>${phase(node)}</small></span>
       <strong>${htmlText(story[id].title)}</strong>
     </button>`;
   }
-  openSheet("剧情路线", `<div class="route-map" data-leaves="${leaves}">
+  openSheet("剧情路线", `<div class="route-map">
     <img class="route-backdrop" src="${htmlText(film.cover)}" alt="">
     <div class="route-top"><strong>${htmlText(film.title)}</strong>
+      <small class="route-pan-hint" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 12h20m-20 0 3-3m-3 3 3 3m17-3-3-3m3 3-3 3M12 2v20m0-20-3 3m3-3 3 3m-3 17-3-3m3 3 3-3"/>
+      </svg>滑动查看</small>
       <span>已解锁结局 <b>${watched.length}</b> / ${storyEndingIds(story).length}</span>
     </div>
-    <div class="route-stage" role="group" aria-label="选择剧情节点查看路线">
-      ${wires(false)}${wires(true)}
-      ${visible.filter((item) => item.depth > 1).map((item) => `<span class="route-index ${item.state}" aria-hidden="true"
-        style="--x:${(item.parent.x + item.x)/2}%;--y:${(item.parent.y + item.y)/2}%">${item.option + 1}</span>`).join("")}
-      ${visible.map(card).join("")}
+    <div class="route-stage" role="region" aria-label="剧情路线图，可上下左右滑动查看">
+      <div class="route-board" style="--columns:${columns};--rows:${leaves}">
+        ${wires(false)}${wires(true)}
+        ${visible.filter((item) => item.depth > 1).map((item) => `<span class="route-index ${item.state}" aria-hidden="true"
+          style="--x:${(item.parent.x + item.x)/2}%;--y:${(item.parent.y + item.y)/2}%">${item.option + 1}</span>`).join("")}
+        ${visible.map(card).join("")}
+      </div>
     </div>
     <div class="route-info" aria-live="polite"></div>
   </div>`);
@@ -136,6 +204,12 @@ function showRoutes(film, story, progress, onJump) {
       onJump(node.id);
     };
   }
-  buttons.forEach((button, i) => { button.onclick = () => select(visible[i]); });
   select(active);
+  const centerSelection = enableRoutePan(sheet.querySelector(".route-stage"), visible, buttons);
+  buttons.forEach((button, i) => {
+    button.onclick = () => {
+      select(visible[i]);
+      centerSelection();
+    };
+  });
 }
