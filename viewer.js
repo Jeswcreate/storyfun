@@ -42,7 +42,8 @@ function renderWatchDetail(main, film, story, watched, start, routes) {
   main.querySelector("#story-routes").onclick = routes;
 }
 
-function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDiscover, watched, initialNode, onPlay, onExtra }) {
+function mountPlayer(main, { film, story, preview, draftPreview, onBack, onVisit, progress, initialNode, onPlay, onExtra }) {
+  const { watched } = progress;
   const abort = new AbortController();
   const mediaAssets = film.assets;
   const sound = { muted: false, subtitles: true };
@@ -78,7 +79,7 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDisco
   main.querySelector("#player-back").onclick = onBack;
   main.querySelector("#player-routes").onclick = () => {
     video?.pause();
-    showRoutes(film, story, watched, scene, jumpTo);
+    showRoutes(film, story, { ...progress, current: scene }, jumpTo);
   };
   skip.onclick = () => showChoice(scene === "opening" ? "choice" : scene, true);
 
@@ -143,6 +144,7 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDisco
     choosing = true;
     scene = id;
     lastChoice = id;
+    onVisit(id);
     const node = story[id];
     const asset = mediaAssets[node.asset ?? story.opening.asset];
     area.innerHTML = `
@@ -170,7 +172,7 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDisco
     video?.pause();
     choosing = false;
     if (!watched.includes(scene)) watched.push(scene);
-    if (!preview) onDiscover(watched);
+    onVisit(scene);
     const ending = story[scene];
     const extras = publishedExtras(filmStates.get(film.id)).filter((id) => story[id]?.parent === scene);
     const asset = mediaAssets[ending.asset];
@@ -257,7 +259,9 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDisco
     current.addEventListener("timeupdate", syncTime);
     current.addEventListener("play", syncPlay);
     if (!preview) current.addEventListener("playing", () => {
-      if (video === current) onPlay(id);
+      if (video !== current) return;
+      onVisit(id);
+      onPlay(id);
     }, { once: true });
     current.addEventListener("pause", syncPlay);
     current.addEventListener("ended", () => {
@@ -283,7 +287,7 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onDisco
   }, { signal: abort.signal });
   function jumpTo(id) {
     if (endings.includes(id)) {
-      if (!watched.includes(id)) return;
+      if (!preview && !watched.includes(id) && !progress.seen.includes(id) && scene !== id) return;
       lastChoice = storyChoiceIds(story).find((key) => story[key].options.some((o) => o.target === id)) ?? "choice";
     }
     if (story[id].options && !mediaAssets[story[id].asset]) showChoice(id, true);

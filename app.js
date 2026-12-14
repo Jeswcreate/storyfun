@@ -38,6 +38,7 @@ const routes = new Map(Object.entries(pages).flatMap(([view, page]) => {
 function buildFilmState(film) {
   const suffix = film.id === "after-last-train" ? "" : ":" + film.id;
   const storage = Object.fromEntries(Object.entries(keys).map(([kind, key]) => [kind, key + suffix]));
+  storage.route = storage.discovered + ":route-v1";
   const saved = restoreStory(film, readLocal(storage.story, film.story));
   const production = readLocal(storage.production, {});
   const elections = readLocal(storage.election, {});
@@ -49,12 +50,14 @@ function buildFilmState(film) {
   for (const [id, { current }] of Object.entries(elections)) {
     if (saved[id] && current && Object.hasOwn(film.assets, current.clip)) saved[id].asset = current.clip;
   }
+  const plays = readLocal(storage.plays, {});
+  const progress = restoreRouteProgress(film, saved, storage, plays);
   return {
     film, storage, saved, draft: structuredClone(saved),
-    watched: readLocal(storage.discovered, []).filter((id) => storyEndingIds(saved).includes(id)),
+    progress, watched: progress.watched,
     comments: readLocal(storage.comments, film.comments),
     team: { memberId: "self", data: readLocal(storage.team, initialTeamData(film)) },
-    plays: readLocal(storage.plays, {}),
+    plays,
     production,
     elections,
     zoom: 100
@@ -191,7 +194,7 @@ function renderPage(page, focus = true, initialNode) {
     else if (film.localProject) renderCommunityDetail(main, state);
     else renderWatchDetail(main, film, state.saved, state.watched,
       () => navigate(routes.get(routeHash("player", film))),
-      () => showRoutes(film, state.saved, state.watched, "opening",
+      () => showRoutes(film, state.saved, state.progress,
         (id) => navigate(routes.get(routeHash("player", film)), false, id)));
     mountPublishedExtras(main, state);
   } else if (view === "studio-list") {
@@ -233,12 +236,17 @@ function renderPage(page, focus = true, initialNode) {
     const preview = view === "preview";
     const draftPreview = preview && projectEditAccess(film).canEdit;
     const story = draftPreview ? structuredClone(state.draft) : state.saved;
-    const watched = preview ? [] : state.watched;
+    const progress = preview ? { watched: [], preview: true } : state.progress;
     const detail = routes.get(routeHash(preview ? "studio-detail" : "watch-detail", film));
     viewCleanup = mountPlayer(main, {
-      film, story, preview, draftPreview, watched, initialNode,
+      film, story, preview, draftPreview, progress, initialNode,
       onBack: () => navigate(detail, true),
-      onDiscover: (reached) => writeLocal(state.storage.discovered, reached),
+      onVisit: (id) => {
+        if (preview) return;
+        progress.current = id;
+        if (!progress.seen.includes(id)) progress.seen.push(id);
+        writeLocal(state.storage.route, progress);
+      },
       onPlay: (id) => recordStoryPlayback(state, id),
       onExtra: (id) => playExtra(state, id, preview)
     });
