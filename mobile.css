@@ -94,9 +94,6 @@ body { padding: var(--safe-top) var(--safe-side) var(--safe-bottom); }
   .detail-bar { margin-bottom: 10px; padding-bottom: 0; }
   .feature .actions { gap: 6px; }
   .feature .actions .button { gap: 5px; padding-inline: 9px; }
-  .project-filters { scrollbar-width: none; scroll-snap-type: x proximity; }
-  .project-filters::-webkit-scrollbar { display: none; }
-  .project-filters button { scroll-snap-align: start; min-height: 44px; }
   .project-card { grid-template-columns: 28% minmax(0, 1fr); padding: 18px 0; gap: 6px 12px; }
   .project-card .catalog-copy { display: contents; }
   .project-card .catalog-art { grid-row: 1 / 4; min-height: 104px; border-radius: 9px; }

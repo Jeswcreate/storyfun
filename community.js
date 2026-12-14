@@ -1,5 +1,7 @@
 "use strict";
 
+const unassignedCrewLabel = "暂未参与创作";
+
 function activeCrewRole(state) {
   const role = state.team.data.grants.self;
   return teamPermission(state.film, state.team, role) ? role : null;
@@ -11,27 +13,27 @@ function crewStatus(state, access = projectEditAccess(state.film)) {
   if (!canEdit) return {
     group: balance ? "short" : "empty",
     label: balance ? "持仓不足" : "未持仓",
-    note: `还需 ${tokenNumber(editMinimum - balance)} $${symbol} 才能参与制作`
+    note: `还差 ${tokenNumber(editMinimum - balance)} $${symbol}`
   };
   const role = activeCrewRole(state);
   const { application, approvedRoles = [] } = state.team.data;
   const approved = approvedRoles.filter((key) => teamRoles[key]?.restricted).map((key) => teamRoles[key].label);
   if (application && teamRoles[application]?.restricted) {
-    return { group: "pending", label: teamRoles[application].label + "申请待授权",
-      note: role ? "当前岗位 · " + teamRoles[role].label : "只读浏览中，可先选择其他岗位" };
+    return { group: "pending", label: teamRoles[application].label + "待授权",
+      note: role ? "当前岗位 · " + teamRoles[role].label : "" };
   }
-  if (role) return { group: "joined", label: "已加入 · " + teamRoles[role].label,
-    note: teamRoles[role].restricted ? "已获岗位授权" : "" };
-  if (approved.length) return { group: "invited", label: approved.join("、") + "已授权",
-    note: "只读浏览中，选择已授权的岗位即可上岗" };
-  return { group: "unassigned", label: "达标未选岗", note: "只读浏览中，想参与创作时再选择岗位。" };
+  if (role) return { group: "joined", label: "已加入 · " + teamRoles[role].label };
+  if (approved.length) return { group: "invited", label: approved.join("、") + "已授权" };
+  return { group: "unassigned", label: unassignedCrewLabel };
 }
 
 function crewHint(state) {
   const status = crewStatus(state);
   if (status.group === "joined") return teamRoles[activeCrewRole(state)].description;
-  if (status.group === "unassigned") return status.note;
-  return status.label + " · " + status.note;
+  if (status.group === "unassigned") return "当前仅可浏览，选择岗位后可参与创作。";
+  if (status.group === "invited") return status.label + "，选择岗位即可上岗。";
+  if (status.group === "pending" && !status.note) return status.label + "，可先选择其他岗位。";
+  return [status.label, status.note].filter(Boolean).join(" · ");
 }
 
 function showCrewGate(main, state) {
@@ -43,12 +45,12 @@ function showCrewGate(main, state) {
     ${detailBar("studio-list", "返回故事中心", "剧组招募")}
     <section class="crew-banner">
       <img src="${htmlText(film.cover)}" alt="">
-      <div><p>${htmlText(film.title)} · $${symbol}</p><h1>${balance === null ? "连接钱包参与共创" : "持仓未达共创门槛"}</h1>
+      <div><h1>${htmlText(film.title)}</h1>
         ${renderProjectAccess(access)}
       </div>
     </section>
-    <section class="crew-blocked"><p>${balance === null ? "连接钱包后验证项目持仓。" : `还需 ${tokenNumber(editMinimum - balance)} $${symbol} 才能进入制作画布。`}
-      ${publicStory ? `观看剧集无需达标，持有 $${symbol} 即可投票。` : balance !== null && !balance ? "当前未持有该故事 Token。" : ""}</p>
+    <section class="crew-blocked"><p>${balance === null ? "连接钱包，查看共创资格。" : `还差 ${tokenNumber(editMinimum - balance)} $${symbol} 即可参与共创。`}
+      ${publicStory ? `观看无需持币，持有 $${symbol} 即可投票。` : ""}</p>
       <div class="actions">${balance === null ? '<button type="button" class="button primary" id="join-connect">连接钱包</button>' : buyTokenLink(film)}
       ${voteLink(state)}
       ${publicStory || film.preproduction ? `<a class="button outline" ${routeLink("watch-detail", film)}>查看故事详情</a>` : ""}</div></section>

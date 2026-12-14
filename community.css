@@ -5,11 +5,8 @@
 .catalog-card .buy-token-link, .catalog-card .public-vote-link { position: relative; z-index: 2; }
 .project-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-direction: column; }
 .project-actions .button { width: 100%; min-height: 39px; padding: 8px 14px; font-size: 14px; }
-.project-actions .button .icon, .watch-card-actions .icon, .public-vote-info .icon { width: 16px; height: 16px; }
-.featured-actions, .watch-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 17px; }
-.featured-actions .featured-link, .watch-catalog .film-card .watch-card-actions .catalog-action { margin: 0; }
-.watch-card-actions { justify-content: space-between; margin-top: 12px; }
-.watch-card-actions .button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.project-actions .button .icon, .public-vote-info .icon { width: 16px; height: 16px; }
+.featured-actions { display: flex; }
 .cover-feature .public-vote-link { margin-top: 16px; }
 .public-vote-link { color: var(--accent); }
 [data-watch-elections], .token-quote { scroll-margin-block-start: 18px; }
@@ -18,8 +15,9 @@
 .public-vote-info p { margin-top: 3px; color: var(--secondary); font-size: 13px; }
 .public-vote-info > span { color: var(--accent); font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
 .project-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 18px; }
-.project-login { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 14px; color: var(--secondary); }
-.project-login .button { color: var(--accent); }
+#project-filter { display: none; }
+.project-login { margin-top: -12px; color: var(--secondary); font-size: 14px; }
+#project-connect { color: var(--accent); font-size: inherit; min-height: 44px; padding: 0; }
 .project-filters button { display: inline-flex; align-items: center; gap: 7px; min-height: 37px; padding: 6px 12px; font-size: 13px; border: 0; border-radius: 10px; color: var(--secondary); background: transparent; }
 .project-filters button:hover { color: var(--text); background: var(--panel); }
 .project-filters button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
@@ -128,9 +126,15 @@ dialog:has(.borrow-list) { width: min(780px, calc(100% - 28px)); }
   .studio-heading .actions > .button, .studio-heading .crew-controls .button { flex: 1 1 auto; }
   .studio-heading .crew-controls { flex: 2 1 auto; }
 }
+@media (max-width: 860px) {
+  .project-filters { display: none; }
+  .section-line:has(#project-filter) { align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  #project-filter {
+    display: block; max-width: 100%; min-height: 44px; padding: 6px 10px;
+    background: var(--panel); border: 0; border-radius: 10px; color: var(--text); font-size: 16px;
+  }
+}
 @media (max-width: 740px) {
-  .project-filters { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 0 0 12px; padding-bottom: 3px; scrollbar-width: thin; }
-  .project-filters button { flex: none; min-height: 42px; padding-inline: 10px; }
   .project-title { gap: 5px 9px; }
   .project-card .catalog-meta { gap: 4px 8px; font-size: 12px; }
   .project-card .project-earnings dl > div { flex-wrap: wrap; gap: 1px 8px; }
