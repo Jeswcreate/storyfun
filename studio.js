@@ -49,6 +49,53 @@ function graphLayout(width, height, graphWidth, graphHeight, zoom, inset, fitHei
   return { width, height, graphWidth, scale, extentWidth, extentHeight, centerX: (extentWidth - inset) / 2, centerY: extentHeight / 2, inset };
 }
 
+// 剧情提案只在制作画布连线，不向公开剧情的 options 追加未上线的选项。
+function proposalLayout(ids, source, expanded, mobile) {
+  const positions = new Map();
+  if (!ids.length) return { positions, height: 0, wires: "" };
+  const base = expanded ? (mobile ? expandedMobileNodes : expandedDesktopNodes)
+                        : (mobile ? compactMobileNodes : compactDesktopNodes);
+  const [x, y] = base[source];
+  const width = mobile ? 420 : expanded ? 1152 : 960;
+  const columns = mobile ? 2 : 4;
+  const rows = Math.ceil(ids.length / columns);
+  const step = 156;
+  const height = rows * step + (mobile ? 48 : 0);
+  const firstY = mobile ? y + (nodeMeta[source].icon === "flag" ? 76 : 110) + 110 : 68;
+  const rootY = mobile ? y : y + height;
+  const stem = width / 2;
+  const direction = mobile ? 1 : -1;
+  const rail = row => firstY + row * step - direction * 78;
+  const nearest = rail(mobile ? 0 : rows - 1);
+  const route = [`M${x} ${rootY} V${nearest}`];
+  // 换行时沿中间留白延伸，不穿过上一排的卡片。
+  if (rows > 1) route.push(`M${stem} ${nearest} V${rail(mobile ? rows-1 : 0)}`);
+  const ends = [];
+  for (let row = 0; row < rows; row++) {
+    const start = mobile ? row * columns : ids.length - (rows - row) * columns;
+    const slice = ids.slice(Math.max(0, start), start + columns);
+    const pitchY = firstY + row * step;
+    const gap = mobile ? 210 : Math.min(260, width / columns);
+    const center = mobile || rows > 1 ? stem : Math.max(120 + gap * (slice.length - 1) / 2,
+      Math.min(x, width - 120 - gap * (slice.length - 1) / 2));
+    const xs = slice.map((_, i) => center + (i - (slice.length - 1) / 2) * gap);
+    const anchor = rail(row) === nearest ? x : stem;
+    const edge = pitchY - direction * 55;
+    route.push(`M${Math.min(anchor,...xs)} ${rail(row)} H${Math.max(anchor,...xs)}`);
+    slice.forEach((id, i) => {
+      positions.set(id, [xs[i], pitchY]);
+      route.push(`M${xs[i]} ${rail(row)} V${edge}`);
+      ends.push(`<circle cx="${xs[i]}" cy="${edge}" r="3"/>`);
+    });
+  }
+  const bottom = Math.max(rootY, firstY + step * rows);
+  const wires = `<svg data-source="${source}" class="wires proposal-wires wires-${mobile?"mobile":"desktop"}" aria-hidden="true"
+    style="width:${width}px;height:${bottom}px" viewBox="0 0 ${width} ${bottom}">
+    <path d="${route.join(" ")}"/>${ends.join("")}
+  </svg>`;
+  return { positions, height, wires, sourceY: y };
+}
+
 function renderStudio(main, state) {
   const { film } = state;
   const access = projectEditAccess(film);
@@ -65,9 +112,17 @@ function renderStudio(main, state) {
   const choices = storyChoiceIds(draft);
   const endings = storyEndingIds(draft);
   const addedBranches = Object.keys(draft).filter((id) => draft[id].parent === "a");
-  const standaloneNodes = Object.keys(draft).filter((id) => draft[id].standalone);
   const expanded = choices.length > 1;
-  const customLayout = expanded || film.localProject || standaloneNodes.length > 0;
+  const isProposal = id => state.elections[id]?.proposal && !state.saved[id]?.asset;
+  const loose = Object.keys(draft).filter(id => draft[id].standalone);
+  // 当前每部示例剧各有一个征集新走向的节点，原案和用户追加的提案共用相同的来源。
+  const source = loose.map(id => state.elections[id]?.proposal?.sourceNode)
+    .find(id => id && draft[id] && (expanded ? expandedDesktopNodes : compactDesktopNodes)[id]);
+  const pitches = source && draft[source] ? loose.filter(id => isProposal(id) && state.elections[id].proposal.sourceNode === source) : [];
+  const desktopDeck = proposalLayout(pitches, source, expanded, false);
+  const mobileDeck = proposalLayout(pitches, source, expanded, true);
+  const standaloneNodes = loose.filter(id => !desktopDeck.positions.has(id));
+  const customLayout = expanded || film.localProject || loose.length > 0;
   const showBranchCreate = expanded && !!extraSeries[film.id];
   main.innerHTML = `
     <div class="studio-page page">
@@ -89,9 +144,10 @@ function renderStudio(main, state) {
       <section class="studio-panel canvas-panel" aria-labelledby="canvas-title">
         <div class="panel-heading">
           <h2 id="canvas-title">${icon("branch")}剧情分支</h2>
-          <div class="canvas-meta">
+          <div class="canvas-meta${pitches.length?" has-pitches":""}">
             <span id="save-status" role="status"></span>
-            <span class="canvas-count">${Object.keys(draft).length} 个节点</span>
+            ${pitches.length ? '<button type="button" class="canvas-count" title="回到开场" aria-controls="graph"></button>' : '<span class="canvas-count"></span>'}
+            ${pitches.length ? '<button type="button" class="proposal-jump" title="定位剧情提案" aria-controls="graph"></button>' : ""}
           </div>
         </div>
         <div class="workspace${expanded ? " expanded-story" : ""}">
@@ -196,7 +252,7 @@ function renderStudio(main, state) {
     const styles = getComputedStyle(workspace);
     const inset = inspector.hidden ? 0 : parseFloat(styles.getPropertyValue("--inspector-inset")) || 0;
     const minFit = parseFloat(styles.getPropertyValue("--min-graph-fit")) || 0;
-    const verticalGraph = graph.offsetWidth === 420 || standaloneNodes.length > 0;
+    const verticalGraph = graph.offsetWidth === 420 || standaloneNodes.length > 0 || pitches.length > 4;
     const focusX = keepCenter && layout
       ? (canvas.scrollLeft + (layout.width - layout.inset) / 2 - layout.centerX) / layout.scale : 0;
     const focusY = keepCenter && layout
@@ -223,6 +279,7 @@ function renderStudio(main, state) {
     const target = rotated && (previousFocus || layout.nodes.find(node => node.id === anchor?.id));
     canvas.scrollLeft = minFit && !keepCenter ? 0 : layout.centerX + (target?.x ?? focusX) * layout.scale - (width - inset) / 2;
     canvas.scrollTop = verticalGraph && !keepCenter ? 0 : layout.centerY + (target?.y ?? focusY) * layout.scale - height / 2;
+    if (!keepCenter && pitches.length && inspector.hidden && (minFit || graph.offsetWidth === 420)) showPitchArea();
     layout.left = canvas.scrollLeft;
     layout.top = canvas.scrollTop;
     if (branchCost && !branchCost.hidden) positionBranchCost();
@@ -238,23 +295,56 @@ function renderStudio(main, state) {
     resizeGraph(keepCenter);
   }
 
+  function showPitchArea() {
+    const mobile = graph.offsetWidth === 420;
+    const ids = [source,...pitches];
+    const area = layout.nodes.filter(n => ids.includes(n.id));
+    const xs = area.map(n => n.x);
+    const top = Math.min(...area.map(n => n.y - (n.id === source ? (draft[source].options ? 108 : 78) : 55)));
+    canvas.scrollTop = layout.centerY + top * layout.scale - 18;
+    const sourceX = area.find(n => n.id === source).x;
+    const span = (Math.max(...xs) - Math.min(...xs) + (mobile ? 176 : 218)) * layout.scale;
+    const focusX = span > layout.width ? sourceX : (Math.min(...xs)+Math.max(...xs))/2;
+    canvas.scrollLeft = layout.centerX + focusX * layout.scale - (layout.width-layout.inset)/2;
+  }
+  if (pitches.length) {
+    nodeCount.onclick = () => {
+      closeInspector(false);
+      const opening = layout.nodes.find(n => n.id === "opening");
+      canvas.scrollLeft = layout.centerX + opening.x * layout.scale - layout.width / 2;
+      canvas.scrollTop = layout.centerY + opening.y * layout.scale - layout.height / 2;
+      canvas.focus({preventScroll:true});
+      workspace.scrollIntoView({block:"nearest"});
+    };
+    const jump = main.querySelector(".proposal-jump");
+    jump.onclick = () => {
+      closeInspector(false);
+      showPitchArea();
+      canvas.focus({preventScroll:true});
+      workspace.scrollIntoView({block:"nearest"});
+    };
+  }
+
   function expandedPosition(id, mobile) {
     const index = addedBranches.indexOf(id);
-    if (index >= 0) return mobile ? [105, mobileBranchStart + index * 157] : [1276, 88 + index * 157];
-    return (mobile ? expandedMobileNodes : expandedDesktopNodes)[id];
+    const [x, y] = index >= 0 ? (mobile ? [105, mobileBranchStart + index * 157] : [1276, 88 + index * 157])
+      : (mobile ? expandedMobileNodes : expandedDesktopNodes)[id];
+    return [x, y + (mobile && y > mobileDeck.sourceY ? mobileDeck.height : 0)];
   }
 
   function graphPosition(id) {
     if (!customLayout) return "";
     function position(mobile) {
+      const deck = mobile ? mobileDeck : desktopDeck;
+      if (deck.positions.has(id)) return deck.positions.get(id);
       const index = standaloneNodes.indexOf(id);
       if (index >= 0) {
         const columns = mobile ? 2 : 3;
-        const top = film.localProject ? 0 : baseGraphSize(mobile)[1];
+        const top = film.localProject ? 0 : baseGraphSize(mobile)[1] + deck.height;
         return [(mobile ? 105 : 153) + (index % columns) * (mobile ? 210 : 286), top + 88 + Math.floor(index / columns) * 157];
       }
-      if (expanded) return expandedPosition(id, mobile);
-      return (mobile ? compactMobileNodes : compactDesktopNodes)[id];
+      const [x,y] = expanded ? expandedPosition(id,mobile) : (mobile ? compactMobileNodes : compactDesktopNodes)[id];
+      return [x, y + (mobile ? 0 : deck.height)];
     }
     const [desktopX, desktopY] = position(false);
     const [mobileX, mobileY] = position(true);
@@ -274,13 +364,24 @@ function renderStudio(main, state) {
   function graphSize(mobile) {
     const [width, baseHeight] = baseGraphSize(mobile);
     const extraHeight = Math.ceil(standaloneNodes.length / (mobile ? 2 : 3)) * 157;
-    return [width, film.localProject ? Math.max(260, extraHeight + 32) : baseHeight + extraHeight];
+    return [width, film.localProject ? Math.max(260, extraHeight + 32) : baseHeight + extraHeight + (mobile ? mobileDeck : desktopDeck).height];
   }
 
   function card(id) {
     const node = draft[id];
-    const pitch=state.elections[id]?.proposal;
-    const meta = pitch?.sourceNode ? {type:htmlText(pitch.crew)+" · "+htmlText(pitchSource(state,pitch)),icon:"branch"} : storyNodeMeta(id);
+    const pitch = state.elections[id]?.proposal;
+    if (isProposal(id)) {
+      const phase = pitch.phase === "voting" ? "voting" : pitch.outcome === "winner" ? "passed" : "held";
+      const from = pitchSource(state,pitch) || draft[node.parent]?.title;
+      return `<a class="node-card proposal-node${selected === id ? " selected" : ""}" data-phase="${phase}" data-source="${htmlText(pitch.sourceNode || node.parent || "")}"
+          href="${productionHash(film,id)}" data-route data-node="${id}"${graphPosition(id)}
+          title="${htmlText((from ? "接在「"+from+"」之后 · " : "") + pitchText(state,pitch))}">
+        <span class="proposal-meta"><span>${icon("branch")}剧情提案</span><b>${pitchStatus(pitch)}</b></span>
+        <strong data-card-title>${htmlText(node.title || pitch.title)}</strong>
+        <span class="proposal-crew">${icon("people")}<span>${htmlText(pitch.crew || "提案剧组")}</span></span>
+      </a>`;
+    }
+    const meta = storyNodeMeta(id);
     const asset = mediaAssets[node.asset];
     const poster = asset?.poster ?? film.seriesCover ?? film.cover;
     const stage = state.team.data.nodes[id]?.stage;
@@ -290,7 +391,7 @@ function renderStudio(main, state) {
       <a class="node-card node-${id} ${selected === id ? "selected" : ""}" href="${productionHash(film, id)}" data-route data-node="${id}"${graphPosition(id)}>
         <span class="node-kind">${icon(meta.icon)}${meta.type}${stage ? `<span class="stage-label" data-stage="${stage}">${nodeStages[stage].label}</span>` : versionLabel}</span>
         <span class="node-visual">
-          ${(node.parent || node.standalone) && !asset ? `<span class="node-placeholder">${icon("film")}${pitch?"提案"+pitchStatus(pitch):"等待选片"}</span>` : `<img src="${poster}" alt="">`}
+          ${(node.parent || node.standalone) && !asset ? `<span class="node-placeholder">${icon("film")}等待选片</span>` : `<img src="${poster}" alt="">`}
           ${asset ? '<span class="current-branch-label node-current-branch">当前分支视频</span><span class="node-duration">' + mediaTime(asset.duration) + '</span>' : ""}
         </span>
         <span class="node-info">
@@ -313,32 +414,53 @@ function renderStudio(main, state) {
       const [fromX, fromY] = expandedPosition(from, mobile);
       const [toX, toY] = expandedPosition(to, mobile);
       const added = Boolean(draft[to].parent);
+      const wireClass = isProposal(to) ? "branch-draft-wire proposal-link" : "branch-draft-wire";
       if (!mobile) {
         const start = fromX + 109;
         const end = toX - 109;
         const middle = (start + end) / 2;
-        return `<path${added ? ' class="branch-draft-wire"' : ""} d="M${start} ${fromY} C${middle} ${fromY} ${middle} ${toY} ${end} ${toY}"/>`;
+        return `<path${added ? ` class="${wireClass}"` : ""} d="M${start} ${fromY} C${middle} ${fromY} ${middle} ${toY} ${end} ${toY}"/>`;
       }
-      if (added) return `<path class="branch-draft-wire" d="M${fromX - 88} ${fromY} H8 V${toY} H${toX - 88}"/>`;
+      if (added) return `<path class="${wireClass}" d="M${fromX - 88} ${fromY} H8 V${toY} H${toX - 88}"/>`;
+      // 手机端提案占据两层正片之间的空间，主线从两侧绕行。
+      if (mobileDeck.height && fromY === mobileDeck.sourceY && toY > fromY) {
+        const sign = toX < 210 ? -1 : 1;
+        const side = 210 + sign * 203;
+        const start = fromY + 40;
+        const turn = toY - (draft[to].options ? 120 : 94);
+        if (to === "c" || to === "d") return `<path d="M${side} ${expandedPosition("a",true)[1] - 100} V${toY} H${toX}"/>`;
+        return `<path d="M${fromX} ${start} H${side - sign*6} q${sign*6} 0 ${sign*6} 6 V${turn-6}
+          q0 6 ${-sign*6} 6 H${toX+sign*6} q${-sign*6} 0 ${-sign*6} 6 V${toY}"/>`;
+      }
       const start = fromY + (draft[from].options ? 88 : 64);
       const end = toY - (draft[to].options ? 88 : 64);
       if (to === "c" || to === "d") {
         const side = toX < 210 ? 8 : 412;
-        const turn = (start + expandedMobileNodes.a[1] - 64) / 2;
+        const turn = (start + expandedPosition("a",true)[1] - 64) / 2;
         return `<path d="M${fromX} ${start} V${turn - 4} Q${fromX} ${turn} ${fromX + (side < fromX ? -4 : 4)} ${turn} H${side} V${toY} H${toX}"/>`;
       }
       const middle = (start + end) / 2;
       return `<path d="M${fromX} ${start} C${fromX} ${middle} ${toX} ${middle} ${toX} ${end}"/>`;
     });
-    const [width, height] = expandedCanvasSize(mobile);
-    return `<svg class="wires wires-${mobile ? "mobile" : "desktop"}" viewBox="0 0 ${width} ${height}"${standaloneNodes.length ? ` style="height:${height}px"` : ""} aria-hidden="true">${paths.join("")}</svg>`;
+    const [width, baseHeight] = expandedCanvasSize(mobile);
+    const height = baseHeight + (mobile ? mobileDeck.height : 0);
+    return `<svg class="wires wires-${mobile ? "mobile" : "desktop"}" viewBox="0 0 ${width} ${height}"
+      style="height:${height}px;top:${mobile ? 0 : desktopDeck.height}px" aria-hidden="true">${paths.join("")}</svg>`;
   }
 
   function drawGraph() {
-    nodeCount.textContent = Object.keys(draft).length + " 个节点";
+    const ids = Object.keys(draft);
+    if (pitches.length) {
+      const live = ids.filter(id => state.saved[id]?.asset).length;
+      const count = ids.filter(isProposal).length;
+      const drafts = ids.length - live - count;
+      nodeCount.textContent = "已上线 " + live + (drafts ? " · 草稿 " + drafts : "");
+      main.querySelector(".proposal-jump").textContent = "提案 " + count;
+    } else nodeCount.textContent = ids.length + " 个节点";
     if (customLayout) {
       const [width, height] = graphSize(false);
       graph.style.setProperty("--expanded-width", width + "px");
+      graph.style.setProperty("--proposal-offset", desktopDeck.height + "px");
       graph.style.setProperty("--expanded-height", height + "px");
       graph.style.setProperty("--expanded-mobile-height", graphSize(true)[1] + "px");
     }
@@ -347,22 +469,22 @@ function renderStudio(main, state) {
       return;
     }
     if (expanded) {
-      graph.innerHTML = `${expandedWires(false)}${expandedWires(true)}
+      graph.innerHTML = `${expandedWires(false)}${expandedWires(true)}${desktopDeck.wires}${mobileDeck.wires}
         ${Object.keys(draft).map((id) => card(id) +
         (showBranchCreate && id === "a" ? `<button class="icon-button branch-create-button" id="branch-create" type="button" aria-label="创建剧情分支" ${canChangeStory ? "" : 'aria-haspopup="dialog"'} aria-describedby="branch-create-cost"${graphPosition(id)}>${icon("plus")}</button>` : "")).join("")}`;
       if (showBranchCreate) bindBranchCreate();
       return;
     }
     graph.innerHTML = `
-      <svg class="wires wires-desktop" viewBox="0 0 960 520"${customLayout ? ' style="height:520px"' : ""} aria-hidden="true">
+      <svg class="wires wires-desktop" viewBox="0 0 960 520"${customLayout ? ` style="height:520px;top:${desktopDeck.height}px"` : ""} aria-hidden="true">
         <path d="M269 260H365M595 260H611C654 260 630 130 679 130H692M595 260H611C654 260 630 390 679 390H692"/>
         <circle cx="269" cy="260" r="4"/><circle cx="595" cy="260" r="4"/>
       </svg>
       <svg class="wires wires-mobile" viewBox="0 0 420 624"${customLayout ? ' style="height:624px"' : ""} aria-hidden="true">
         <path d="M210 152V221M210 365V401Q210 419 191 419H119Q101 419 101 437V472M210 365V401Q210 419 229 419H301Q319 419 319 437V472"/>
       </svg>
-      ${connectionLabels()}
-      ${["opening", "choice", ...endings, ...standaloneNodes].map(card).join("")}`;
+      ${connectionLabels()}${desktopDeck.wires}${mobileDeck.wires}
+      ${["opening", "choice", ...endings, ...loose].map(card).join("")}`;
   }
 
   function targetSelect(index, target, disabled) {
