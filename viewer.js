@@ -39,8 +39,9 @@ function playbackLabel({ saved, progress }) {
 
 function episodeRow(state, latest, multiple) {
   const { film, saved, progress, watched } = state;
-  const name = multiple ? editionName(state) : saved.opening.title;
-  const title = multiple ? episodeLabel(state) : "第 1 集";
+  const name = editionName(state);
+  const crew = multiple ? [crewHistory.light.name, crewHistory.ticket.name, "星野剧组"][state.edition] : "";
+  const title = episodeLabel(state);
   const description = multiple ? editionInfo[state.edition] : film.teaser;
   const action = progress.started ? "继续观看" : "开始观看";
   const resume = progress.started ? playbackLabel(state) : "";
@@ -53,9 +54,10 @@ function episodeRow(state, latest, multiple) {
     </span>
     <span class="episode-copy">
       <strong>${htmlText(name)}${state === latest && progress.started && multiple ? "<small>最近观看</small>" : ""}</strong>
-      <span class="episode-title">${htmlText(title)}</span>
+      <span class="episode-title">${crew ? htmlText(crew)+" · " : ""}${htmlText(title)}</span>
+      <span class="episode-description">${htmlText(description)}</span>
       ${resume ? `<span class="episode-resume">${htmlText(resume)}</span>`
-        : `<span class="episode-description">${htmlText(description)}</span>`}
+        : ""}
     </span>
     <span class="episode-endings">${icon("flag")}<span>${watched.length} / ${storyEndingIds(saved).length} 个结局</span></span>
     <span class="episode-play">${icon("play")}</span>
@@ -66,20 +68,21 @@ function renderWatchDetail(main, state) {
   const { film, progress } = state;
   const list = editions.get(film.id);
   const multiple = list.length > 1;
-  const action = progress.started ? "继续观看" + (multiple ? " · " + editionName(state) : "") : "开始观看";
+  const action = (progress.started ? "继续观看" : "开始观看") + " · " + htmlText(editionName(state));
   main.innerHTML = `
     <div class="watch-page page">
-      ${detailBar("watch-list", "返回剧集列表", "剧集详情")}
+      ${detailBar("watch-list", "返回主题列表", "命题详情")}
       ${filmHero(film, `
         <div class="actions">
           <button class="button primary" id="start-film" type="button">${icon("play")}${action}</button>
           <button class="button outline" id="story-routes" type="button" aria-haspopup="dialog">${icon("branch")}剧情路线</button>
         </div>
         <p class="sf-view-cost"><span>${gateMessage(film)} · 观看不扣币</span>${releaseLink(film)}</p>`)}
+      ${topicRules(film)}
       <section class="episodes" aria-labelledby="episode-heading">
         <div class="section-line compact episode-heading">
-          <h2 id="episode-heading">剧集${multiple ? `<small>${list.length} 个版本</small>` : ""}</h2>
-          <button type="button" class="text-button" id="public-share" aria-haspopup="dialog">${icon("people")}本集署名与分配表</button>
+          <h2 id="episode-heading">同题剧集<small>${list.length} 部</small></h2>
+          <button type="button" class="text-button" id="public-share" aria-haspopup="dialog">${icon("people")}署名与分配</button>
         </div>
         ${list.map(item => episodeRow(item, state, multiple)).join("")}
       </section>
@@ -112,9 +115,9 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
   main.innerHTML = `
     <div class="player-page page${preview ? "" : " audience-player"}">
       <div class="player-heading">
-        <button class="text-button" id="player-back" type="button">${icon("left")}${preview ? "返回项目详情" : "返回剧集详情"}</button>
-        <h1>${htmlText(story.opening.title)}</h1>
-        <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : (film.id === trainId ? editionName(state) + " · " : "") + "第 1 集"}</span>
+        <button class="text-button" id="player-back" type="button">${icon("left")}${preview ? "返回项目详情" : "返回命题详情"}</button>
+        <h1>${htmlText(editionName(state))}</h1>
+        <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state))}</span>
       </div>
       <section class="player-frame" aria-label="互动影片">
         <div id="scene" class="scene"></div>

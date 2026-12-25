@@ -263,7 +263,7 @@ function mountBranchElection(host,state,id,{onChange}){
     const waiting=entries.some(([,x])=>["pending","platform"].includes(x.status));
     const approved=entries.some(([,x])=>x.status==="approved");
     host.innerHTML=`<div class="sf-stack"><h3>审核与选片</h3>
-      <p>${early?"获批剧组免投票，提交完整版本后由平台审核。":"监制验收 → 平台独立审核 → ve 选片。正片保护 14 天，最后 48 小时与新片同轮竞争。"}</p>
+      <p>${early?"获批剧组免投票，提交完整剧集后由平台审核。":"监制验收 → 平台独立审核 → ve 选片。正片保护 14 天，最后 48 小时与新片同轮竞争。"}</p>
       ${e.round?.phase==="voting"?`<a class="button outline" ${routeLink("vote-detail",state.film)}>本轮投票中 · 查看对比</a>`:""}
       ${entries.map(([k,entry])=>{
         const v=state.production[id].versions[k];

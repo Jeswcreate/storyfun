@@ -112,7 +112,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     <div class="production-page page">
       <div class="detail-bar">
         <nav aria-label="制作路径" class="production-path">
-          <a ${routeLink("studio-detail", film, true)}>${icon("left")}返回剧情分支</a><span>${htmlText(film.title)}</span>
+          <a ${routeLink("studio-detail", film, true)}>${icon("left")}返回剧情分支</a><span>${htmlText(film.title)}${film.topic?" · "+htmlText(editionName(state)):""}</span>
         </nav>
       </div>
       <div class="production-header">

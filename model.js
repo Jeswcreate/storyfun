@@ -61,20 +61,26 @@ function gateMessage(film){
   if(saleStage(film)==="refund")return "未开盘，预售款已原路退回";
   if(saleStage(film)==="announced")return "已定档，尚未开始预售";
   if(isPresale(film))return "剧币尚未交付，预售订单不计入持仓";
-  if(cost===null&&account(film).proven)return "已满足 5 美元 · 全版本可看";
+  if(cost===null&&account(film).proven)return "已满足 5 美元 · 同题剧集均可看";
   if(cost===null)return "持仓成本待核对，多笔购入或转入的成本规则待定";
-  return `剩余购入本金 ${money(cost)} · ${cost>=5?"全版本可看":"还差 "+money(5-cost)}`;
+  return `剩余购入本金 ${money(cost)} · ${cost>=5?"同题剧集均可看":"还差 "+money(5-cost)}`;
 }
 function watchGate(state,resume){
   const f=state.film;
   if(!walletIsConnected())return showWalletConnect(resume);
   openSheet("观影资格",`<div class="sf-stack"><h3>${gateMessage(f)}</h3>
-    <p>持有本故事购入本金满 5 美元的剧币可看全部版本。费用不计入，观看不扣币，市价涨跌不影响资格。</p>
+    <p>持有本命题剧币的购入本金满 5 美元，即可观看同一命题下的所有剧集。费用不计入，观看不扣币，市价涨跌不影响资格。</p>
     <a class="button primary" ${storySectionLink(f,"trade")}>${isPresale(f)?"查看预售":"前往交易区"}</a></div>`);
 }
-const editionTitles=["平行时空版","检票员版","悬疑原版"];
-const editionInfo=["跟随林澄，在两条时间线之间寻找弟弟。","从检票员留下的值班记录，追查消失的乘客。","从一通未挂断的电话出发，拼起失踪的真相。"];
-function editionNames(film){return film.id===trainId?editionTitles:["原版"];}
+const editionTitles=["末班之后","失踪乘客簿","请别挂断"];
+const editionInfo=["林澄收到失踪弟弟的语音，一列没有编号的地铁正驶进站台。","检票员的值班簿里多了一名乘客，唯一的线索在车票背面。","电话那头的人说自己看见了一切，可站台上只有她的倒影。"];
+function editionNames(film){return film.id===trainId?editionTitles:[film.seriesTitle||"原版"];}
+// 旧记录用展示名保存支持对象。仅在读取时转换，保留原订单与分配快照。
+function seriesRecordName(id,name){
+  const film=films.find(f=>f.id===id);
+  const old=id===trainId?["平行时空版","检票员版","悬疑原版"]:["原版"];
+  return film&&editionNames(film)[old.indexOf(name)]||name;
+}
 function editionName(state){return editionNames(state.film)[state.edition||0];}
 function editionStory(film,i){
   const story=structuredClone(film.story);
@@ -100,8 +106,10 @@ function selectEdition(film,index){
   persistModel();
 }
 function editionPicker(state){
-  if(state.film.id!==trainId)return "";
-  return `<section class="sf-editions"><div class="sf-tabs" aria-label="选择剧集版本">${editionTitles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${state.edition===i}">${name}</button>`).join("")}</div><p>${editionInfo[state.edition]}</p></section>`;
+  const {film,edition}=state;
+  if(!film.topic)return "";
+  const tabs=film.id===trainId ? `<div class="sf-tabs" aria-label="选择同题剧集">${editionTitles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
+  return `${topicRules(film)}<section class="sf-editions">${tabs}<p>${htmlText(film.id===trainId?editionInfo[edition]:film.teaser)}</p></section>`;
 }
 function mountEdition(state){
   const el=main.querySelector(".crew-toolbar");
@@ -244,9 +252,9 @@ function releaseOverview(sale, price, firstCrewFilm) {
         <span>${goal ? (!refunded&&complete ? "两项达标，等待到期核验" : "票房已达标") : (refunded?"差额 ":"还差 ")+money(min-base)}</span></div>
       ${detailRows(refunded ?
         [["已退购币本金",money(base)],["已退创作费",cashAmount(pool)],["全剧累计退款",cashAmount(base+pool)]] :
-        [["共创池 · 创作费托管中",cashAmount(pool)],["首期制作",complete?"完整版本已审核上架":"等待完整版本审核上架"]])}`}
-    <p>${refunded ? "本剧未开盘，已退回的预售本金不计入购币支持额。" :
-      "到期时票房达标且至少一版完整剧集通过审核并上架，按预售价开盘。否则本金和创作费全额原路退回。"}</p>
+        [["共创池 · 创作费托管中",cashAmount(pool)],["首期制作",complete?"完整剧集已审核上架":"等待完整剧集审核上架"]])}`}
+    <p>${refunded ? "本命题未开盘，已退回的预售本金不计入购币支持额。" :
+      "到期时票房达标且至少一部完整剧集通过审核并上架，按预售价开盘。否则本金和创作费全额原路退回。"}</p>
     ${firstCrewFilm ? `<a class="text-button" ${routeLink("studio-detail",firstCrewFilm)}>进入首期制作 ${icon("right")}</a>` : ""}
   </div>`;
 }

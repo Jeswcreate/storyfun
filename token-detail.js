@@ -108,10 +108,10 @@ function marketTotals(film){
   const buys = book.orders.filter(r=>r.id===film.id && r.side==="buy").reduce((sum,o)=>sum+o.amount,0);
   return `<details><summary>开盘时的资金去向</summary>
     ${presale===null?"":detailRows([["开盘价 · 与预售价相同",cashAmount(salePrice(film))+" / 枚"],["本金转入回购储备",money(presale)],["创作费转入共创池",money(presale*.2)]])}
-    <p>预售票房达标且至少一个完整版本审核上架后，按预售价交付剧币。本金全部进入回购储备，创作费全部归创作者，释放节奏待定。</p></details>
+    <p>预售票房达标且至少一部完整剧集审核上架后，按预售价交付剧币。本金全部进入回购储备，创作费全部归创作者，释放节奏待定。</p></details>
     <details><summary>票房与购币支持额</summary>
     ${detailRows([["预售票房",presale===null?"暂无数据":money(presale)],["本地新增买入本金",money(buys)],["购币支持额 · 已记录",money((presale||0)+buys)],["观影票房 · 本钱包",walletIsConnected()&&book.box[film.id]?"$5.00":"—"]])}
-    <p>购币支持额已包含预售本金，仅计入有记录的买入。观影票房按同一钱包首次完整观看本故事任一正片折算一次，不计入现金分账。</p></details>`;
+    <p>购币支持额已包含预售本金，仅计入有记录的买入。观影票房按同一钱包首次完整观看同一命题下任一正片折算一次，不计入现金分账。</p></details>`;
 }
 
 function renderTokenDetailChart(caps, period) {
@@ -336,7 +336,7 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
     find("[data-token-pay-summary]").textContent=invalid?"—":cashAmount(buying?payment:net);
     const note=find("[data-token-wallet-note]");
     note.textContent=!connected?"连接演示钱包后可交易。":over?"超过可用余额。":invalid&&amount.value?"请输入有效的正数。":
-      supported?"已用于版本支持的剧币如何变更仍待定，仅展示报价。":
+      supported?"已用于剧集支持的剧币如何变更仍待定，仅展示报价。":
       unresolved?"多笔购入或成本待核对，部分卖出的成本规则待定，仅展示报价。":
       buying?"手续费不计入观影本金，买入不再收创作费。":"普通卖出不退预售创作费。锁仓和保证金暂不可卖出。";
     note.classList.toggle("trade-error",connected && (over || invalid && !!amount.value));

@@ -138,7 +138,7 @@ function crewCard(entry){
     <div class="hub-card-body">
       <div class="hub-line"><div class="hub-faces">${people.slice(0,5).map(memberAvatar).join("")}<span>${people.length} 人</span></div>
         <span>我的岗位 · ${htmlText(roleNames(group.members.self)||"待分配")}</span></div>
-      <p>${stories?stories+" 个故事　·　"+nodes.length+" 个节点":"尚未参与故事"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
+      <p>${stories?stories+" 个命题　·　"+nodes.length+" 个节点":"尚未参与制作"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
     </div></a>`;
 }
@@ -299,7 +299,7 @@ function participateDialog(group){
   const first=projectFilms.find(f=>crewCanEnter(filmStates.get(f.id),group))||projectFilms[0];
   openSheet("参与制作",`<div class="sf-stack hub-join">
     <div><h3>${htmlText(group.name)}</h3><p>我的岗位 · ${htmlText(roleNames(group.members.self)||"待分配")}</p></div>
-    <label>选择故事<select class="sf-input" id="hub-project">${projectFilms.map(f=>`<option value="${f.id}" ${f.id===first.id?"selected":""}>${htmlText(f.title)} · $${projectEditAccess(f).symbol}</option>`).join("")}</select></label>
+    <label>选择命题<select class="sf-input" id="hub-project">${projectFilms.map(f=>`<option value="${f.id}" ${f.id===first.id?"selected":""}>${htmlText(f.title)} · $${projectEditAccess(f).symbol}</option>`).join("")}</select></label>
     <div class="sf-stack" id="hub-target"></div>
   </div>`);
   sheet.scrollTop=0;
@@ -310,21 +310,21 @@ function participateDialog(group){
     const {early,editMinimum,balance,symbol}=projectEditAccess(f);
     if(!crewCanEnter(state,group)){
       target.innerHTML=early?`<p>${phaseNames[saleFor(f).status]} · 仅获批的首期剧组可以在开盘前制作。</p>
-        <a class="button outline" ${routeLink("watch-detail",f)}>查看故事详情</a>`:
+        <a class="button outline" ${routeLink("watch-detail",f)}>查看命题详情</a>`:
         `<p>当前账户还差 ${tokenNumber(editMinimum-balance)} $${symbol} 达到共创门槛。每位成员需单独达标。</p>
         <a class="button primary" ${storySectionLink(f,"trade")}>前往交易区</a>`;
       return;
     }
     target.innerHTML=`${early?"<p>首期剧组已获批</p>":""}
-      <label ${editionNames(f).length===1?"hidden":""}>剧集版本<select class="sf-input" id="hub-edition">${editionNames(f).map((name,i)=>`<option value="${i}" ${i===state.edition?"selected":""}>${htmlText(name)}</option>`).join("")}</select></label>
+      <label>选择剧集<select class="sf-input" id="hub-edition">${editionNames(f).map((name,i)=>`<option value="${i}" ${i===state.edition?"selected":""}>${htmlText(name)}</option>`).join("")}</select></label>
       <label>参与范围<select class="sf-input" id="hub-node"></select></label>
       ${group.members.self.length?"":"<p>可先浏览画布，编辑前请由创建人分配岗位。</p>"}
       <button class="button primary" id="enter-work"></button>`;
     const edition=target.querySelector("#hub-edition"),node=target.querySelector("#hub-node"),go=target.querySelector("#enter-work");
     const current=()=>editions.get(f.id)[Number(edition.value)];
-    node.onchange=()=>{go.textContent=node.value?"参与节点制作":"参与故事制作";};
+    node.onchange=()=>{go.textContent=node.value?"参与节点制作":"参与剧集制作";};
     edition.onchange=()=>{
-      node.innerHTML='<option value="">整个故事版本</option>'+Object.entries(current().draft).map(([id,item])=>
+      node.innerHTML='<option value="">整部剧集</option>'+Object.entries(current().draft).map(([id,item])=>
         `<option value="${htmlText(id)}">${storyNodeMeta(id).type} · ${htmlText(item.title||"未命名节点")}</option>`).join("");
       node.onchange();
     };
@@ -400,7 +400,7 @@ function crewWork(part,i){
   const {state}=part,{film}=state,access=projectEditAccess(film);
   const nodes=[...part.nodes.values()],totals=crewTotals(nodes);
   return `<article class="hub-work">
-    <div class="hub-story"><img src="${htmlText(film.cover)}" alt=""><div><h3>${htmlText(film.title)}</h3><p>${editionName(state)} · 第 1 集 · ${nodes.length} 个节点</p></div>
+    <div class="hub-story"><img src="${htmlText(film.cover)}" alt=""><div><h3>${htmlText(editionName(state))}</h3><p>${htmlText(film.title)} · 第 1 集 · ${nodes.length} 个节点</p></div>
       <button class="text-button" data-work="${i}">${access.canEdit?"进入项目":"查看门槛"}${icon("right")}</button></div>
     <div class="hub-summary"><span>作品总收益 <b>${crewAmount(totals.total)}</b></span><span>我的收益 <b>${crewAmount(totals.own)}</b></span></div>
     ${nodes.map(row=>crewNode(part,row,i)).join("")||'<p class="sf-note">暂未参与节点制作</p>'}
@@ -430,9 +430,9 @@ function renderCrewDetail(host,entry){
           <p>${htmlText(m.role)}</p></div></li>`).join("")}</ul>
         ${pendingMembers(group)}
       </section>
-      <section class="hub-stories"><h2>参与制作 <small>${stories} 个故事 · ${nodes.length} 个节点</small></h2>
+      <section class="hub-stories"><h2>参与制作 <small>${stories} 个命题 · ${nodes.length} 个节点</small></h2>
         ${works.length?works.map(crewWork).join("")+'<p class="sf-note">收益按已结算作品汇总。暂无整片结算数据的作品标为待统计。</p>':
-          `<div class="hub-blank hub-no-work">${icon("film")}<h3>尚未参与故事</h3><p>点击「参与制作」，选择故事版本或具体节点。</p></div>`}
+          `<div class="hub-blank hub-no-work">${icon("film")}<h3>尚未参与制作</h3><p>点击「参与制作」，选择剧集或具体节点。</p></div>`}
       </section>
     </div>`;
   host.querySelector("#join-work").onclick=()=>participateDialog(group);

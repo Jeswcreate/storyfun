@@ -342,7 +342,7 @@ function renderStudio(main, state) {
       graph.style.setProperty("--expanded-mobile-height", graphSize(true)[1] + "px");
     }
     if (film.localProject) {
-      graph.innerHTML = standaloneNodes.length ? standaloneNodes.map(card).join("") : '<p class="canvas-empty">暂无故事节点，可从「创建故事」添加。</p>';
+      graph.innerHTML = standaloneNodes.length ? standaloneNodes.map(card).join("") : '<p class="canvas-empty">暂无故事节点，可从「发起创作」添加。</p>';
       return;
     }
     if (expanded) {

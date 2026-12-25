@@ -33,7 +33,7 @@ function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePag
   const selected=groups.find(g=>g.id===current&&permits(g))||groups.find(permits);
   const target=node??(activePage.view==="production"&&filmStates.get(activePage.film.id)===state?activePage.node:undefined);
   openSheet("选择剧组",`<div class="sf-stack hub-join">
-    <div><h3>${htmlText(state.film.title)} · ${applicant?"申请新版本":editionName(state)}</h3>
+    <div><h3>${htmlText(state.film.title)} · ${applicant?"申请创作剧集":editionName(state)}</h3>
       <p>${early?"预售期仅获批的首期剧组可以制作。":htmlText(reason)||"选择本次参与制作的剧组。可随时切换，原作品归属和分账不变。"}</p></div>
     <div class="hub-options">${groups.map(g=>`<label class="hub-identity">
       <input type="radio" name="crew" value="${g.id}" ${g===selected?"checked":""} ${permits(g)?"":"disabled"}>
@@ -73,12 +73,12 @@ function publishedSplits(state,work=false,nodeId){
   });
   const film=state.film;
   openSheet(work?"作品与分账":"本集署名与分配表",`<div class="sf-stack">
-    ${train&&!work ? `<div class="sf-tabs" aria-label="选择署名版本">${editionTitles.map((title,i)=>`<button data-credit-edition="${i}" aria-pressed="${state.edition===i}">${title}</button>`).join("")}</div>` : ""}
+    ${train&&!work ? `<div class="sf-tabs" aria-label="选择署名剧集">${editionTitles.map((title,i)=>`<button data-credit-edition="${i}" aria-pressed="${state.edition===i}">${title}</button>`).join("")}</div>` : ""}
     <h3>${htmlText(film.title)} · ${editionName(state)} · 第 1 集</h3>
     <p>每部节点片按公开比例单独结算。已提交的分配表不会随人员变动而改变。</p>
     ${versions.join("")}
     ${Object.keys(state.saved).filter(id=>state.saved[id].asset&&!(state.edition===1&&id==="train-choice")&&!state.production[id]?.versions[state.elections[id]?.current?.version]?.sheet).map(id=>`<details><summary>${htmlText(state.saved[id].title)} · 创作名单</summary>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}</details>`).join("")}
-    ${train&&state.edition===1?`<details open><summary>检票员版 ·《车窗倒影》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
+    ${train&&state.edition===1?`<details open><summary>失踪乘客簿 ·《车窗倒影》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
     ${work?`<a class="button outline" href="#wallet" data-route>查看我的收入</a>`:""}
   </div>`);
   for (const button of sheet.querySelectorAll("[data-credit-edition]")) {
@@ -89,7 +89,7 @@ function publishedSplits(state,work=false,nodeId){
   }
 }
 function submissionNote(early){
-  return early?"首期制作免提交费、保证金和锁仓投票，完整版本仍需平台审核。":"提交费永久销毁，保证金另行质押。由当前账户支付，金额待定，本次不扣币。同稿退修不重复收费，正常结束原额退还保证金，仅确认恶意才没收。";
+  return early?"首期制作免提交费、保证金和锁仓投票，完整剧集仍需平台审核。":"提交费永久销毁，保证金另行质押。由当前账户支付，金额待定，本次不扣币。同稿退修不重复收费，正常结束原额退还保证金，仅确认恶意才没收。";
 }
 function splitEditor(state,id,index,done){
   const {team,film}=state, data=state.production[id], v=data?.versions[index], g=currentCrew(team);
@@ -151,13 +151,13 @@ function firstEditionReview(state){
   if(!sale?.approved||sale.status!=="presale"||!projectEditAccess(film).canEdit)return;
   const rows=Object.values(film.story).map(node=>[node.title,"成片齐备 · 已验收"]);
   const done=sale.complete;
-  openSheet("首期完整版本 · 平台审核",`<div class="sf-stack">
-    <h3>《${htmlText(film.title)}》· 首版样例</h3>
+  openSheet("首期完整剧集 · 平台审核",`<div class="sf-stack">
+    <h3>《${htmlText(editionName(state))}》· 首期样例</h3>
     <p>使用预设的完整送审样例，包含已确认的署名、分配表与授权。画布中的个人草稿不随样例提交。</p>
     ${detailRows(rows)}
     <details><summary>查看各片分配表</summary>${rows.map(([title])=>`<h4>${htmlText(title)}</h4>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}`).join("")}</details>
     <p>${submissionNote(true)}</p>
-    ${done?'<b>已通过平台审核并上架，等待开盘核验</b>':'<button class="button primary" id="send-initial">提交完整版本</button>'}
+    ${done?'<b>已通过平台审核并上架，等待开盘核验</b>':'<button class="button primary" id="send-initial">提交完整剧集</button>'}
     <a class="text-button" ${storySectionLink(film,"trade")}>查看预售及开盘条件 ${icon("right")}</a>
   </div>`);
   if(done)return;
@@ -168,7 +168,7 @@ function firstEditionReview(state){
     send.onclick=()=>{
       book.sales[film.id]={...sale,complete:true};
       persistModel();renderPage(activePage,false);
-      notify("完整版本已通过审核并上架，等待到期核验");
+      notify("完整剧集已通过审核并上架，等待到期核验");
     };
   };
 }

@@ -10,14 +10,14 @@ function renderReleaseDemo(main) {
 
   main.innerHTML = `<div class="page watch-page demo-page">
     <div class="detail-bar">
-      <a class="text-button" ${routeLink("watch-list",null,true)}>${icon("left")}返回剧集列表</a>
+      <a class="text-button" ${routeLink("watch-list",null,true)}>${icon("left")}返回主题列表</a>
       <button class="text-button" data-demo-action="reset">${icon("redo")}重新演示</button>
     </div>
     <header class="demo-banner">
       <img src="assets/harbor-opening.jpg" alt="">
       <div><span>${icon("play")}发行演示</span>
         <h1>${title} <small>$${symbol}</small></h1>
-        <p>初始余额 ${money(initialCash)}，与钱包和原剧集独立。</p>
+        <p>初始余额 ${money(initialCash)}，与钱包和其他命题独立。</p>
       </div>
     </header>
     <section class="release" aria-labelledby="demo-heading"></section>
@@ -35,7 +35,7 @@ function renderReleaseDemo(main) {
     const boxOffice = funded ? Math.max(subscribed,min) : subscribed;
     const reasons = [];
     if (boxOffice < min) reasons.push("预售票房未达标");
-    if (!complete) reasons.push("没有完整版本审核上架");
+    if (!complete) reasons.push("没有完整剧集审核上架");
     return {base:boxOffice, min, complete, reason:reasons.join("，"), status:reasons.length?"refund":"open"};
   }
   function summary(sale) {
@@ -43,7 +43,7 @@ function renderReleaseDemo(main) {
     return `<div class="sale-meter"><h3>截止时预售票房</h3><b>${tokenNumber(100*sale.base/min,2)}%</b></div>
       <div class="sale-amount">${money(sale.base)}</div>
       <progress aria-label="最低票房达成进度" value="${Math.min(sale.base,min)}" max="${min}"></progress>
-      ${detailRows([["最低预售票房",money(min)],["首期制作",complete?"完整版本已审核上架":"尚无完整版本上架"],
+      ${detailRows([["最低预售票房",money(min)],["首期制作",complete?"完整剧集已审核上架":"尚无完整剧集上架"],
         ["我的托管金额",cashAmount(order?.payment||0)]])}
       <h3 class="${ok?"accent":"demo-failure"}">${ok?"两项达标 · 将按预售价开盘":"核验未通过 · 将全额退款"}</h3>
       <p>${ok?"开盘价与预售价相同，预购剧币将在开盘时交付。":sale.reason+"。本金和创作费将全部原路退回。"}</p>`;
@@ -62,7 +62,7 @@ function renderReleaseDemo(main) {
       ${detailRows([["本金转入回购储备",money(sale.base)],["创作费转入共创池",money(sale.base*.2)]])}
       <h3>${order?"预购已交付":"未参与预购"}</h3>
       ${detailRows([["开盘交付",tokenNumber(order?.quantity||0)+" 枚"],["演示余额",cashAmount(cash)],["剩余购入本金",access],
-        ["观影资格",canWatch?"全版本可看":position.cost===null?"待核对":"还差 "+cashAmount(roundTo(5-position.cost))]])}
+        ["观影资格",canWatch?"同题剧集均可看":position.cost===null?"待核对":"还差 "+cashAmount(roundTo(5-position.cost))]])}
       ${last?`<p class="demo-receipt">${last}</p>`:""}
       <p>按开盘价演示普通买卖。手续费的 70% 归创作者，30% 归平台。曲线参数与回购规则待定。</p>
     </div><div class="token-detail demo-trade">${tradeBox({symbol,price})}</div>`;
@@ -89,7 +89,7 @@ function renderReleaseDemo(main) {
         <h3>设置到期情景</h3>
         ${condition("funded","预售票房","已达标","未达标",funded)}
         <p>选择达标时，模拟其他观众补足最低票房，你的订单保持不变。</p>
-        ${condition("complete","完整版本","已审核上架","未上架",complete)}
+        ${condition("complete","完整剧集","已审核上架","未上架",complete)}
         ${action("settle","完成核验，查看结果")}
       </aside>`;
     if (stage==="open") return opened(sale);

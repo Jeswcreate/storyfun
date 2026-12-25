@@ -152,15 +152,14 @@ function showEpisodeRoutes(origin, scene, jumpTo) {
 }
 
 function routeEpisodePicker({ list, item }) {
-  const multi = list.length > 1;
   return `<details class="route-picker">
-    <summary aria-label="选集，${multi ? editionName(item) + "，" : ""}${htmlText(episodeLabel(item))}">
-      <span>选集</span>${multi ? editionName(item) + " · " : ""}第 1 集
+    <summary aria-label="选集，${htmlText(editionName(item))}，${htmlText(episodeLabel(item))}">
+      <span>选集</span>${htmlText(editionName(item))} · 第 1 集
     </summary>
     <div class="route-options">
       ${list.map(episode => `<button type="button" data-route-edition="${episode.edition}" aria-pressed="${episode === item}">
         <img src="${htmlText(episode.film.assets[episode.saved.opening.asset].poster)}" alt="">
-        <span><b>${htmlText(multi ? editionName(episode) : episode.film.title)}</b>
+        <span><b>${htmlText(editionName(episode))}</b>
           <small>${htmlText(episodeLabel(episode))}</small></span>
         ${episode === item ? icon("check") : ""}
       </button>`).join("")}

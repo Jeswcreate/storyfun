@@ -10,20 +10,20 @@ const headerWallet = document.querySelector("#header-wallet");
 const createStoryButton = document.querySelector("#create-story");
 const createStoryOptions = document.querySelector("#create-story-options");
 const pages = {
-  "watch-list": { title: "剧集列表" },
+  "watch-list": { title: "主题列表" },
   "release-demo": { title: "发行演示 · 潮汐来信", hash: "#watch/release-demo" },
-  "watch-detail": { title: "剧集详情" },
+  "watch-detail": { title: "命题详情" },
   "vote-list": { title: "分支视频投票", vote: true, hash: "#vote" },
-  "vote-all": { title: "全部剧集投票", vote: true, hash: "#vote/all" },
+  "vote-all": { title: "全部主题投票", vote: true, hash: "#vote/all" },
   "vote-history": { title: "历史投票", vote: true, hash: "#vote/history" },
   "vote-detail": { title: "分支视频投票", vote: true },
   player: { title: "播放短片", suffix: "/play" },
   "studio-list": { title: "故事中心", studio: true },
   "crew-list": { title: "我的剧组", studio: true, hash:"#studio/crews" },
   "studio-detail": { title: "项目详情", studio: true },
-  "project-create": {title:"提报叙事",hash:"#create"},
-  "edition-create": {title:"申请新版本",hash:"#edition"},
-  "support": {title:"支持版本",vote:true,hash:"#vote/support"},
+  "project-create": {title:"提报命题",hash:"#create"},
+  "edition-create": {title:"申请创作剧集",hash:"#edition"},
+  "support": {title:"支持剧集",vote:true,hash:"#vote/support"},
   preview: { title: "预览作品", studio: true, suffix: "/preview" },
   holdings: { title: "我的资产", hash: "#wallet" }
 };
@@ -102,6 +102,12 @@ function storySectionLink(film, section) {
 function resolveRoute(hash) {
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
   if (routes.has(hash)) return routes.get(hash);
+  const topicId = /^#edition\/([a-z0-9-]+)$/.exec(hash)?.[1];
+  if (topicId) {
+    const topic = films.find(f=>f.id===topicId);
+    if (topic && !isPresale(topic)) return {...routes.get("#edition"),hash,topicId};
+    return routes.get(topic ? routeHash("watch-detail",topic) : "#edition");
+  }
   const crew = /^#studio\/crews\/([a-z0-9-]+)$/.exec(hash);
   if(crew)return {view:"crew-detail",title:"剧组详情",studio:true,crewId:crew[1],hash};
   const archive = /^#vote\/history\/([a-z0-9-]+)$/.exec(hash);
@@ -195,7 +201,7 @@ function renderPage(page, focus = true, initialNode) {
   const state = film && (view === "player" || view === "watch-detail"
     ? editions.get(film.id)?.[page.edition] ?? latestEpisode(film)
     : filmStates.get(film.id));
-  document.title = [film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
+  document.title = [view==="player"&&state?editionName(state):film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
   homeNav.removeAttribute("aria-current");
   storiesNav.removeAttribute("aria-current");
   voteNav.removeAttribute("aria-current");
@@ -216,7 +222,7 @@ function renderPage(page, focus = true, initialNode) {
   } else if (view === "holdings") {
     renderHoldings(main, { filmStates, onConnect: showWalletConnect, onDisconnect: () => changeWallet(false) });
   } else if (view === "project-create" || view==="edition-create") {
-    renderCreateProject(main,view==="edition-create");
+    renderCreateProject(main,view==="edition-create",page.topicId);
   } else if (page.vote) {
     renderVoting(main, view, state);
   } else if (film && !state) {
@@ -305,7 +311,7 @@ function showCreateStoryNode() {
   }
   const editable = projectFilms.filter((film) => filmStates.has(film.id) && projectEditAccess(film).canEdit);
   if (!editable.length) {
-    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>提报叙事</a>`);
+    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>提报命题</a>`);
     return;
   }
   const preferred=editable.find(f=>f.id===activePage.film?.id) || editable[0];
@@ -314,10 +320,10 @@ function showCreateStoryNode() {
   openSheet("创建故事节点", `
     <form id="create-node-form" class="create-node-form">
       <p class="dialog-intro">编剧或制作可免费创建草稿。</p>
-      <label class="field"><span>故事与版本</span><select name="project" required>
+      <label class="field"><span>命题与剧集</span><select name="project" required>
         ${editable.flatMap(film => {
           const states=editions.get(film.id);
-          return states.map(s=>`<option value="${film.id}" data-edition="${s.edition}"${s===selected ? " selected":""}>${htmlText(film.title)}${states.length>1?" · "+editionName(s):""}</option>`);
+          return states.map(s=>`<option value="${film.id}" data-edition="${s.edition}"${s===selected ? " selected":""}>${htmlText(film.title)}${film.topic?" · "+htmlText(editionName(s)):""}</option>`);
         }).join("")}
       </select></label>
       <button class="button primary" type="submit">${icon("plus")}创建节点</button>

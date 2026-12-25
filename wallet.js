@@ -82,10 +82,10 @@ function renderWalletStoryNodes(){
       <summary>${htmlText(sample?"车窗倒影":row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
       <p>${htmlText(film.title)} · ${editionName(state)} · 第 1 集 · ${htmlText(assigned?.name||v?.sheet.name||"剧组待确认")}</p>
       ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",row.receipt?row.receipt.percent+"%":pct!==undefined?pct+"%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
-      ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。检票员版按 30% 获得 $72,000。</p>
-        <details><summary>查看收入来源和各版本分配</summary>
+      ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。失踪乘客簿按 30% 获得 $72,000。</p>
+        <details><summary>查看收入来源和各剧集分配</summary>
           <p>历史算例中，预售本金 $500,000 进入回购储备，本期假设共创池全部释放，期间支持度不变。</p>
-          ${detailRows([["创作费 · 20%","$100,000"],["普通买卖成交额","$20,000,000"],["手续费 · 1%","$200,000"],["平台 · 手续费的 30%","$60,000"],["创作者 · 手续费的 70%","$140,000"],["平行时空版 · 50%","$120,000"],["检票员版 · 30%","$72,000"],["悬疑原版 · 20%","$48,000"]])}
+          ${detailRows([["创作费 · 20%","$100,000"],["普通买卖成交额","$20,000,000"],["手续费 · 1%","$200,000"],["平台 · 手续费的 30%","$60,000"],["创作者 · 手续费的 70%","$140,000"],["末班之后 · 50%","$120,000"],["失踪乘客簿 · 30%","$72,000"],["请别挂断 · 20%","$48,000"]])}
         </details>
         ${detailRows([["沿用 10 / 30 分钟","−$24,000"],["新片可分","$48,000"],["本片有效播放","500 / 2,000"],["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
         ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}
@@ -121,11 +121,11 @@ function walletOrders(){
   const activity=[
     pre.length?`<h3>预售订单</h3>${pre.map(walletOrder).join("")}`:"",
     open.length?`<h3>开盘交易</h3>${open.map(walletOrder).join("")}`:"",
-    receipts.length?`<h3>版本分配记录</h3><p>按成交记录创作者手续费份额，未释放的创作费不计入应收。</p>${receipts.map(row=>`<details class="sf-box"><summary>${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
-    ${detailRows(row.versions.map(x=>[x.name,x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · $"+tokenNumber(x.pct*row.amount,10)]))}</details>`).join("")}`:"",
+    receipts.length?`<h3>剧集分配记录</h3><p>按成交记录创作者手续费份额，未释放的创作费不计入应收。</p>${receipts.map(row=>`<details class="sf-box"><summary>${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
+    ${detailRows(row.versions.map(x=>[htmlText(seriesRecordName(row.id,x.name)),x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · $"+tokenNumber(x.pct*row.amount,10)]))}</details>`).join("")}`:"",
     book.credits.length?`<p>已领取 AI 制作额度 ${book.credits.length} 次 · 仅用于制作，不可提现。</p>`:""
   ].join("");
-  return `<div class="sf-stack">${activity||`<p>暂无订单与分配记录</p><a class="text-button" ${routeLink("watch-list")}>浏览剧集 ${icon("right")}</a>`}</div>`;
+  return `<div class="sf-stack">${activity||`<p>暂无订单与分配记录</p><a class="text-button" ${routeLink("watch-list")}>浏览主题 ${icon("right")}</a>`}</div>`;
 }
 function assetDetail(f){
   const a=account(f);
@@ -134,7 +134,7 @@ function assetDetail(f){
     <p>${gateMessage(f)}</p>
     <details><summary>市价下跌会影响观影吗？</summary><p>单笔算例 · 以 $0.01 买入 500 枚，持仓本金为 $5。即使市价跌至 $0.005，市值变为 $2.50，观影资格仍然有效。卖出 100 枚后本金剩 $4，下次核验时需补足。</p></details>
     ${!isPresale(f)&&!f.localProject?'<button class="button outline" id="lock-ve">管理 ve 锁仓</button>':""}
-    <a class="button primary" ${storySectionLink(f,"trade")}>前往故事交易区</a></div>`);
+    <a class="button primary" ${storySectionLink(f,"trade")}>前往命题交易区</a></div>`);
   const lock=sheet.querySelector("#lock-ve");
   if(lock)lock.onclick=()=>lockDialog(f);
 }

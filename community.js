@@ -34,7 +34,7 @@ function showCrewGate(main, state) {
       ${publicStory ? `观影看购入本金，选片看 ve 票权。两者均无需共创资格。` : ""}</p>
       <div class="actions">${balance === null ? '<button type="button" class="button primary" id="join-connect">连接钱包</button>' : buyTokenLink(film)}
       ${voteLink(state)}
-      ${publicStory || film.preproduction ? `<a class="button outline" ${routeLink("watch-detail", film)}>查看故事详情</a>` : ""}</div></section>
+      ${publicStory || film.preproduction ? `<a class="button outline" ${routeLink("watch-detail", film)}>查看命题详情</a>` : ""}</div></section>
   </div>`;
   if (balance === null) main.querySelector("#join-connect").onclick = () => showWalletConnect();
 }
@@ -155,7 +155,7 @@ function availableVersions(state, id) {
         if (!teamMembers[author]) continue;
         list.push({
           key: source.film.id + (source.edition?"/ed-"+source.edition:"") + "/" + nodeId + "/" + index, index, result, author,
-          filmId: source.film.id, filmTitle: source.film.title, nodeId, nodeTitle: source.saved[nodeId].title,
+          filmId: source.film.id, filmTitle: source.film.topic ? editionName(source) : source.film.title, nodeId, nodeTitle: source.saved[nodeId].title,
           asset: version.asset, clip: source.film.assets[version.asset], credits: version.credits ?? baseCredits(author)
         });
       }
@@ -177,7 +177,7 @@ function referenceAllowed(film, id, data, version) {
 function originLine(version) {
   const ref = version?.reference;
   if (!ref) return "";
-  return `<p class="borrow-attribution">${icon("branch")}引用自《${htmlText(ref.filmTitle)}》 · ${htmlText(ref.nodeTitle)} · ${branchVersionLabel(ref.index)}<br>原作者 ${htmlText(teamMembers[ref.author].name)} · ${ref.filmId === ref.targetFilm ? "同故事引用" : "已获原作者授权"}</p>`;
+  return `<p class="borrow-attribution">${icon("branch")}引用自《${htmlText(ref.filmTitle)}》 · ${htmlText(ref.nodeTitle)} · ${branchVersionLabel(ref.index)}<br>原作者 ${htmlText(teamMembers[ref.author].name)} · ${ref.filmId === ref.targetFilm ? "直接引用" : "已获原作者授权"}</p>`;
 }
 
 function showVideoLibrary(state, id, data, onAdded) {
@@ -199,7 +199,7 @@ function showVideoLibrary(state, id, data, onAdded) {
         const label = alreadyUsed(item) ? "已引用" : ready ? "引用到画布" : status === "pending" ? (item.author === "self" ? "处理授权申请" : "演示原作者处理") : status === "rejected" ? "重新申请" : "申请授权";
         return `<article>
           <video src="${htmlText(item.clip.file)}" poster="${htmlText(item.clip.poster)}" controls playsinline preload="none"></video>
-          <div><small>${local ? "同一故事" : status === "approved" ? "原作者已授权" : status === "pending" ? "等待原作者授权" : status === "rejected" ? "授权被拒绝" : "跨故事 · 需授权"}</small>
+          <div><small>${local ? "可直接引用" : status === "approved" ? "原作者已授权" : status === "pending" ? "等待原作者授权" : status === "rejected" ? "授权被拒绝" : "需原作者授权"}</small>
             <strong>${htmlText(item.clip.title)}</strong>
             <p>《${htmlText(item.filmTitle)}》 · ${htmlText(item.nodeTitle)}</p>
             <p>原作者 ${teamMembers[item.author].name} · 第 ${item.result.number} 轮 · ${tokenNumber(item.result.votes)} 票</p>
@@ -232,7 +232,7 @@ function showVideoLibrary(state, id, data, onAdded) {
     if (item.filmId !== film.id && permission(item) !== "approved") {
       if (permission(item) !== "pending") { authorize(item, "pending"); return; }
       openSheet(item.author === "self" ? "原作者授权" : "原作者授权 · 演示", `<p class="dialog-intro">原作者 · ${teamMembers[item.author].name}</p>
-        <p>允许《${htmlText(film.title)}》的「${target}」引用《${htmlText(item.filmTitle)}》的「${htmlText(item.clip.title)}」参加选片并在当选后播放？</p>
+        <p>允许《${htmlText(film.topic?editionName(state):film.title)}》的「${target}」引用《${htmlText(item.filmTitle)}》的「${htmlText(item.clip.title)}」参加选片并在当选后播放？</p>
         <p class="dialog-intro">仅限本节点，保留原作者与参与成员署名，不允许再次转授权。</p>
         <div class="crew-actions"><button type="button" id="deny-use" class="button outline">拒绝</button><button type="button" id="grant-use" class="button primary">同意授权</button></div>`);
       sheet.querySelector("#grant-use").onclick = () => authorize(item, "approved");
@@ -318,7 +318,7 @@ function renderCommunityDetail(main, state) {
   const { film } = state;
   const { symbol } = projectEditAccess(film);
   main.innerHTML = `<div class="watch-page page">
-    ${detailBar("watch-list", "返回剧集列表", "共创故事")}
+    ${detailBar("watch-list", "返回主题列表", "共创故事")}
     ${filmHero(film, `<span class="project-token">$${htmlText(symbol)}</span>`)}
     <div data-extras></div><div data-token-detail></div>
   </div>`;

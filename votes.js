@@ -102,7 +102,7 @@ function lockDialog(film){
     const extend=sheet.querySelector("#extend").checked;
     const locks=structuredClone(a.locks||[{units:a.locked,days:a.days}]);
     if(!Number.isInteger(days)||days<1||days>180||!(units>=0&&units<=available(film))||(!units&&!(extend&&locks.some(l=>l.units&&l.days<days)))||units>available(film)-Object.values(a.support).reduce((n,x)=>n+x,0)){
-      sheet.querySelector("#lock-msg").textContent="请检查锁期和数量。已投版本的剧币能否兼用待定。";return;
+      sheet.querySelector("#lock-msg").textContent="请检查锁期和数量。已支持剧集的剧币能否兼用待定。";return;
     }
     if(extend)locks.forEach(l=>l.days=Math.max(l.days,days));
     if(units)locks.push({units,days});
@@ -123,15 +123,16 @@ function versionSupport(host,film=films[0]){
   const list=films.filter(f=>!isPresale(f));
   const a=account(film),connected=walletIsConnected(),symbol=demoMarkets[film.id].symbol;
   const free=available(film)-Object.values(a.support).reduce((n,x)=>n+x,0);
-  host.innerHTML=`<div class="sf-stack"><div class="sf-head"><h2>用剧币支持版本</h2>
-    <select aria-label="选择叙事" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
-    <p>按实际投入的剧币计算支持度，分配后不追溯。</p>
+  host.innerHTML=`<div class="sf-stack"><div class="sf-head"><h2>用剧币支持剧集</h2>
+    <select aria-label="选择命题" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
+    <p>同题剧集按各自获得的剧币支持比例分配收益，分配后不追溯。</p>
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
       <img class="sf-cover" src="${film.id===trainId?[trainAssets.carriage.poster,trainAssets.logbook.poster,trainAssets.call.poster][i]:film.cover}" alt="">
       <div class="sf-head"><h3>${name}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
+      <p>${htmlText(film.id===trainId?editionInfo[i]:film.teaser)}</p>
       <progress max="1" value="${pct||0}"></progress>
       <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
-      <button class="button outline" data-support="${i}">支持这个版本</button></article>`).join("")}</div>
+      <button class="button outline" data-support="${i}">支持这部剧集</button></article>`).join("")}</div>
     <p>本次仅使用可用余额。锁仓币能否同时支持、改投与卖出的生效时间待定。</p></div>`;
   host.querySelector("#support-film").onchange=e=>versionSupport(host,list.find(f=>f.id===e.target.value));
   host.querySelectorAll("[data-support]").forEach((b,i)=>b.onclick=()=>{
@@ -148,7 +149,7 @@ function versionSupport(host,film=films[0]){
       const input=sheet.querySelector("#support-qty"),n=input.valueAsNumber;
       if(!(n>0&&n<=free)){input.setCustomValidity("请检查支持数量和可用余额");input.reportValidity();input.oninput=()=>input.setCustomValidity("");return;}
       a.support[i]=(a.support[i]||0)+n;book.support.push({id:film.id,name:editionNames(film)[i],n,time:Date.now()});
-      persistModel();sheet.close();versionSupport(host,film);notify("版本支持已记录");
+      persistModel();sheet.close();versionSupport(host,film);notify("剧集支持已记录");
     };
   });
 }
@@ -163,7 +164,7 @@ function renderVoting(root,view,state){
   const open=states.filter(s=>activeRounds(s.film).length);
   const list=all?[...open,...states.filter(s=>!open.includes(s))]:open;
   root.innerHTML=`<div class="page vote-page"><header class="vote-title"><h1>投票</h1></header>
-    <nav class="sf-tabs sf-nav">${[["vote-list","剧情与正片",!history&&!support],["support","支持版本",support],["vote-history","历史投票",history]].map(([v,t,on])=>`<a ${routeLink(v)} aria-current="${on?"page":"false"}">${t}</a>`).join("")}</nav>
+    <nav class="sf-tabs sf-nav">${[["vote-list","剧情与正片",!history&&!support],["support","支持剧集",support],["vote-history","历史投票",history]].map(([v,t,on])=>`<a ${routeLink(v)} aria-current="${on?"page":"false"}">${t}</a>`).join("")}</nav>
     <section id="ballot-body"></section></div>`;
   const host=root.querySelector("#ballot-body");
   if(support)return versionSupport(host);
@@ -173,8 +174,8 @@ function renderVoting(root,view,state){
     historyExamples(host,state);
     return;
   }
-  host.innerHTML=`<div class="sf-head"><h2>${all?"全部剧集":"正在投票"}</h2>
-    <a class="text-button" ${routeLink(all?"vote-list":"vote-all")}>${all?"只看投票中":"全部剧集"}${icon("right")}</a></div>
+  host.innerHTML=`<div class="sf-head"><h2>${all?"全部主题":"正在投票"}</h2>
+    <a class="text-button" ${routeLink(all?"vote-list":"vote-all")}>${all?"只看投票中":"全部主题"}${icon("right")}</a></div>
     <p class="sf-note">每周一轮 · 每轮 48 小时 · 按开票时 ve 票权计票，截止后揭票</p>
     <div class="vote-stories">${list.map(({film})=>{
       const items=activeRounds(film),voted=items.filter(x=>x.r.votes[demoWallet.address]!==undefined).length;
@@ -189,7 +190,7 @@ function renderVoting(root,view,state){
 function renderVoteStory(host,state){
   const film=state.film,items=activeRounds(film),connected=walletIsConnected();
   host.innerHTML=`<div class="sf-stack">
-    <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}剧集列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
+    <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}主题列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
     <div class="sf-head"><h2>${htmlText(film.title)}</h2>${!isPresale(film)?`<button class="button outline" id="ve">${connected?"管理 ve 锁仓":"连接钱包"}</button>`:""}</div>
     ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
     ${items.map(({id,state:s,r,idea},i)=>{
@@ -231,7 +232,7 @@ function historyExamples(host,filter){
   const samples=!filter||filter.film.id===trainId;
   if(!samples&&!supports.length)return;
   host.insertAdjacentHTML("beforeend",`<section class="sf-stack sf-voting">
-    ${supports.length?`<h3>我的版本支持</h3>${detailRows(supports.map(t=>[demoMarkets[t.id].symbol+" · "+t.name,tokenNumber(t.n)+" 枚"]))}`:""}
+    ${supports.length?`<h3>我的剧集支持</h3>${detailRows(supports.map(t=>[demoMarkets[t.id].symbol+" · "+htmlText(seriesRecordName(t.id,t.name)),tokenNumber(t.n)+" 枚"]))}`:""}
     ${samples?`<details><summary>《末班之后》 · 分支与选片结果示例</summary>
       ${detailRows([["跟随检票员 · 单候选","3 票 · 上线"],["走进地下通道","8 比 5 · 独立上线"],["车窗倒影 / 旧照片 / 车厢广播","42 / 35 / 23 · 车窗倒影当选"],["最高票并列","暂缓，保留原片"],["无人投票","暂缓"]])}</details>`:""}</section>`);
 }
@@ -240,8 +241,8 @@ function renderVoteHistory(host, states, filter) {
   const entries = pastVotes([...editions.values()].flat());
   const included = states.filter((state) => state === filter || hasVotingHistory(state));
   host.innerHTML = `<div class="history-tools">
-    <select aria-label="筛选剧集">
-      <option value="">全部剧集</option>
+    <select aria-label="筛选主题">
+      <option value="">全部主题</option>
       ${included.map((state) => `<option value="${state.film.id}" ${state === filter ? "selected" : ""}>${htmlText(state.film.title)}</option>`).join("")}
     </select>
     ${connected ? `<label><input type="checkbox">只看我参与的</label>` :
@@ -259,7 +260,7 @@ function renderVoteHistory(host, states, filter) {
       (!filter || filter.film.id === state.film.id) && (!mine?.checked || Object.hasOwn(record.votes, demoWallet.address)));
     list.innerHTML = rows.map(({ state, record }) => historyRow(state, record, connected)).join("") ||
       `<div class="vote-empty"><h2>${mine?.checked ? "暂无我参与的历史投票" : "暂无历史投票"}</h2>
-        <a class="button outline" ${routeLink("vote-list")}>查看正在投票的剧集${icon("right")}</a></div>`;
+        <a class="button outline" ${routeLink("vote-list")}>查看正在投票的主题${icon("right")}</a></div>`;
   }
   draw();
 }

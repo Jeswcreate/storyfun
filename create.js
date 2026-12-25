@@ -32,35 +32,36 @@ async function readProjectImage(file) {
   }
 }
 
-function renderCreateProject(root,edition){
-  const title=edition?"申请新版本":"提报叙事";
+function renderCreateProject(root,edition,topicId){
+  const title=edition?"申请创作剧集":"提报命题";
   const frames=edition?films.filter(f=>!isPresale(f)):films;
   const records=book.requests.filter(r=>r.edition===edition);
-  const pending=records.find(r=>r.status==="草稿");
+  const pending=records.find(r=>r.status==="草稿"&&(!edition||frames.some(f=>f.id===r.film))&&(!topicId||topicId===r.film));
   let cover=pending?.cover||"";
   root.innerHTML=`<div class="page request-page">${detailBar("studio-list","返回故事中心",title)}
     <div class="sf-create"><form id="request-form" class="sf-stack">
-    <h1>${title}</h1><p>${edition?"由导演申请，沿用原剧币。平台审核版本差异和授权。":"平台审核通过后定档，公布预售价、票房下限和开盘时间。"}</p>
-    ${edition?`<label>所属叙事<select class="sf-input" name="film">${frames.map(f=>`<option value="${f.id}">${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></label>
+    <h1>${title}</h1><p>${edition?"导演代表剧组申请，平台审核创意差异与授权。同题剧集共用剧币。":"提出一个可由不同剧组演绎的主题。平台审核通过后发布命题，公布预售价、票房下限和开盘时间。"}</p>
+    ${edition?`<label>所属命题<select class="sf-input" name="film">${frames.map(f=>`<option value="${f.id}">${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></label>
+      <div id="request-topic"></div>
       <div id="applicant" class="sf-head"></div>
-      <label>创作方式<select name="type" class="sf-input"><option>独立创作新版本</option><option>从已有剧集分叉</option></select></label>
-      <div id="fork" class="sf-stack" hidden><label>原版本<select class="sf-input" name="source"></select></label>
+      <label>创作方式<select name="type" class="sf-input"><option>独立创作新剧集</option><option>从已有剧集分叉</option></select></label>
+      <div id="fork" class="sf-stack" hidden><p id="only-source" hidden></p><label>来源剧集<select class="sf-input" name="source"></select></label>
       <label>从第几集结尾开始<input class="sf-input" name="episode" type="number" min="1" value="1"></label>
       <label>沿用原片、时长与授权依据<textarea class="sf-input" name="rights" rows="3" placeholder="若只用剧本重拍，请将原编剧列入分配表"></textarea></label></div>`:""}
-    <label>${edition?"版本":"故事"}名称<input name="title" class="sf-input" maxlength="36" required placeholder="${edition?"例如，检票员版":"给这个故事取个名字"}"></label>
-    <label>内容简介<textarea class="sf-input" rows="3" name="synopsis" required maxlength="800" placeholder="人物、背景与关键选择"></textarea></label>
+    <label>${edition?"剧集名称":"命题标题"}<input name="title" class="sf-input" maxlength="36" required placeholder="${edition?"例如，午夜失物招领":"例如，消失的第十三层"}"></label>
+    <label>${edition?"剧集简介":"命题说明与创作规则"}<textarea class="sf-input" rows="3" name="synopsis" required maxlength="800" placeholder="${edition?"写下你们对命题的演绎、主角和关键选择":"写下故事起点、关键选择、结局要求，以及剧组可自由发挥的部分"}"></textarea></label>
     <details class="request-more" ${pending?.difference||cover?"open":""}>
-      <summary>差异说明与封面（选填）</summary>
+      <summary>${edition?"差异说明与":""}封面（选填）</summary>
       <div class="sf-stack">
-    <label>差异说明<textarea class="sf-input" rows="2" name="difference" placeholder="这次创作有哪些不同？"></textarea></label>
+    <label ${edition?"":"hidden"}>差异说明<textarea ${edition?"":"disabled"} class="sf-input" rows="2" name="difference" placeholder="这次创作有哪些不同？"></textarea></label>
     <label>封面<input type="file" class="sf-input" id="image" accept="image/*"></label>
     <img id="preview-cover" class="sf-cover" alt="封面预览" hidden>
       </div>
     </details>
     <p role="status" id="request-msg"></p><div class="sf-actions"><button class="button outline" type="button" id="keep">保存草稿</button>
     <button class="button primary">提交平台审核</button></div></form>
-    <aside class="sf-stack">${records.length?"<h3>我的申请</h3>":""}${records.map(r=>`<details class="request-record"><summary>${htmlText(r.title||"未命名")} · ${r.status}</summary><p>${htmlText(r.synopsis)}</p></details>`).join("")}
-    <a class="text-button" href="${edition?"#create":"#edition"}" data-route>${edition?"提报新叙事":"为已有叙事申请新版本"} ${icon("right")}</a></aside></div></div>`;
+    <aside class="sf-stack">${records.length?"<h3>我的申请</h3>":""}${records.map(r=>`<details class="request-record"><summary>${htmlText(r.title||"未命名")} · ${r.status}</summary><p>${edition?`<p>${htmlText(frames.find(f=>f.id===r.film)?.title||"")} ${r.group?" · "+htmlText(r.group):""}</p>`:""}<p>${htmlText(r.synopsis)}</p>${r.status==="草稿"&&edition&&r!==pending?`<a href="#edition/${r.film}" data-route class="text-button">继续填写</a>`:""}</details>`).join("")}
+    <a class="text-button" href="${edition?"#create":"#edition"}" data-route>${edition?"提报新命题":"从已有命题申请创作剧集"} ${icon("right")}</a></aside></div></div>`;
   const form=root.querySelector("form"),fields=form.elements;
   const applicants=new Map();
   if(edition&&pending?.crewId)applicants.set(pending.film,pending.crewId);
@@ -78,8 +79,11 @@ function renderCreateProject(root,edition){
     fields.source.disabled=fields.rights.disabled=!fork;
     if(fields.source.dataset.film!==f.id){
       fields.source.dataset.film=f.id;
-      fields.source.innerHTML=editionNames(f).map(name=>`<option>${name}</option>`).join("");
+      form.querySelector("#request-topic").innerHTML=topicRules(f,true);
+      fields.source.innerHTML=editionNames(f).map(name=>`<option>${htmlText(name)}</option>`).join("");
       fields.source.closest("label").hidden=fields.source.length===1;
+      form.querySelector("#only-source").textContent=fields.source.length===1?"来源剧集 · "+editionNames(f)[0]:"";
+      form.querySelector("#only-source").hidden=fields.source.length!==1;
     }
     const group=applicantFor(s);
     const director=group?.members.self.includes("lead");
@@ -91,9 +95,12 @@ function renderCreateProject(root,edition){
   }
   if(edition){fields.film.onchange=refresh;fields.type.onchange=refresh;form.addEventListener("walletchange",refresh);}
   function preview(){const img=form.querySelector("#preview-cover");if(cover)img.src=cover;img.hidden=!cover;}
-  if(pending)for(const [k,v] of Object.entries(pending))if(fields.namedItem(k))fields.namedItem(k).value=v;
+  if(edition&&topicId)fields.film.value=topicId;
+  if(pending)for(const [k,v] of Object.entries(pending))if(fields.namedItem(k)){
+    fields.namedItem(k).value=k==="type"&&v==="独立创作新版本"?"独立创作新剧集":v;
+  }
   refresh();preview();
-  if(edition&&pending?.source)fields.source.value=pending.source;
+  if(edition&&pending?.source)fields.source.value=seriesRecordName(pending.film,pending.source);
   const msg=form.querySelector("#request-msg");
   form.querySelector("#image").onchange=async e=>{
     try{cover=await readProjectImage(e.target.files[0]);preview();}catch{msg.textContent="封面读取失败，请重新选择图片";}
@@ -109,6 +116,10 @@ function renderCreateProject(root,edition){
       if(group){data.group=group.name;data.crewId=group.id;}
     }
     if(pending)book.requests.splice(book.requests.indexOf(pending),1);
+    if(edition&&topicId&&topicId!==data.film){
+      activePage=resolveRoute("#edition/"+data.film);
+      history.replaceState(history.state,"",activePage.hash);
+    }
     book.requests.unshift({...data,edition,cover,status:submit?"待平台审核":"草稿"});
     persistModel();renderPage(activePage);notify(submit?"申请已提交，等待平台审核":"已保存本地草稿");
   }
