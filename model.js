@@ -41,8 +41,9 @@ function setupWallet(){
     const m=demoMarkets[film.id];
     const early=isPresale(film);
     const legacy=demoPurchases.some(x=>x.filmId===film.id);
-    const units=early&&!legacy ? 0 : m.balance;
-    const locked=[trainId,"fog-harbor"].includes(film.id)?6000:0;
+    const demo=ftxSession&&film.id===ftxId;
+    const units=demo?800000:early&&!legacy ? 0 : m.balance;
+    const locked=demo||[trainId,"fog-harbor"].includes(film.id)?6000:0;
     const a=book.accounts[film.id] ??= {
       units,locked,bond:0,days:locked?90:0,snapshot:locked/2,
       // Only pre-defined single lots carry a known cost. No reconstruction from a past market value.
@@ -117,7 +118,7 @@ function editionPicker(state){
   if(!film.topic)return "";
   const titles=editionNames(film);
   const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择同题剧集">${titles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
-  return `${topicRules(film,{includeNews:true})}<section class="sf-editions">${tabs}<p>${htmlText(film.teaser)}</p></section>`;
+  return `${topicRules(film,{includeNews:true})}<section class="sf-editions">${tabs}<p>${htmlText(film.teaser)}</p>${ftxWork(state)}</section>`;
 }
 function mountEdition(state){
   const el=main.querySelector(".crew-toolbar");
@@ -140,6 +141,9 @@ function recordCompletion(state,id,video){
   if(!clip)return;
   const key=[demoWallet.address,"example-period",state.edition,id,clip,state.elections[id]?.current?.version??"original"].join(":");
   if(state.plays[key])return;
+  // Before crew samples were added, these same original clips had no version index.
+  if(state.film.id===ftxId&&state.production[id]?.versions[state.elections[id]?.current?.version]?.ftxSample
+    && state.plays[key.replace(/:\d+$/,":original")])return;
   state.plays[key]={node:id,count:1,complete:true,credits:publishedCredits(state,id),version:state.elections[id]?.current?.version};
   book.box[state.film.id] ??= {first:id,time:Date.now()};
   persistModel();

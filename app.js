@@ -75,6 +75,7 @@ function buildFilmState(film,edition=0) {
     zoom: 100
   };
   initializeCrew(film,state.team);
+  seedFtx(state);
   identifyCrews(state);
   hydrateBallots(state);
   return state;
@@ -119,11 +120,12 @@ function resolveRoute(hash) {
     if (!state || (state.film.localProject && !hasVotingHistory(state))) return routes.get("#vote/history");
     return { ...routes.get("#vote/history"), film: state.film, hash };
   }
-  const vote = /^#vote\/([a-z0-9-]+)$/.exec(hash);
+  const vote = /^#vote\/([a-z0-9-]+)(?:\/(\d+))?$/.exec(hash);
   if (vote) {
     const state = filmStates.get(vote[1]);
     if (state && (!state.film.localProject || hasPublicNodes(state) || openVoteIds(state).length || hasVotingHistory(state))) {
-      return { ...pages["vote-detail"], view: "vote-detail", film: state.film, hash };
+      const voteEdition=vote[1]===ftxId&&editions.get(ftxId)[+vote[2]-1] ? +vote[2]-1 : undefined;
+      return { ...pages["vote-detail"], view: "vote-detail", film: state.film, hash, voteEdition };
     }
     return routes.get("#vote");
   }
@@ -210,6 +212,7 @@ function renderPage(page, focus = true, initialNode) {
   voteNav.removeAttribute("aria-current");
   if (view !== "holdings") (page.vote ? voteNav : page.studio ? storiesNav : homeNav).setAttribute("aria-current", "page");
   renderHeaderWallet();
+  ftxModeBar();
 
   if(view==="player"&&!mayWatch(film)){
     const detail=routes.get(routeHash("watch-detail",film));

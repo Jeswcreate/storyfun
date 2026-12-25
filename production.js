@@ -39,7 +39,7 @@ function productionMediaTransaction(mode, operation) {
 
 function loadProductionMedia(key) {
   if (!productionMedia.has(key)) {
-    const records = productionMediaTransaction("readonly", (store) => store.get(key))
+    const records = ftxSession?Promise.resolve([]):productionMediaTransaction("readonly", (store) => store.get(key))
       .then((files) => files ?? [], () => []);
     productionMedia.set(key, records);
   }
@@ -67,7 +67,7 @@ function renderVersionTile(item, selected) {
       ${item.reference ? '<span class="crew-origin">引用</span>' : ""}
       <span class="version-duration">${mediaTime(clip.duration)}</span>
     </span>
-    <span class="version-name"><strong>${htmlText(clip.title)}</strong><small>${index < 0 ? "原片" : branchVersionLabel(index)}</small></span>
+    <span class="version-name"><strong>${htmlText(clip.title)}</strong><small>${item.crew?htmlText(item.crew):index < 0 ? "原片" : branchVersionLabel(index)}</small></span>
     <span class="version-tally"><strong>${votes===undefined?"—":tokenNumber(votes)+" 票"}</strong><small>${detail}</small></span>
   </button>`;
 }
@@ -78,7 +78,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   const browsing = !activeCrewRole(state);
   const node = (writable ? state.draft : state.saved)[id];
   const data = state.production[id] ?? defaultProduction(film, node);
-  const mediaKey = film.id+(state.edition?"/edition-"+state.edition:"")+"/"+id;
+  const mediaKey = (ftxSession?ftxPrefix:"")+film.id+(state.edition?"/edition-"+state.edition:"")+"/"+id;
   const hasExample=false;
   const library = {
     cover: { type: "image", name: "剧集封面", src: film.seriesCover||film.cover }
@@ -128,6 +128,9 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
         ${crewControls(state, "production-team")}
       </div>
       ${crewToolbar(state)}
+      ${film.id===ftxId&&state.elections[id]?.proposal?`<div class="ftx-work">
+        <div><b>${htmlText(state.elections[id].proposal.crew||"剧组")} · 剧情提案</b><a class="text-button" ${seriesVoteLink(state)}>查看本剧投票 ${icon("right")}</a></div>
+        <p>${htmlText(state.elections[id].proposal.outline)}</p></div>`:""}
       <section class="production-surface" aria-label="视频制作画布">
         ${renderTeamPresence(team)}
         <div class="production-layout" data-pane="canvas">
@@ -231,20 +234,21 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     if (node.asset && currentVersion() === undefined) indices.unshift(-1);
     const order = ["current", "pending", "approved", "voting", "ready", "rejected", "closed"];
     return indices.map((index) => ({
-      index, clip: film.assets[index < 0 ? node.asset : data.versions[index].asset], reference: data.versions[index]?.reference,
+      index, crew:data.versions[index]?.sheet?.name, clip: film.assets[index < 0 ? node.asset : data.versions[index].asset], reference: data.versions[index]?.reference,
       ...branchVersionStatus(election, index)
     })).filter((item) => item.clip).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   }
 
   function previewVersion(item) {
     const { index, clip, label, status, votes, number } = item;
-    const action=status==="voting"?`<a class="button primary" ${routeLink("vote-detail",film)}>前往投票</a>`:"";
+    const action=status==="voting"?`<a class="button primary" ${seriesVoteLink(state)}>前往投票</a>`:"";
     const title = index < 0 ? clip.title : branchVersionLabel(index) + " · " + clip.title;
     const prompt = data.versions[index]?.prompt;
     openSheet(title, `<video class="asset-video" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" autoplay controls playsinline></video>
       <div class="version-preview-meta" data-status="${status}">
         <strong>${label}</strong>${number ? `第 ${number} 轮` : ""}${votes !== undefined ? ` · ${tokenNumber(votes)} 票` : ""}
       </div>
+      ${data.versions[index]?.sheet?`<p>${htmlText(data.versions[index].sheet.name)}</p>`:""}
       ${originLine(data.versions[index])}
       ${prompt ? `<p class="version-prompt">${htmlText(prompt)}</p>` : ""}
       ${action ? `<div class="version-preview-action">${action}</div>` : ""}`);
@@ -427,7 +431,8 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     showFiles(next, true);
     changePane("settings");
     try {
-      await productionMediaTransaction("readwrite", (store) => store.put(next, mediaKey));
+      if(ftxSession)notify("演示素材仅保留到本次刷新前");
+      else await productionMediaTransaction("readwrite", (store) => store.put(next, mediaKey));
     } catch {
       if (alive) notify("素材已导入当前会话，浏览器无法保存该文件");
     } finally {

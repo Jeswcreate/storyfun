@@ -18,7 +18,7 @@ const demoNodeIncome = {
   "sunday-lost-and-found":{choice:128,a:72}
 };
 const usdFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-let walletConnected = readLocal(walletSessionKey, false) === true;
+let walletConnected = readLocal(walletSessionKey, ftxSession) === true;
 
 function walletIsConnected() {
   return walletConnected;

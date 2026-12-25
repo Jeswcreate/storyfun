@@ -70,6 +70,7 @@ function publishedSplits(state,work=false,nodeId){
   const titles=editionNames(state.film);
   const versions=Object.entries(state.elections).flatMap(([id,e])=>{
     const ver=state.production[id]?.versions[e.current?.version];
+    if(ver?.ftxSample&&ver.sheet)return [`<details><summary>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</summary>${splitDisplay(ver.sheet.rows)}</details>`];
     return ver?.sheet?[`<h3>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</h3>${splitDisplay(ver.sheet.rows)}`]:[];
   });
   const film=state.film;

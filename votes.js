@@ -5,7 +5,7 @@ function voteRecord(film, saved, production, id, round) {
   const options = branchEntries(round, true).map(([key]) => {
     const index = Number(key);
     const asset = production[id]?.versions[index]?.asset;
-    return { index, asset, title: film.assets[asset]?.title, votes: branchVoteCount(round, index) };
+    return { index, asset, title: film.assets[asset]?.title, crew:production[id]?.versions[index]?.sheet?.name, votes: branchVoteCount(round, index) };
   });
   return {
     number: round.number, outcome: round.outcome, winner: round.winner,
@@ -112,7 +112,7 @@ function lockDialog(film){
 }
 function supportNumbers(film){
   const a=account(film);
-  const seed=film.id===trainId?[500000,300000,200000]:[];
+  const seed=film.id===trainId?[500000,300000,200000]:film.id===ftxId?ftxCases.map(x=>x.support):[];
   const amounts=editionNames(film).map((_,i)=>(seed[i]||0)+(a.support[i]||0));
   const total=amounts.reduce((sum,n)=>sum+n,0);
   return amounts.map((n,i)=>({name:editionNames(film)[i],n,pct:total?n/total:null}));
@@ -130,7 +130,7 @@ function versionSupport(host,film=films[0]){
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
       <img class="sf-cover" src="${editions.get(film.id)[i].film.seriesCover||film.cover}" alt="">
       <div class="sf-head"><h3>${name}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
-      <p>${htmlText(editions.get(film.id)[i].film.teaser)}</p>
+      <p>${film.id===ftxId&&ftxCrews[i]?ftxCrews[i].name+" · ":""}${htmlText(editions.get(film.id)[i].film.teaser)}</p>
       <progress max="1" value="${pct||0}"></progress>
       <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
       <button class="button outline" data-support="${i}">支持这部剧集</button></article>`).join("")}</div>
@@ -181,7 +181,7 @@ function renderVoting(root,view,state){
     <div class="vote-stories">${list.map(({film})=>{
       const items=activeRounds(film),voted=items.filter(x=>x.r.votes[demoWallet.address]!==undefined).length;
       const ideas=items.filter(x=>x.idea).length,clips=items.length-ideas;
-      const summary=[ideas&&ideas+" 个提案",clips&&clips+" 场选片"].filter(Boolean).join(" · ");
+      const summary=[ideas&&ideas+" 个提案",clips&&clips+(film.id===ftxId?" 场成片投票":" 场选片")].filter(Boolean).join(" · ");
       return `<a class="vote-story" ${routeLink("vote-detail",film)}><div class="vote-art"><img src="${film.cover}" alt="">
         <div><h2>${film.title}</h2><span>$${demoMarkets[film.id].symbol}</span></div></div>
         ${seriesLine(film)}
@@ -190,27 +190,45 @@ function renderVoting(root,view,state){
     }).join("")||"暂无投票"}</div>`;
 }
 function renderVoteStory(host,state){
-  const film=state.film,items=activeRounds(film),connected=walletIsConnected();
+  const film=state.film,selected=activePage.voteEdition,connected=walletIsConnected();
+  const items=activeRounds(film).filter(x=>selected==null||x.state.edition===selected);
+  const ftx=film.id===ftxId;
+  const ballotClips=[];
   host.innerHTML=`<div class="sf-stack">
     <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}命题列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
     <div class="sf-head"><h2>${htmlText(film.title)}</h2>${!isPresale(film)?`<button class="button outline" id="ve">${connected?"管理 ve 锁仓":"连接钱包"}</button>`:""}</div>
+    ${ftx?`<div class="sf-head"><a class="text-button" id="vote-to-studio" ${routeLink("studio-detail",film)}>故事中心 · 查看剧组 ${icon("right")}</a>
+      ${ftxTry(film,"vote-detail",activePage.hash)}</div>${voteSeriesTabs(film,selected)}`:""}
     ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
     ${items.map(({id,state:s,r,idea},i)=>{
       const picked=connected?r.votes[demoWallet.address]:undefined;
-      return `<section class="sf-voting sf-stack"><div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":"节点选片"} · 第 ${r.number} 轮</span></div>
-        <p>${editionName(s)} · ${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}${r.outline?" · "+htmlText(r.outline):""}</p>
+      return `<section class="sf-voting sf-stack">${ftx&&items[i-1]?.state!==s?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${editionName(s)}</b><small>${ftxCrews[s.edition].name} · ${s.film.perspective}视角</small></div></div>`:""}<div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":ftx?"成片投票":"节点选片"} · 第 ${r.number} 轮</span></div>
+        <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${ftx&&items[i-1]?.state!==s?"":editionName(s)+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
+        ${r.outline||r.focus?`<p class="vote-outline">${htmlText(r.outline||r.focus)}</p>`:""}
         <div class="${idea?"":"sf-grid"}">${branchEntries(r,true).map(([k,entry])=>{
           const v=s.production[id]?.versions[k],clip=idea?null:s.film.assets[v?.asset];
           const mine=picked===+k;
           return `<article class="${idea?"":"sf-box"} sf-stack">
-            ${clip?`<video class="sf-cover" preload="none" controls playsinline src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}"></video>
-            <div class="sf-head"><b>${htmlText(clip.title)}</b><small>${entry.incumbent?"当前分支视频":"候选片 "+(+k+1)}</small></div><p>${htmlText(v.sheet?.name||["光影剧组","星野剧组","拾帧剧组"][k%3])}</p>`:""}
+            ${clip?`<video class="sf-cover" ${ftx?'data-vote-clip="'+(ballotClips.push(clip)-1)+'"':""} preload="none" controls playsinline src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}"></video>
+            <div class="sf-head"><b>${htmlText(clip.title)}</b><small>${entry.incumbent?"当前分支视频":"候选片 "+(+k+1)}</small></div><p>${htmlText(v.sheet?.name||["光影剧组","星野剧组","拾帧剧组"][k%3])}${ftx&&v.sheet?` · ${mediaTime(clip.duration)}`:""}</p>`:""}
             ${mine?'<strong class="accent">'+icon("check")+' 已投给当前'+(idea?"提案":"版本")+'</strong>':
               connected&&r.snapshot&&picked===undefined?`<button class="button ${idea?"primary":"outline"}" data-poll="${i}" data-item="${k}">${idea?"支持此提案":"投票给当前版本"}</button>`:""}</article>`;
         }).join("")}</div>
         <button class="text-button" data-finish="${i}">演示截止${idea?"":"与保护期到期"} ${icon("right")}</button>
       </section>`;
     }).join("")}</div>`;
+  if(ftx&&selected!=null)host.querySelector("#vote-to-studio").onclick=()=>selectEdition(film,selected);
+  // Captions belong to the chosen edit. Previewing a ballot does not count as a watch.
+  for(const video of host.querySelectorAll("[data-vote-clip]")){
+    const clip=ballotClips[video.dataset.voteClip];
+    video.onplay=()=>{
+      for(const other of host.querySelectorAll("video"))if(other!==video)other.pause();
+      if(video.textTracks.length||!window.VTTCue)return;
+      const track=video.addTextTrack("subtitles","中文","zh");
+      track.mode="showing";
+      for(const [a,b,line] of clip.captions)track.addCue(new VTTCue(a,b,line));
+    };
+  }
   if(host.querySelector("#ve"))host.querySelector("#ve").onclick=()=>connected?lockDialog(film):showWalletConnect();
   host.querySelectorAll("[data-poll]").forEach(b=>b.onclick=()=>{
     const {state:s,id,r,idea}=items[b.dataset.poll];
@@ -218,7 +236,11 @@ function renderVoteStory(host,state){
     if(closeExpiredRounds(s))return renderVoteStory(host,state);
     if(!r.snapshot)return lockDialog(film);
     if(castBranchVote(s,id,+b.dataset.item,demoWallet.address,idea)){
-      renderVoteStory(host,state);notify("已记录 "+tokenNumber(r.snapshot)+" 票，截止后公开结果");
+      const card=b.closest(".sf-voting"),top=card.getBoundingClientRect().top;
+      renderVoteStory(host,state);
+      const nextCard=host.querySelectorAll(".sf-voting")[b.dataset.poll];
+      window.scrollBy(0,nextCard.getBoundingClientRect().top-top);
+      notify("已记录 "+tokenNumber(r.snapshot)+" 票，截止后公开结果");
     }
   });
   host.querySelectorAll("[data-finish]").forEach(b=>b.onclick=()=>{
@@ -241,8 +263,9 @@ function historyExamples(host,filter){
 function renderVoteHistory(host, states, filter) {
   const connected = walletIsConnected();
   const entries = pastVotes([...editions.values()].flat());
-  const included = states.filter((state) => state === filter || hasVotingHistory(state));
-  host.innerHTML = `<div class="history-tools">
+  const included = states.filter((state) => state === filter || editions.get(state.film.id).some(hasVotingHistory));
+  host.innerHTML = `${filter?.film.id===ftxId?`<div class="sf-head"><a class="text-button" ${routeLink("vote-detail",filter.film)}>${icon("left")}返回 FTX 投票</a>${ftxTry(filter.film,"vote-detail")}</div>`:""}
+  <div class="history-tools">
     <select aria-label="筛选命题">
       <option value="">全部命题</option>
       ${included.map((state) => `<option value="${state.film.id}" ${state === filter ? "selected" : ""}>${htmlText(state.film.title)}</option>`).join("")}
@@ -272,15 +295,15 @@ function historyRow(state, record, connected) {
   const winner = record.options.find((entry) => entry.index === record.winner);
   const picked = connected ? record.options.find((entry) => entry.index === record.votes[demoWallet.address]) : null;
   const won = !!winner && winner === picked;
-  const describe = (entry) => record.kind==="剧情提案"?htmlText(entry.title):branchVersionLabel(entry.index) + (entry.title ? " · " + htmlText(entry.title) : "");
+  const describe = (entry) => (record.kind==="剧情提案"?htmlText(entry.title):branchVersionLabel(entry.index) + (entry.title ? " · " + htmlText(entry.title) : ""))+(entry.crew?" · "+htmlText(entry.crew):"");
   const result = winner ? describe(winner) : record.outcome === "tie" ? "最高票并列，暂缓" : "无人投票，暂缓";
-  const poster = film.assets[winner?.asset]?.poster ?? film.cover;
+  const poster = film.assets[winner?.asset]?.poster ?? film.seriesCover ?? film.cover;
   const label = !connected ? "连接钱包后可见" : !picked ? "未参与" : !winner ? "无当选版本" : "未投中";
   const share = (count) => (record.total ? count * 100 / record.total : 0).toFixed(1) + "%";
   return `<article class="history-row">
     <div class="result-main">
       <img src="${htmlText(poster)}" alt="">
-      <div><a ${routeLink("vote-detail", film)}>${htmlText(film.title)}${icon("right")}</a>
+      <div><a ${seriesVoteLink(state)}>${htmlText(film.title)}${icon("right")}</a>
         <h3>${htmlText(record.branch || "未命名分支")}</h3>
         <small>${editionName(state)} · ${record.kind||"节点正片"} · 第 ${record.number} 轮 · 共 ${tokenNumber(record.total)} 票</small></div>
     </div>

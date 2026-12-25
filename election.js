@@ -175,7 +175,7 @@ function newProposal(state,title){
 function proposalControl(state,id){
   const node=state.draft[id],p=state.elections[id]?.proposal;
   if(isPresale(state.film))return "<p>首期制作 · 平台独立审核</p>";
-  if(p?.phase==="voting")return `<a class="button outline" ${routeLink("vote-detail",state.film)}>剧情提案投票中</a>`;
+  if(p?.phase==="voting")return `<a class="button outline" ${seriesVoteLink(state)}>剧情提案投票中</a>`;
   if(p?.outcome==="winner")return "<p>剧情已通过，可制作成片</p>";
   return `<button class="button outline" type="button" id="propose">${node.parent?"提交新分支提案":"提交新剧情提案"}</button>${node.standalone?"<p>沿用已定剧情，可直接进入制作画布。</p>":""}`;
 }
@@ -222,7 +222,7 @@ function closeBallot(state,id,proposal=false){
   result.branch=proposal?r.title:result.branch;
   result.executed=r.outcome==="winner"?Date.now():null;
   result.kind=proposal?"剧情提案":"节点正片";
-  if(proposal)result.options[0].title=r.title;
+  if(proposal)Object.assign(result.options[0],{title:r.title,crew:r.crew});
   e.history??={};
   e.history[(proposal?"proposal-":"film-")+r.number]=result;
   if(!proposal){
@@ -267,7 +267,7 @@ function mountBranchElection(host,state,id,{onChange}){
     const approved=entries.some(([,x])=>x.status==="approved");
     host.innerHTML=`<div class="sf-stack"><h3>审核与选片</h3>
       <p>${early?"获批剧组免投票，提交完整剧集后由平台审核。":"监制验收 → 平台独立审核 → ve 选片。正片保护 14 天，最后 48 小时与新片同轮竞争。"}</p>
-      ${e.round?.phase==="voting"?`<a class="button outline" ${routeLink("vote-detail",state.film)}>本轮投票中 · 查看对比</a>`:""}
+      ${e.round?.phase==="voting"?`<a class="button outline" ${seriesVoteLink(state)}>本轮投票中 · 查看对比</a>`:""}
       ${entries.map(([k,entry])=>{
         const v=state.production[id].versions[k];
         const labels={pending:"监制验收",platform:"平台审核",approved:"等待开票",rejected:"退修中",initial:"已通过首期审核"};

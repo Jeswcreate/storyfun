@@ -30,10 +30,12 @@ function showCrewGate(main, state) {
         ${renderProjectAccess(access)}
       </div>
     </section>
+    ${ftxLineup(film)}
     <section class="crew-blocked"><p>${balance === null ? "连接钱包，查看共创资格。" : access.stage==="refund"?"本次发行已结束，暂未开放共创。":access.stage==="announced"?"预售尚未开始。":access.early?"预购订单暂不计入共创持仓。": `还差 ${tokenNumber(editMinimum - balance)} $${symbol} 即可参与共创。`}
       ${publicStory ? `观影看购入本金，选片看 ve 票权。两者均无需共创资格。` : ""}</p>
       <div class="actions">${balance === null ? '<button type="button" class="button primary" id="join-connect">连接钱包</button>' : buyTokenLink(film)}
       ${voteLink(state)}
+      ${ftxTry(film,"studio-detail")}
       ${publicStory || film.preproduction ? `<a class="button outline" ${routeLink("watch-detail", film)}>查看命题详情</a>` : ""}</div></section>
   </div>`;
   if (balance === null) main.querySelector("#join-connect").onclick = () => showWalletConnect();
@@ -67,6 +69,17 @@ function bindCrewToolbar(main, state, node, done) {
 }
 
 function showBallotQueue(state){
+  if(state.film.id===ftxId){
+    const rows=Object.entries(state.elections).filter(([id,e])=>state.draft[id]&&(e.proposal||e.round));
+    return openSheet(editionName(state)+" · 投票进度",`<div class="sf-stack">
+      ${rows.map(([id,e])=>{
+        const r=e.round||e.proposal;
+        return `<div><b>${e.round?"成片投票":"剧情提案"} · ${htmlText(state.draft[id].title)}</b>
+          <p>${r.phase==="voting"?"投票中 · 截止后揭票":r.phase==="review"?"审片中":r.outcome==="winner"?"已通过":"暂缓"}</p>
+          ${workNodeButton(state.film,state.edition,id,"查看制作画布")}</div>`;
+      }).join("")}
+      <a class="button outline" ${seriesVoteLink(state)}>查看本剧投票</a></div>`);
+  }
   openSheet("选片进度",`<div class="sf-stack">${Object.entries(state.elections).map(([id,e])=>`<div><strong>${htmlText(state.draft[id]?.title||id)}</strong>
     <p>${e.round?.phase==="voting"?"投票中 · 截止后揭票":e.round?.phase==="review"?"审片中":"已结束"} · ${e.current?"已有正片":"尚无正片"}</p>
     <a class="text-button" href="${productionHash(state.film,id)}" data-route>查看候选片</a></div>`).join("")||"暂无选片"}

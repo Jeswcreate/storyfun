@@ -166,6 +166,10 @@ function renderStudioList(main, films, filmStates) {
     const access = projectEditAccess(film);
     return { film, state, access, status: crewStatus(state, access) };
   });
+  // Keep both multi-series cases together, without displacing local drafts.
+  const ftxIndex=projects.findIndex(x=>x.film.id===ftxId);
+  const featureIndex=projects.findIndex(x=>x.film.id===trainId);
+  if(ftxIndex>featureIndex+1&&featureIndex>=0) projects.splice(featureIndex+1,0,projects.splice(ftxIndex,1)[0]);
   const connected = walletIsConnected();
   const groups = { all: "全部项目", unassigned: unassignedCrewLabel, early: "首期制作", paused: "暂未开放",
     joined: "已加入", short: "持仓不足", empty: "未持仓" };
@@ -184,7 +188,8 @@ function renderStudioList(main, films, filmStates) {
     count: films.length + " 个项目",
     layout: "project-list", filters, selector,
     cards: projects.map(({ film, state, access, status }) => {
-      const edited = access.canEdit && JSON.stringify(state.draft) !== JSON.stringify(state.draftBase);
+      const works = editions.get(film.id);
+      const edited = access.canEdit && works.some(s=>JSON.stringify(s.draft)!==JSON.stringify(s.draftBase));
       const role = activeCrewRole(state);
       const action = !access.canEdit ? "查看门槛" : role ? "继续共创" : "进入工作区";
       const stage = hasPublicNodes(state) ? "已在首页展示" : film.localProject ? "项目草稿" : "剧情草稿";
@@ -195,10 +200,10 @@ function renderStudioList(main, films, filmStates) {
             <div class="project-title"><h2>${htmlText(film.title)}</h2>
               ${access.balance !== null ? `<span class="crew-badge" data-state="${status.group}">${status.label}</span>` : ""}
             </div>
-            ${film.topic ? `<p class="project-series">剧集 ${editionNames(film).map(name=>`《${htmlText(name)}》`).join("")}</p>` : ""}
+            ${film.id===ftxId ? `<p class="project-series ftx-roles">${editionNames(film).map((name,i)=>`<span>《${htmlText(name)}》 · ${ftxCrews[i]?.name||"待定"}</span>`).join("")}</p>` : film.topic ? `<p class="project-series">剧集 ${editionNames(film).map(name=>`《${htmlText(name)}》`).join("")}</p>` : ""}
             ${renderProjectAccess(access, false)}
             <div class="catalog-meta">
-              ${access.canEdit ? `<span>${icon("branch")}${Object.keys(state.draft).length} 个节点 · ${storyEndingIds(state.saved).length} 个结局</span>
+              ${access.canEdit ? `<span>${icon("branch")}${works.reduce((n,s)=>n+Object.keys(s.draft).length,0)} 个节点 · ${works.reduce((n,s)=>n+storyEndingIds(s.saved).length,0)} 个结局</span>
                 ${film.localProject || film.preproduction ? `<span>${stage}</span>` : ""}
                 ${edited ? `<span class="project-status pending">${icon("film")}有待保存的更改</span>` : ""}` : ""}
               ${status.note ? `<span class="participation-note">${status.note}</span>` : ""}
@@ -208,6 +213,7 @@ function renderStudioList(main, films, filmStates) {
           <div class="project-actions">
             ${access.balance !== null && !access.canEdit ? buyTokenLink(film) : ""}
             ${voteLink(state)}
+            ${ftxTry(film,"studio-detail")}
             <a class="catalog-action card-open" ${routeLink("studio-detail", film)} aria-label="${action}，${htmlText(film.title)}">${action}${icon("right")}</a>
           </div>
         </article>`;

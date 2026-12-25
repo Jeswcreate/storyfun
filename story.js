@@ -45,9 +45,11 @@ function mediaTime(seconds) {
   return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
 }
 
+const ftxSession = new URLSearchParams(location.search).get("demo")==="ftx";
+const ftxPrefix = "storyfun-ftx-demo:";
 function readLocal(key, fallback) {
   try {
-    const value = localStorage.getItem(key);
+    const value = ftxSession ? sessionStorage.getItem(ftxPrefix+key) : localStorage.getItem(key);
     return value ? JSON.parse(value) : structuredClone(fallback);
   } catch {
     return structuredClone(fallback);
@@ -56,7 +58,8 @@ function readLocal(key, fallback) {
 
 function writeLocal(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    if(ftxSession) sessionStorage.setItem(ftxPrefix+key,JSON.stringify(value));
+    else localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
