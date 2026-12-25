@@ -40,9 +40,9 @@ function playbackLabel({ saved, progress }) {
 function episodeRow(state, latest, multiple) {
   const { film, saved, progress, watched } = state;
   const name = editionName(state);
-  const crew = multiple ? [crewHistory.light.name, crewHistory.ticket.name, "星野剧组"][state.edition] : "";
+  const crew = film.id===trainId ? [crewHistory.light.name, crewHistory.ticket.name, "星野剧组"][state.edition] : "";
   const title = episodeLabel(state);
-  const description = multiple ? editionInfo[state.edition] : film.teaser;
+  const description = film.teaser;
   const action = progress.started ? "继续观看" : "开始观看";
   const resume = progress.started ? playbackLabel(state) : "";
   const label = [action, name, title, resume].filter(Boolean).join("，");

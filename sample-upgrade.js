@@ -244,6 +244,14 @@ const priorFinanceScripts={
 };
 
 function refreshSampleCopy(film,edition,records) {
+  // 《遗失的对账单》旧版只有提纲。补齐正片，保留手改台词、分支和自定义视频。
+  if (film.id==="ftx-verdict" && !edition) {
+    for(const copy of [records.saved, records.oldDraft]) {
+      for(const [id, node] of Object.entries(film.story)) {
+        if(copy?.[id] && (!copy[id].asset || copy[id].asset==="sample")) copy[id].asset=node.asset;
+      }
+    }
+  }
   const finance=priorFinanceTitles[film.id]?.[edition];
   const earlier=previousSeriesNames[film.id]?.[edition];
   // Use exact matches only, so edits to the demo scripts survive both upgrades.

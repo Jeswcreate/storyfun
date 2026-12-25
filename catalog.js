@@ -236,7 +236,7 @@ function renderStudioList(main, films, filmStates) {
 function renderProjectEarnings(film, state, { balance, canEdit }) {
   if (balance === null) return "";
   const nodes=editions.get(film.id).flatMap(item=>walletStoryNodes(film.id,item).map(row=>({
-    ...row,edition:item.edition,title:(film.id===trainId?editionName(item)+" · ":"")+row.title
+    ...row,edition:item.edition,title:(editions.get(film.id).length>1?editionName(item)+" · ":"")+row.title
   })));
   if (!nodes.length) return "";
   const total = nodes.reduce((sum, { income }) => sum + income, 0);

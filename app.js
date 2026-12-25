@@ -62,7 +62,7 @@ function buildFilmState(film,edition=0) {
     if (saved[id] && current && Object.hasOwn(film.assets, current.clip)) saved[id].asset = current.clip;
   }
   const plays = readLocal(storage.plays, {});
-  const progress=restoreRouteProgress(edition ? {...film,id:"edition"+edition} : film,saved,storage,plays);
+  const progress=restoreRouteProgress(edition ? {...film,id:film.id+":"+edition} : film,saved,storage,plays);
   const draft=oldDraft ? (edition ? oldDraft : restoreStory(film,oldDraft)) : structuredClone(saved);
   const state={
     film, edition, storage, saved, draft, draftBase:structuredClone(draft),

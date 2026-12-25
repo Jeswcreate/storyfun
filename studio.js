@@ -68,7 +68,7 @@ function renderStudio(main, state) {
   const standaloneNodes = Object.keys(draft).filter((id) => draft[id].standalone);
   const expanded = choices.length > 1;
   const customLayout = expanded || film.localProject || standaloneNodes.length > 0;
-  const showBranchCreate = expanded && film.id === "after-last-train";
+  const showBranchCreate = expanded && !!extraSeries[film.id];
   main.innerHTML = `
     <div class="studio-page page">
       ${detailBar("studio-list", "返回项目列表", "项目详情")}

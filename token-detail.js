@@ -304,6 +304,13 @@ function tradeBox({symbol,price}) {
 function markPressed(buttons, selected) {
   for (const button of buttons) button.setAttribute("aria-pressed", String(button === selected));
 }
+function tradeQuote(side,value,price) {
+  const buying=side==="buy";
+  const quantity=buying?roundTo(value/price):value;
+  const principal=roundTo(buying?value:value*price), fee=roundTo(principal*.01);
+  return {side,quantity,principal,fee,payment:roundTo(principal+fee),net:roundTo(principal-fee)};
+}
+
 function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, showAccess }) {
   const find = selector => host.querySelector(selector);
   const sideButtons = [...host.querySelectorAll("[data-token-side]")];
@@ -317,9 +324,8 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
   }
   function showQuote(){
     const buying=side==="buy";
-    const value=Number(amount.value), balance=availableBalance(), quantity=buying?roundTo(value/data.price):value;
-    const principal=roundTo(buying?value:value*data.price), fee=roundTo(principal*.01);
-    const payment=roundTo(principal+fee), net=roundTo(principal-fee);
+    const value=Number(amount.value), balance=availableBalance();
+    const {quantity,principal,fee,payment,net}=tradeQuote(side,value,data.price);
     const invalid=!Number.isFinite(payment)||!Number.isFinite(quantity)||quantity<=0||principal<=0||fee<=0;
     const over=buying?payment>ledger.cash:quantity>balance;
     const a=position;

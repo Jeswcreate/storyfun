@@ -68,13 +68,20 @@ function gateMessage(film){
 function watchGate(state,resume){
   const f=state.film;
   if(!walletIsConnected())return showWalletConnect(resume);
+  const quote=!isPresale(f) && !account(f).units && extraSeries[f.id]
+    ? tradeQuote("buy",5,curvePriceAt(demoMarkets[f.id].caps,0)) : null;
+  const direct=quote && quote.payment<=book.cash && Number.isFinite(quote.quantity);
   openSheet("观影资格",`<div class="sf-stack"><h3>${gateMessage(f)}</h3>
     <p>持有本命题剧币的购入本金满 5 美元，即可观看同一命题下的所有剧集。费用不计入，观看不扣币，市价涨跌不影响资格。</p>
-    <a class="button primary" ${storySectionLink(f,"trade")}>${isPresale(f)?"查看预售":"前往交易区"}</a></div>`);
+    ${direct?`<button type="button" class="button primary" id="watch-buy">模拟买入 $5 并观看《${htmlText(editionName(state))}》</button>`:""}
+    <a class="button ${direct?"outline":"primary"}" ${storySectionLink(f,"trade")}>${isPresale(f)?"查看预售":"前往交易区"}</a></div>`);
+  if(direct) sheet.querySelector("#watch-buy").onclick=()=>confirmTrade(f,quote,resume);
 }
-const editionTitles=[films[0].seriesTitle,...trainSpinOffs.map(s=>s.title)];
-const editionInfo=[films[0].teaser,...trainSpinOffs.map(s=>s.teaser)];
-function editionNames(film){return film.id===trainId?editionTitles:[film.seriesTitle||"原版"];}
+// 每个命题独立取剧名。切换到同题的另一部剧后，首部片名仍从命题目录读取。
+function editionNames(film) {
+  const primary=films.find(item=>item.id===film.id) || film;
+  return [primary.seriesTitle || "原版", ...(extraSeries[film.id] || []).map(item=>item.title)];
+}
 // 旧记录用展示名保存支持对象。只更新界面上的片名，原订单和分配快照不变。
 const previousSeriesNames = {
   "after-last-train": ["末班之后","失踪乘客簿","请别挂断"],
@@ -108,8 +115,9 @@ function selectEdition(film,index){
 function editionPicker(state){
   const {film,edition}=state;
   if(!film.topic)return "";
-  const tabs=film.id===trainId ? `<div class="sf-tabs" aria-label="选择同题剧集">${editionTitles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
-  return `${topicRules(film,{includeNews:true})}<section class="sf-editions">${tabs}<p>${htmlText(film.id===trainId?editionInfo[edition]:film.teaser)}</p></section>`;
+  const titles=editionNames(film);
+  const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择同题剧集">${titles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
+  return `${topicRules(film,{includeNews:true})}<section class="sf-editions">${tabs}<p>${htmlText(film.teaser)}</p></section>`;
 }
 function mountEdition(state){
   const el=main.querySelector(".crew-toolbar");
@@ -147,7 +155,7 @@ function updateBalance(f){
   persistModel();
   renderPage(activePage,false);
 }
-function confirmTrade(f,q){
+function confirmTrade(f,q,afterTrade){
   const symbol=demoMarkets[f.id].symbol;
   tradeConfirmation({title:f.title, symbol, ledger:book, position:account(f),
     canTrade:()=>walletIsConnected()&&!isPresale(f),
@@ -155,7 +163,8 @@ function confirmTrade(f,q){
       book.orders.push({id:f.id,side:q.side,time:Date.now(),amount:q.principal,fee:q.fee,quantity:q.quantity});
       recordAllocation(f,creators,"交易手续费");
       updateBalance(f);
-      if(!activePage.section)focusStorySection({section:"trade"});
+      if(afterTrade && mayWatch(f)) afterTrade();
+      else if(!activePage.section) focusStorySection({section:"trade"});
       notify("交易已记录 · "+gateMessage(f));
     }
   },q);
@@ -168,8 +177,8 @@ function tradeConfirmation({title,symbol,ledger,position:a,canTrade,onTrade},q){
   const remainingCost=!remaining ? 0 : (a.cost===null || a.lots>1) ? null : roundTo(a.cost*remaining/a.units);
   const losesAccess=!buy && (a.cost>=5||a.proven) && remainingCost!==null && remainingCost<5;
   openSheet(buy?"确认买入":"确认卖出",`<div class="sf-stack trade-confirm">
-    <h3>${htmlText(title)} · ${tokenNumber(q.quantity,10)} $${symbol}</h3>
-    ${detailRows([["成交额",cashAmount(q.principal)],["手续费 · 1%",cashAmount(q.fee)],[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)]])}
+    <h3>${htmlText(title)}</h3>
+    ${detailRows([["数量",tokenNumber(q.quantity,10)+" $"+symbol],["成交额",cashAmount(q.principal)],["手续费 · 1%",cashAmount(q.fee)],[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)]])}
     <p>手续费中，创作者获得 ${cashAmount(creators)}，平台获得 ${cashAmount(roundTo(q.fee-creators))}。</p>
     <p>使用演示余额结算。${buy?"手续费不计入观影本金。"+(a.units?"多笔购入后，部分卖出的成本规则待定。":""):"卖出不退预售创作费。"}</p>
     ${losesAccess?'<p class="trade-error">卖出后剩余购入本金不足 $5，下次观看需补足。</p>':""}

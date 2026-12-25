@@ -158,11 +158,144 @@ const trainSpinOffs = [
   }
 ];
 
+// FTX 同题剧集。共用命题与剧币，分开保存故事、片段及观看进度。
+// 分支节点沿用画布上、下两条路线的固定位置。字幕由播放器叠加。
+function ftxEpisode(series, nodes) {
+  const story = {}, videos = {};
+  for (const [id, [title, duration, lines, detail, paths]] of Object.entries(nodes)) {
+    const asset = id === "train-choice" ? "left" : id === "office-choice" ? "right" : id;
+    videos[asset] = [title, duration, ...lines];
+    story[id] = { title, asset };
+    if (paths) {
+      story[id].prompt = detail;
+      story[id].options = paths.map(([label, target]) => ({label, target}));
+    } else if (detail) story[id].summary = detail;
+  }
+  return { ...series, story, clips: newsreel(series.reel, videos) };
+}
+
+const ftxEpisodes = [
+  ftxEpisode({
+    reel: "mail", title: "遗失的对账单", perspective: "平台客户",
+    seriesCover: "assets/s-ftx.webp",
+    teaser: "宣判那天，朋友问起两年前一起转进 FTX 的钱。周然翻遍旧邮箱，唯独少了一张对账单。"
+  }, {
+    opening: ["宣判那天", 9, [
+      "周然收拾工位时，老朋友打来电话。",
+      "「FTX 创始人判了 25 年。那咱俩的钱呢？」",
+      "两年前，是周然带他开的户。"
+    ]],
+    choice: ["旧邮箱", 7, [
+      "邮箱里只剩一封入金通知，附件打不开。",
+      "桌上有个旧 U 盘。朋友又把判决新闻发来了。"
+    ], "周然先找哪条线索？", [["查找转账记录","a"],["先看法院判决","b"]]],
+    a: ["原始凭证", 10, [
+      "U 盘里有当年的银行流水。",
+      "汇款人那一栏，写的是朋友的名字。",
+      "周然拨了回去。「找到了。咱们一笔一笔对。」"
+    ], "两人找到了原始汇款记录，把各自的入金金额分清了。"],
+    b: ["判决之外", 10, [
+      "新闻里写了刑期，没写他俩的到账日。",
+      "周然删掉了打了一半的「快了」。",
+      "「我也不知道。你还留着银行回单吗？」"
+    ], "周然没有把宣判当成到账通知。这一次，他对朋友说了实话。"]
+  }),
+  ftxEpisode({
+    reel: "press", title: "直播前九十秒", perspective: "驻庭记者",
+    seriesCover: "assets/s-press.webp",
+    teaser: "法院门口，一位客户愿意接受采访，却不想让家人认出来。记者叶青马上就要连线。"
+  }, {
+    opening: ["法院门口", 9, [
+      "FTX 创始人被判 25 年，记者叶青在法院外候场。",
+      "一位客户走过来。「能让我说两句吗？」",
+      "导播在耳机里提醒她。「还有九十秒。」"
+    ]],
+    choice: ["镜头之外", 6, [
+      "「别拍脸。家里还不知道我把钱放在了这里。」",
+      "叶青关掉镜头，按住耳机。"
+    ], "叶青准备怎样报道？", [["留下他的声音","train-choice"],["只用公开材料","office-choice"]]],
+    "train-choice": ["一句方言", 7, [
+      "经他同意，叶青录下一句「那是我爸的养老钱」。",
+      "他听了回放，愣住了。「这口音，一听就知道是我。」"
+    ], "还剩十秒，采访怎么播？", [["请他确认后由叶青转述","a"],["先保留原声","c"]]],
+    "office-choice": ["提词器", 7, [
+      "提词器上打出「客户即将收到赔款」。",
+      "叶青在司法部的通报里找不到这个日期。"
+    ], "马上切入直播，怎么开场？", [["只播已核实的判决","b"],["照着提词器念","d"]]],
+    a: ["没有名字的采访", 9, [
+      "客户点头。叶青摘下他的麦克风。",
+      "她对着镜头说，有人还没敢告诉家里。",
+      "镜头外，他举起了拇指。"
+    ], "客户同意转述。观众听见了他的处境，没人听见那句方言。"],
+    b: ["只说能确认的事", 9, [
+      "「法院判处他 25 年监禁。」",
+      "「至于每位客户何时收到钱，我们还在核实。」",
+      "导播把那行字幕撤了。"
+    ], "叶青报道了刑期，把客户最关心的到账时间留给后续追访。"],
+    c: ["静音键", 9, [
+      "叶青示意导播准备播放原声。",
+      "「等等，我不想播了。」他伸手按住录音笔。",
+      "导播紧急切回演播室。"
+    ], "当事人撤回许可，连线提前结束，录音没有播出。"],
+    d: ["第二次连线", 9, [
+      "「即将收到赔款。」话一出口，电话就响了。",
+      "「到底是哪一天？」叶青没法回答。",
+      "十分钟后，她再次出镜，更正了报道。"
+    ], "一条未经核实的提词让叶青第二次走到镜头前。"]
+  }),
+  ftxEpisode({
+    reel: "books", title: "第七行", perspective: "法务会计",
+    seriesCover: "assets/s-books.webp",
+    teaser: "受客户委托，法务会计方宁翻出两张金额相同的回单。第七行的八千美元，到底算一笔还是两笔？"
+  }, {
+    opening: ["夜班委托", 9, [
+      "判决消息传来，方宁收到一箱旧账。",
+      "委托人说，这是他当年转给 FTX 的全部记录。",
+      "「明早见家人，我想知道自己到底存进了多少。」"
+    ]],
+    choice: ["两张回单", 7, [
+      "表格第七行和第八行，都是八千美元。",
+      "日期差了一天，回单上的编号却只印了一半。"
+    ], "方宁先从哪里查起？", [["对比两张回单","train-choice"],["翻银行流水","office-choice"]]],
+    "train-choice": ["跨过午夜", 7, [
+      "一张写着 23:58，另一张是次日 00:02。",
+      "一张是汇出通知，另一张是入账通知。"
+    ], "相隔四分钟，怎么记账？", [["找完整流水号","a"],["按日期分成两笔","c"]]],
+    "office-choice": ["第二个账户", 7, [
+      "银行流水里只有一笔扣款。",
+      "客户想起来，他还有一个和妹妹共用的账户。"
+    ], "天快亮了，下一步怎么办？", [["请两人补交另一份流水","b"],["先交一份带疑问的表","d"]]],
+    a: ["同一笔钱", 9, [
+      "方宁从邮件里找到了完整回单。",
+      "两个编号一模一样。钱只转了一次。",
+      "她划掉第八行，把两份凭证夹在一起。"
+    ], "同一笔八千美元留下两次通知。方宁合并了重复记录。"],
+    b: ["妹妹的文件夹", 9, [
+      "妹妹发来了共用账户的流水。",
+      "里面没有第二笔扣款，却有一份带编号的回执。",
+      "号码和哥哥的一致。两人终于把账对上了。"
+    ], "两份流水只对应一次转账，兄妹共同确认了这笔记录。"],
+    c: ["多出的八千", 9, [
+      "方宁把两行金额相加，交出草表。",
+      "「可我那个月，账上总共只有一万美元。」",
+      "她把报告收了回来。"
+    ], "同一笔钱被算了两遍。原本要交给家人的表格只能重做。"],
+    d: ["空着的那一栏", 9, [
+      "方宁在第七行标上「已核实」。",
+      "第八行，她只写了「待补凭证」。",
+      "天亮时，客户带着这张表去见了家人。"
+    ], "方宁保留了一笔已确认的入金，另一笔留待补证，没有把疑点计入总额。"]
+  })
+];
+
+const extraSeries = { "after-last-train": trainSpinOffs, "ftx-verdict": ftxEpisodes.slice(1) };
+
 function seriesFilm(film, edition) {
-  if (film.id !== "after-last-train" || !trainSpinOffs[edition-1]) return film;
-  const { title, teaser, story, clips, seriesCover, perspective } = trainSpinOffs[edition-1];
+  const item = extraSeries[film.id]?.[edition-1];
+  if (!item) return film;
+  const { title, teaser, story, clips, seriesCover, perspective } = item;
   return { ...film, seriesTitle:title, seriesCover, perspective, teaser, synopsis:teaser, story,
-    assets:{...film.assets,...clips}, comments:[],
+    assets:film.id==="after-last-train" ? {...film.assets,...clips} : clips, comments:[],
     suggestions:[{label:"突出选择",prompt:story.choice.prompt,labels:story.choice.options.map(o=>o.label)}] };
 }
 
@@ -325,9 +458,11 @@ const seriesCatalog = [
     synopsis: "卖单飞快地冒出来。值班工程师苏岚要在系统自己纠错前，决定是否停机。"
   },
   {
-    id:"ftx-verdict", title:"遗失的对账单", genre:"加密交易",
-    seriesCover:"assets/s-ftx.webp",
-    synopsis:"交易所创始人判刑的消息传来。周然打开旧邮箱，想给当年一起开户的朋友一个交代。"
+    id: "ftx-verdict", title: ftxEpisodes[0].title, genre: "加密交易",
+    seriesCover: ftxEpisodes[0].seriesCover, perspective: ftxEpisodes[0].perspective,
+    synopsis: ftxEpisodes[0].teaser, assets: ftxEpisodes[0].clips, story: ftxEpisodes[0].story,
+    suggestions: [{ label: "核对凭证", prompt: "先查哪份材料？", labels: ["找当年转账凭证","读司法部通报"] }],
+    comments: []
   }
 ];
 
@@ -424,7 +559,7 @@ const topics = {
   "ftx-verdict": {
     title: "FTX 创始人被判 25 年", brief: "美国司法部通报，FTX 创始人挪用了数十亿美元客户资金。",
     cover: "assets/n-ftx.webp",
-    rules: ["以客户资金去向或案件判决为起点。","从客户、记者或调查人员的视角还原凭证。","将判决内容和剧中客户的个别经历分开。"],
+    rules: ["以客户资金去向或案件判决为起点。","可从客户、记者或法务会计的视角核实一条线索。","将判决内容和剧中客户的个别经历分开。"],
     news: { publisher: "美国司法部", date: "2024-03-28",
       fact: "美国司法部通报，FTX 创始人萨姆·班克曼-弗里德挪用了客户存放在交易所的数十亿美元。2024 年 3 月 28 日，他在美国被判处 25 年监禁。",
       url: "https://www.justice.gov/archives/opa/pr/samuel-bankman-fried-sentenced-25-years-his-orchestration-multiple-fraudulent-schemes" }
@@ -435,11 +570,6 @@ const films = seriesCatalog.map(({title:seriesTitle, ...film}) => ({
 }));
 
 const studioOutlines = {
-  "ftx-verdict": {
-    opening:"宣判那天", choice:"旧邮箱", prompt:"周然该把什么交给朋友？",
-    paths:[["查找转账记录","原始凭证","周然找回入金记录。两人把凭证和后续来信放进同一份档案。"],
-      ["先看法院判决","判决之外","宣判解决了刑事责任的问题。朋友想问的那笔钱何时到账，还没有答案。"]]
-  },
   "ninth-window": {
     opening: "新房撞上老业主", choice: "第三份合同", prompt: "孟宜先核对哪一份记录？",
     paths: [["查物业登记簿","同一把钥匙","登记簿里有三名买家，每人都交过一笔首付。"],

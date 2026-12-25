@@ -112,7 +112,8 @@ function lockDialog(film){
 }
 function supportNumbers(film){
   const a=account(film);
-  const amounts=(film.id===trainId?[500000,300000,200000]:[0]).map((n,i)=>n+(a.support[i]||0));
+  const seed=film.id===trainId?[500000,300000,200000]:[];
+  const amounts=editionNames(film).map((_,i)=>(seed[i]||0)+(a.support[i]||0));
   const total=amounts.reduce((sum,n)=>sum+n,0);
   return amounts.map((n,i)=>({name:editionNames(film)[i],n,pct:total?n/total:null}));
 }
@@ -129,7 +130,7 @@ function versionSupport(host,film=films[0]){
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
       <img class="sf-cover" src="${editions.get(film.id)[i].film.seriesCover||film.cover}" alt="">
       <div class="sf-head"><h3>${name}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
-      <p>${htmlText(film.id===trainId?editionInfo[i]:film.teaser)}</p>
+      <p>${htmlText(editions.get(film.id)[i].film.teaser)}</p>
       <progress max="1" value="${pct||0}"></progress>
       <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
       <button class="button outline" data-support="${i}">支持这部剧集</button></article>`).join("")}</div>

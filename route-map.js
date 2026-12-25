@@ -3,6 +3,9 @@
 // Presets apply only when a film has no prior audience progress. They never count as plays.
 const routePresets = {
   "after-last-train": { current: "a", watched: ["c", "a"] },
+  "ftx-verdict": { current: "choice", watched: [] },
+  "ftx-verdict:1": { current: "a", watched: ["b", "a"] },
+  "ftx-verdict:2": { current: "office-choice", watched: [] },
   "fog-harbor": { current: "choice", watched: [] },
   "sunday-lost-and-found": { current: "b", watched: ["a", "b"] }
 };
@@ -252,7 +255,7 @@ function showRoutes(film, story, progress, onJump, picker) {
     }
     const clip = story[node.id];
     const unfinished = ending(node) && !preview && !watched.includes(node.id);
-    const intro = picker?.list.length > 1 ? editionInfo[picker.item.edition] : film.teaser;
+    const intro = film.teaser;
     const detail = unfinished ? "看完这段视频后解锁结局。" : clip.summary ?? clip.prompt ?? intro;
     const action = node.id === "opening" ? "从头观看" : ending(node) && !unfinished && !preview ? "重看结局" : "从这里观看";
     info.innerHTML = `<div><h3>${icon(ending(node) ? "flag" : "film")}${htmlText(clip.title)}</h3>

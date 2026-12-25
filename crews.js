@@ -67,17 +67,18 @@ function splitDisplay(rows,amount){
 }
 function publishedSplits(state,work=false,nodeId){
   const train=state.film.id===trainId;
+  const titles=editionNames(state.film);
   const versions=Object.entries(state.elections).flatMap(([id,e])=>{
     const ver=state.production[id]?.versions[e.current?.version];
     return ver?.sheet?[`<h3>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</h3>${splitDisplay(ver.sheet.rows)}`]:[];
   });
   const film=state.film;
   openSheet(work?"作品与分账":"本集署名与分配表",`<div class="sf-stack">
-    ${train&&!work ? `<div class="sf-tabs" aria-label="选择署名剧集">${editionTitles.map((title,i)=>`<button data-credit-edition="${i}" aria-pressed="${state.edition===i}">${title}</button>`).join("")}</div>` : ""}
+    ${titles.length>1&&!work ? `<div class="sf-tabs" aria-label="选择署名剧集">${titles.map((title,i)=>`<button data-credit-edition="${i}" aria-pressed="${state.edition===i}">${title}</button>`).join("")}</div>` : ""}
     <h3>${htmlText(film.title)} · ${editionName(state)} · 第 1 集</h3>
     <p>每部节点片按公开比例单独结算。已提交的分配表不会随人员变动而改变。</p>
     ${versions.join("")}
-    ${Object.keys(state.saved).filter(id=>state.saved[id].asset&&!(state.edition===1&&id==="train-choice")&&!state.production[id]?.versions[state.elections[id]?.current?.version]?.sheet).map(id=>`<details><summary>${htmlText(state.saved[id].title)} · 创作名单</summary>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}</details>`).join("")}
+    ${Object.keys(state.saved).filter(id=>state.saved[id].asset&&!(train&&state.edition===1&&id==="train-choice")&&!state.production[id]?.versions[state.elections[id]?.current?.version]?.sheet).map(id=>`<details><summary>${htmlText(state.saved[id].title)} · 创作名单</summary>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}</details>`).join("")}
     ${train&&state.edition===1?`<details open><summary>${htmlText(editionName(state))} ·《${htmlText(state.saved["train-choice"].title)}》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
     ${work?`<a class="button outline" href="#wallet" data-route>查看我的收入</a>`:""}
   </div>`);
