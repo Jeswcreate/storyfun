@@ -241,7 +241,7 @@ function showVideoLibrary(state, id, data, onAdded) {
     const reference = { ...origin, targetFilm: film.id, targetNode: id };
     const index = data.versions.length;
     const asset = "shared-" + (state.edition?"e"+state.edition+"-":"") + id + "-" + index;
-    const version = { asset, reference, ratio: "16:9", seconds: clip.duration, author: team.memberId,
+    const version = { asset, reference, crewId:currentCrew(team).id, owner:team.data.active, ratio: "16:9", seconds: clip.duration, author: team.memberId,
       credits: [...credits, { member: team.memberId, role: "引用与编排" }] };
     if (!referenceAllowed(film, id, data, version) || !store({ versions: [...data.versions, version] })) return;
     film.assets[asset] = { ...clip, reference: true };

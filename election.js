@@ -194,6 +194,7 @@ function bindProposal(form,state,id){
       proposal.snapshot=nextPower(state.film);
       proposal.outline=sheet.querySelector("#outline").value.trim();
       proposal.crew=g.name;
+      proposal.crewId=g.id;
       saveDraft(state);
       const origin=filmStates.get(state.film.id);
       commitBranchElection(origin,id,{...origin.elections[id],proposal});

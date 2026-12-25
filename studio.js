@@ -15,12 +15,12 @@ function storyNodeMeta(id) {
   return nodeMeta[id] ?? { type: "新增节点", icon: "branch" };
 }
 
-function appendStoryNode(draft, parent) {
+function appendStoryNode(draft, parent, crewId) {
   const prefix = parent ? "branch-" : "node-";
   let sequence = 1;
   while (Object.hasOwn(draft, prefix + sequence)) sequence++;
   const id = prefix + sequence;
-  draft[id] = { title: "", asset: "", creator: demoWallet.address, ...(parent ? { parent } : { standalone: true }) };
+  draft[id] = { title: "", asset: "", crewId, creator: demoWallet.address, ...(parent ? { parent } : { standalone: true }) };
   return id;
 }
 
@@ -172,14 +172,14 @@ function renderStudio(main, state) {
           allowed: ["script", "video"], reason: "选择编剧或 制作即可继续创建分支。",
           done: () => {
             if (teamPermission(film, state.team, "script", "video")) {
-              renderPage(activePage, true, appendStoryNode(draft, "a"));
+              renderPage(activePage, true, appendStoryNode(draft, "a",currentCrew(state.team).id));
             }
           }
         });
         return;
       }
 
-      const id = appendStoryNode(draft, "a");
+      const id = appendStoryNode(draft, "a",currentCrew(state.team).id);
       addedBranches.push(id);
       drawGraph();
       resizeGraph(true);
@@ -461,7 +461,10 @@ function renderStudio(main, state) {
       node[name] = value;
       if (name === "title") graph.querySelector('[data-node="' + selected + '"] [data-card-title]').textContent = value || "未命名节点";
     }
-    if (teamPermission(film, state.team, "script")) node.writer = state.team.memberId;
+    if (teamPermission(film, state.team, "script")) {
+      node.writer = state.team.memberId;
+      node.writerCrewId = currentCrew(state.team).id;
+    }
     updateDirty();
   }
 

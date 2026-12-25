@@ -214,6 +214,8 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     else if (name === "seconds" && [4, 6, 8, 10].includes(Number(value))) data.seconds = Number(value);
     else if (["image", "video"].includes(name) && (!value || library[value]?.type === name)) data[name] = value;
     else return;
+    data.contributors??={};
+    data.contributors[currentCrew(team).id]=true;
     if (name === "script") data.writer = team.memberId;
     if (name === "image" || name === "video") markSource(data, name, team, library[value]);
     if (!save() && event.type === "change") notify("制作设置已保留在当前会话");
@@ -465,7 +467,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       if (!data.prompt.trim() && !data.script.trim()) { notify("请先填写剧本或生成提示词"); return; }
       const asset = selectedSource("video")?.assetId ?? (film.assets[node.asset] && !film.assets[node.asset].reference ? node.asset : Object.keys(film.assets).find((key) => !film.assets[key].reference));
       if (!asset) { notify("这个项目暂无可用于演示生成的项目片段"); return; }
-      const version = { asset, owner:team.data.active, author: team.memberId, credits: versionCredits(node, data, team.memberId), ratio: data.ratio, seconds: data.seconds, prompt: data.prompt, script: data.script, mode: data.mode, image: data.image, video: data.video };
+      const version = { asset, crewId:currentCrew(team).id, owner:team.data.active, author: team.memberId, credits: versionCredits(node, data, team.memberId), ratio: data.ratio, seconds: data.seconds, prompt: data.prompt, script: data.script, mode: data.mode, image: data.image, video: data.video };
       generateTimer = setTimeout(() => {
         generateTimer = undefined;
         if (!canProduce()) return;

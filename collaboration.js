@@ -9,6 +9,13 @@ const teamMembers = {
   lead: { name: "林一", role: "lead", color: "#f1c478" }
 };
 
+const baseCrewAccounts=Object.keys(teamMembers);
+Object.assign(teamMembers,{
+  alex:{name:"Alex",role:"lead",color:"#efc07c"},
+  david:{name:"David",role:"video",color:"#74cacf"},
+  bob:{name:"Bob",role:"video",color:"#80abed"},
+  lily:{name:"Lily",role:"review",color:"#dca1ff"}
+});
 const teamRoles = {
   script: { label: "编剧", icon: "text", description: "设计剧情分支，编写对白、镜头描述和观众选项。" },
   art: { label: "素材编辑", icon: "image", description: "提供角色、场景和参考片段，整理节点素材。" },
@@ -110,7 +117,7 @@ function advanceNodeWorkflow(state, id, next, note) {
   const { name } = projectMember(state.team);
   const notes = [...(previous?.notes ?? []), { name, action: current.actions[next], note }];
   const submittedBy = next === "review" ? state.team.memberId : previous?.submittedBy;
-  return teamCommit(state, { nodes: { ...state.team.data.nodes, [id]: { stage: next, notes, submittedBy } } });
+  return teamCommit(state, { nodes: { ...state.team.data.nodes, [id]: { stage: next, notes, submittedBy,crewId:currentCrew(state.team).id } } });
 }
 
 function renderTeamPresence(team) {

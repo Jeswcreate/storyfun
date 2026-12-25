@@ -44,12 +44,12 @@ function walletPortfolio() {
 }
 
 function walletStoryNodes(filmId, state) {
-  const incomeByNode = filmId===trainId&&state.edition===1?{"train-choice":2400}:state.edition?{}:demoNodeIncome[filmId] ?? {};
   return Object.entries(state?.draft ?? {}).flatMap(([id, node]) => {
     const data = state.production[id];
     const roles = new Set();
     if (node.creator === demoWallet.address || (!node.creator && node.parent === "a")) roles.add("节点创建");
-    if (Object.hasOwn(incomeByNode, id)) roles.add(state.edition===1?"编剧":"镜头制作");
+    const receipt=crewReceipt(state,id);
+    if(receipt)roles.add(state.edition===1?"编剧":"镜头制作");
     if (node.writer === "self" || data?.writer === "self") roles.add("编剧");
     if (Object.values(data?.sources ?? {}).includes("self")) roles.add("素材编辑");
     function collect(credits) {
@@ -64,7 +64,7 @@ function walletStoryNodes(filmId, state) {
     const plays = Object.values(state.plays).filter((item) => item.complete && item.node === id && item.credits.some((credit) => credit.member === "self"));
     for (const row of plays) collect(row.credits);
     if (!roles.size) return [];
-    return [{ id, title: node.title || "未命名节点", income: incomeByNode[id] ?? 0,
+    return [{ id, title: node.title || "未命名节点", income:receipt?.own??0,receipt,
       isDraft: !Object.hasOwn(state.saved, id), roles: [...roles], plays }];
   });
 }
@@ -73,12 +73,15 @@ function renderWalletStoryNodes(){
   const rows=[...editions.values()].flat().flatMap(state=>walletStoryNodes(state.film.id,state).map(row=>{
     const {film}=state;
     const v=state.production[row.id]?.versions.findLast(item=>item.sheet?.rows.some(([name])=>name===accountName("self")));
-    const sample=film.id===trainId&&row.id==="train-choice"&&state.edition===1;
+    const sample=row.receipt?.group.id==="ticket";
+    const draft=state.draft[row.id];
+    const key=row.receipt?.group.id||crewForVersion(state,v||{})||draft.crewId||draft.writerCrewId;
+    const assigned=state.team.data.groups.find(g=>g.id===key);
     const pct=v?.sheet.rows.find(r=>r[0]===accountName("self"))?.[2];
     return `<details class="sf-box">
       <summary>${htmlText(sample?"车窗倒影":row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
-      <p>${htmlText(film.title)} · ${editionName(state)} · 第 1 集 · ${htmlText(v?.sheet.name||(sample?"乙剧组":"光影剧组"))}</p>
-      ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",sample?"20%":pct!==undefined?pct+"%":row.income?"25%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
+      <p>${htmlText(film.title)} · ${editionName(state)} · 第 1 集 · ${htmlText(assigned?.name||v?.sheet.name||"剧组待确认")}</p>
+      ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",row.receipt?row.receipt.percent+"%":pct!==undefined?pct+"%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
       ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。检票员版按 30% 获得 $72,000。</p>
         <details><summary>查看收入来源和各版本分配</summary>
           <p>历史算例中，预售本金 $500,000 进入回购储备，本期假设共创池全部释放，期间支持度不变。</p>
@@ -86,6 +89,7 @@ function renderWalletStoryNodes(){
         </details>
         ${detailRows([["沿用 10 / 30 分钟","−$24,000"],["新片可分","$48,000"],["本片有效播放","500 / 2,000"],["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
         ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}
+      ${assigned?.members.self?`<a class="text-button" data-route href="#studio/crews/${assigned.id}">查看所属剧组 ${icon("right")}</a>`:""}
       <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属项目 ${icon("right")}</a>
     </details>`;
   }));

@@ -17,7 +17,8 @@ const pages = {
   "vote-history": { title: "历史投票", vote: true, hash: "#vote/history" },
   "vote-detail": { title: "分支视频投票", vote: true },
   player: { title: "播放短片", suffix: "/play" },
-  "studio-list": { title: "项目列表", studio: true },
+  "studio-list": { title: "故事中心", studio: true },
+  "crew-list": { title: "我的剧组", studio: true, hash:"#studio/crews" },
   "studio-detail": { title: "项目详情", studio: true },
   "project-create": {title:"提报叙事",hash:"#create"},
   "edition-create": {title:"申请新版本",hash:"#edition"},
@@ -71,6 +72,7 @@ function buildFilmState(film,edition=0) {
     zoom: 100
   };
   initializeCrew(film,state.team);
+  identifyCrews(state);
   hydrateBallots(state);
   return state;
 }
@@ -99,6 +101,8 @@ function storySectionLink(film, section) {
 
 function resolveRoute(hash) {
   if (routes.has(hash)) return routes.get(hash);
+  const crew = /^#studio\/crews\/([a-z0-9-]+)$/.exec(hash);
+  if(crew)return {view:"crew-detail",title:"剧组详情",studio:true,crewId:crew[1],hash};
   const archive = /^#vote\/history\/([a-z0-9-]+)$/.exec(hash);
   if (archive) {
     const state = filmStates.get(archive[1]);
@@ -219,6 +223,8 @@ function renderPage(page, focus = true, initialNode) {
         (id) => navigate(routes.get(routeHash("player", film)), false, id)));
     mountPublishedExtras(main, state);
     mountEdition(state,view);
+  } else if (view === "crew-list" || view === "crew-detail") {
+    renderCrewHub(main,page.crewId);
   } else if (view === "studio-list") {
     renderStudioList(main, projectFilms, filmStates);
   } else if (view === "production") {
@@ -309,7 +315,7 @@ function showCreateStoryNode() {
     if (!state || !projectEditAccess(state.film).canEdit) return;
     const createNode = () => {
       if (!teamPermission(state.film, state.team, "script", "video")) return;
-      const id = appendStoryNode(state.draft);
+      const id = appendStoryNode(state.draft,null,currentCrew(state.team).id);
       saveDraft(state);
       navigate(routes.get(routeHash("studio-detail", state.film)), false, id);
     };
@@ -334,7 +340,7 @@ function renderHeaderWallet() {
 
 function changeWallet(connected) {
   setWalletConnection(connected);
-  if (activePage.vote || ["holdings", "studio-detail", "studio-list", "production", "preview","watch-detail"].includes(activePage.view)) {
+  if (activePage.vote || activePage.studio || ["holdings","watch-detail"].includes(activePage.view)) {
     renderPage(activePage);
   } else {
     renderHeaderWallet();

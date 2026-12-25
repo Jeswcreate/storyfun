@@ -10,27 +10,49 @@ function initializeCrew(film,team){
   const members={lead:["lead"],producer:["video"],reviewer:["review"],writer:["script"],artist:["art"]};
   if(mine&&teamRoles[mine])members.self=[mine];
   if(saleFor(film)?.approved)members.self=requiredJobs.slice();
-  team.data.groups=[{name: saleFor(film)?.approved?"首期剧组":"光影剧组",members}];
+  const name=saleFor(film)?.approved?"首期剧组":film.id==="snow-beyond-the-hill"?"雪线剧组":"星野剧组";
+  team.data.groups=[{name,members}];
   team.data.active=0;
 }
 function crewDirectory(state){
   const group=currentCrew(state.team);
-  return `<h3>${htmlText(group.name)}</h3><div class="sf-stack">${detailRows(Object.entries(group.members).map(([id,roles])=>[accountName(id),roleNames(roles)]))}</div>`;
+  return `<h3>${htmlText(group.name)}</h3><div class="sf-stack">${detailRows(Object.entries(group.members).map(([id,roles])=>[group.names?.[id]||accountName(id),roleNames(roles)]))}</div>`;
 }
-function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePage)}={}){
+function showCrewRoles(state,{reason="",allowed=[],create="",done=()=>renderPage(activePage)}={}){
   if(!projectEditAccess(state.film).canEdit)return;
   const {team}=state, groups=structuredClone(team.data.groups);
   let active=team.data.active;
+  const reusable=isPresale(state.film)?[]:collectCrews()
+    .filter(entry=>entry.created&&!groups.some(g=>g.id===entry.group.id))
+    .map(entry=>entry.group);
+  function addGroup(solo){
+    active=groups.length;
+    groups.push({
+      id:crewKey(state,active),createdBy:"self",
+      name:solo?"我的单人剧组":"新剧组 "+(active+1),
+      members:solo?{self:[...requiredJobs]}:{self:["lead"],writer:["script"],producer:["video"],reviewer:["review"]}
+    });
+    draw();
+  }
   function draw(){
     const group=groups[active],member=group.members.self;
     const early=isPresale(state.film);
     openSheet("我的剧组",`<div class="sf-stack">
       <div class="sf-tabs">${groups.map((g,i)=>`<button data-group="${i}" aria-pressed="${i===active}">${htmlText(g.name)}</button>`).join("")}</div>
       ${early?"<p>预售期间仅获批的首期剧组可以制作。</p>":`<div class="sf-actions"><button id="solo" class="button outline">单人建组</button><button id="multi" class="button outline">新建多人剧组</button></div>`}
+      ${reusable.length?`<label>使用其他项目中的剧组<select class="sf-input" id="reuse-crew"><option value="">选择已有剧组</option>${reusable.map((g,i)=>`<option value="${i}">${htmlText(g.name)}</option>`).join("")}</select></label>`:""}
       <label>剧组名称<input class="sf-input" maxlength="16" id="group-name" value="${htmlText(group.name)}"></label>
       <p>${htmlText(reason)} 导演、编剧、制作、监制必须绑定账户，可兼岗或同岗多人。</p>
-      <div class="sf-members">${Object.keys(teamMembers).map(id=>`<div><strong>${accountName(id)}</strong><div class="sf-roles">${Object.entries(teamRoles).map(([job,r])=>`<label><input type="checkbox" data-member="${id}" value="${job}" ${group.members[id]?.includes(job)?"checked":""}>${r.label}</label>`).join("")}</div></div>`).join("")}</div>
+      <div class="sf-members">${[...new Set([...Object.keys(group.members),...baseCrewAccounts])].map(id=>`<div><strong>${htmlText(group.names?.[id]||accountName(id))}</strong><div class="sf-roles">${Object.entries(teamRoles).map(([job,r])=>`<label><input type="checkbox" data-member="${id}" value="${job}" ${group.members[id]?.includes(job)?"checked":""}>${r.label}</label>`).join("")}</div></div>`).join("")}</div>
       <div class="sf-foot"><p role="status" id="crew-message"></p><button class="button primary" id="save-group">${member?"使用此剧组":"加入并保存分工"}</button></div></div>`);
+    const reuse=sheet.querySelector("#reuse-crew");
+    if(reuse)reuse.onchange=()=>{
+      if(reuse.value==="")return;
+      const existing=reusable[+reuse.value];
+      active=groups.findIndex(g=>g.id===existing.id);
+      if(active<0)active=groups.push(structuredClone(existing))-1;
+      draw();
+    };
     sheet.querySelector("#group-name").oninput=e=>group.name=e.target.value;
     sheet.querySelectorAll("[data-member]").forEach(b=>b.onchange=()=>{
       const id=b.dataset.member;
@@ -40,19 +62,25 @@ function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePag
     sheet.querySelectorAll("[data-group]").forEach(b=>b.onclick=()=>{active=+b.dataset.group;draw();});
     sheet.querySelectorAll(".sf-tabs button").forEach(b=>b.type="button");
     if(!early){
-      sheet.querySelector("#solo").onclick=()=>{groups.push({name:"我的单人剧组",members:{self:[...requiredJobs]}});active=groups.length-1;draw();};
-      sheet.querySelector("#multi").onclick=()=>{groups.push({name:"新剧组 "+(groups.length+1),members:{self:["lead"],writer:["script"],producer:["video"],reviewer:["review"]}});active=groups.length-1;draw();};
+      sheet.querySelector("#solo").onclick=()=>addGroup(true);
+      sheet.querySelector("#multi").onclick=()=>addGroup(false);
     }
     sheet.querySelector("#save-group").onclick=()=>{
       const roles=group.members.self||[];
       let err=!group.name.trim()?"请填写剧组名称":!roles.length?"请为自己的账户选择岗位":allowed.length&&!roles.some(r=>allowed.includes(r))?"此操作需要 "+roleNames(allowed):"";
       if(!err&&!covered(group.members))err="请补齐导演、编剧、制作和监制";
       if(err){sheet.querySelector("#crew-message").textContent=err;return;}
-      if(!teamCommit(state,{active,groups,grants:{...team.data.grants,self:roles[0]}}))return;
+      const savedGroups=team.data.groups.slice();
+      if(active>=savedGroups.length)active=savedGroups.length;
+      if(!group.id||(active===savedGroups.length&&!reusable.some(item=>item.id===group.id)))group.id=crewKey(state,active);
+      group.name=group.name.trim();
+      savedGroups[active]=group;
+      if(!teamCommit(state,{active,groups:savedGroups,grants:{...team.data.grants,self:roles[0]}}))return;
+      rememberCrew(group);
       sheet.close();done();
     };
   }
-  draw();
+  if(create&&!isPresale(state.film))addGroup(create==="solo");else draw();
 }
 const exampleShares=[
   ["Alex","导演、制片人",30],["Alice","编剧 · 甲剧组",20],["David","制作",25],["Bob","制作",15],["Lily","监制",10]
@@ -87,6 +115,7 @@ function splitEditor(state,id,index,done){
   if(!activeCrewRole(state))return showCrewRoles(state,{done:()=>splitEditor(state,id,index,done)});
   if(v.owner!=null&&v.owner!==team.data.active)return notify("请切回生成这部作品的剧组");
   v.owner=team.data.active;
+  v.crewId=g.id;
   const rows=v.split??=Object.entries(g.members).map(([key,jobs])=>({key,name:accountName(key),role:roleNames(jobs),pct:Object.keys(g.members).length===1?100:0,floor:0,ok:false}));
   const save=()=>writeLocal(state.storage.production,state.production);
   function draw(){
@@ -124,7 +153,7 @@ function splitEditor(state,id,index,done){
     sync();
     send.onclick=()=>{
       if(!sync()||send.disabled||!referenceAllowed(film,id,data,v))return;
-      v.sheet={name:g.name,rows:rows.map(r=>[r.name,r.role,r.pct])};
+      v.sheet={name:g.name,crewId:g.id,rows:rows.map(r=>[r.name,r.role,r.pct])};
       saveDraft(state);save();
       if(nominateBranchVersion(state,id,index)){sheet.close();done();notify("分配表已固定，等待监制验收");}
     };

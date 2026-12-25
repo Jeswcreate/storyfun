@@ -206,10 +206,11 @@ function renderProjectAccess({ symbol, balance, editMinimum, canEdit, early }, s
 }
 
 function renderCatalog(main, { heading, count, layout, featured = "", filters = "", selector = "", cards, footer }) {
-  const headingTag = featured ? "h2" : "h1";
+  const studio=layout==="project-list";
+  const headingTag = featured||studio ? "h2" : "h1";
   main.innerHTML = `
     <div class="catalog-page page${featured ? " watch-catalog" : ""}">
-      ${featured}
+      ${studio?studioSectionTabs(false):featured}
       <section class="catalog-entries" aria-labelledby="catalog-heading">
         <div class="section-line">
           <${headingTag} id="catalog-heading">${heading}</${headingTag}>
