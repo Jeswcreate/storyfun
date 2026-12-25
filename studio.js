@@ -130,7 +130,7 @@ function renderStudio(main, state) {
       <div class="studio-heading">
         <div>
           <h1>${htmlText(film.title)}</h1>
-          <p>${icon("branch")}协作工作区${film.preproduction ? " · 剧情草稿" : ""}</p>
+          <p>${icon("branch")}剧情与选片${film.preproduction ? " · 剧情草稿" : ""}</p>
           ${film.localProject ? `<p class="studio-project-synopsis">${htmlText(film.synopsis)}</p>` : ""}
           ${renderProjectAccess(access)}
         </div>
@@ -384,12 +384,11 @@ function renderStudio(main, state) {
     const meta = storyNodeMeta(id);
     const asset = mediaAssets[node.asset];
     const poster = asset?.poster ?? film.seriesCover ?? film.cover;
-    const stage = state.team.data.nodes[id]?.stage;
-    const versions = (state.production[id]?.versions.length ?? 0) + (asset && !state.elections[id]?.current ? 1 : 0);
+    const versions = publicCuts(state,id).length;
     const versionLabel = versions > 1 ? `<span class="stage-label node-version-count">${versions} 个版本</span>` : "";
     return `
       <a class="node-card node-${id} ${selected === id ? "selected" : ""}" href="${productionHash(film, id)}" data-route data-node="${id}"${graphPosition(id)}>
-        <span class="node-kind">${icon(meta.icon)}${meta.type}${stage ? `<span class="stage-label" data-stage="${stage}">${nodeStages[stage].label}</span>` : versionLabel}</span>
+        <span class="node-kind">${icon(meta.icon)}${meta.type}${versionLabel}</span>
         <span class="node-visual">
           ${(node.parent || node.standalone) && !asset ? `<span class="node-placeholder">${icon("film")}等待选片</span>` : `<img src="${poster}" alt="">`}
           ${asset ? '<span class="current-branch-label node-current-branch">当前分支视频</span><span class="node-duration">' + mediaTime(asset.duration) + '</span>' : ""}
@@ -488,15 +487,13 @@ function renderStudio(main, state) {
   }
 
   function targetSelect(index, target, disabled) {
-    const destinations = editionStory(film,state.edition)[selected].options;
+    const destinations = film.story[selected].options;
     return `<select aria-label="选项 ${optionLetter(index)} 指向的节点" name="target-${index}"${disabled}>${destinations.map(({ target: id }) => `
-      <option value="${id}" ${id === target ? "selected" : ""}>${nodeMeta[id].type} · ${htmlText(draft[id].title)}</option>`).join("")}</select>`;
+      <option value="${id}" ${id === target ? "selected" : ""}>${storyNodeMeta(id).type} · ${htmlText(draft[id].title)}</option>`).join("")}</select>`;
   }
 
   function mayEditField(id, field) {
     const node = draft[id];
-    const stage = nodeStage(state.team, id, node);
-    if (stage === "review" || stage === "approved") return false;
     if (field === "title" && (node.parent || node.standalone)) return teamPermission(film, state.team, "script", "video");
     return teamPermission(film, state.team, "script");
   }
@@ -514,11 +511,10 @@ function renderStudio(main, state) {
         <span>${icon("play")}当前分支视频</span>
       </button>` : "";
     form.innerHTML = `
-      <a class="button outline" href="${productionHash(film, selected)}" data-route>${icon("film")}打开视频制作画布</a>
+      <a class="button outline" href="${productionHash(film, selected)}" data-route>${icon("film")}查看分支详情</a>
       ${browsing ? '<button type="button" class="button outline" id="join-node" aria-haspopup="dialog">选择剧组参与创作</button>' : ""}
       <div class="node-type"><span>节点类型</span><span class="type-value">${icon(meta.icon)}${meta.type}</span></div>
       ${added?proposalControl(state,selected):""}
-      ${renderTeamWorkflow(state, selected)}
       <label class="field"><span>节点名称</span><input name="title" maxlength="28"${added ? ' placeholder="未命名节点"' : " required"}${mayEditField(selected, "title") ? "" : " readonly"} value="${htmlText(node.title)}"></label>
       ${media}
       ${node.options ? `
@@ -674,16 +670,6 @@ function renderStudio(main, state) {
   };
   form.onchange = (event) => {
     if (event.target.matches("select")) edit(event);
-  };
-  form.onclick = (event) => {
-    const button = event.target.closest("[data-team-stage]");
-    if (!button || !selected) return;
-    const note = form.elements.namedItem("reviewNote")?.value.trim() ?? "";
-    if (!advanceNodeWorkflow(state, selected, button.dataset.teamStage, note)) return;
-    drawGraph();
-    drawForm();
-    form.querySelector(".node-workflow-heading").setAttribute("tabindex", "-1");
-    form.querySelector(".node-workflow-heading").focus({ preventScroll: true });
   };
   form.onsubmit = (event) => {
     event.preventDefault();

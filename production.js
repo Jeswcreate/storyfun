@@ -46,6 +46,18 @@ function loadProductionMedia(key) {
   return productionMedia.get(key);
 }
 
+async function boardFiles(group,board){
+  const key=boardMediaKey(group,board);
+  const own=await loadProductionMedia(key);
+  const prior=board.legacy;
+  if(!prior||!boardMember(group.id))return own;
+  const oldKey=prior.film+(prior.edition?"/edition-"+prior.edition:"")+"/"+prior.node;
+  const legacy=await loadProductionMedia(oldKey);
+  // Old uploads often only carried a wallet role. Never infer the crew from that role.
+  const known=legacy.filter(file=>file.crewId===group.id&&!own.some(f=>f.id===file.id));
+  return [...own,...known];
+}
+
 function defaultProduction(film, node) {
   const clip = film.assets[node.asset];
   return {
@@ -56,9 +68,7 @@ function defaultProduction(film, node) {
 }
 
 function renderVersionTile(item, selected) {
-  const { index, clip, status, label, number, votes, share } = item;
-  const detail = status === "current" && number ? `第 ${number} 轮当选` :
-    status === "voting" ? "截止后揭票" : number ? `第 ${number} 轮` : "";
+  const {index,clip,status,label}=item;
   return `<button type="button" class="version-tile" data-preview-version="${index}" data-status="${status}" aria-haspopup="dialog" aria-pressed="${selected}">
     <span class="version-cover">
       <img src="${htmlText(clip.poster)}" alt="">
@@ -67,70 +77,61 @@ function renderVersionTile(item, selected) {
       ${item.reference ? '<span class="crew-origin">引用</span>' : ""}
       <span class="version-duration">${mediaTime(clip.duration)}</span>
     </span>
-    <span class="version-name"><strong>${htmlText(clip.title)}</strong><small>${item.crew?htmlText(item.crew):index < 0 ? "原片" : branchVersionLabel(index)}</small></span>
-    <span class="version-tally"><strong>${votes===undefined?"—":tokenNumber(votes)+" 票"}</strong><small>${detail}</small></span>
+    <span class="version-name"><strong>${htmlText(clip.title)}</strong><small>${branchVersionLabel(index)}</small></span>
   </button>`;
 }
 
-function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
-  const { film, team } = state;
-  const writable = projectEditAccess(film).canEdit;
-  const browsing = !activeCrewRole(state);
-  const node = (writable ? state.draft : state.saved)[id];
-  const data = state.production[id] ?? defaultProduction(film, node);
-  const mediaKey = (ftxSession?ftxPrefix:"")+film.id+(state.edition?"/edition-"+state.edition:"")+"/"+id;
-  const hasExample=false;
-  const library = {
-    cover: { type: "image", name: "剧集封面", src: film.seriesCover||film.cover }
-  };
-  for (const [assetId, clip] of Object.entries(film.assets)) {
-    if (clip.reference) continue;
-    library["poster:" + assetId] = { type: "image", name: clip.title, src: clip.poster };
-    library["clip:" + assetId] = { type: "video", name: clip.title, src: clip.file, poster: clip.poster, assetId };
+function renderProduction(main,group,data){
+  const team={memberId:"self",data:{groups:[group],active:0}};
+  const mediaKey=boardMediaKey(group,data);
+  const roles=group.members.self;
+  const library={};
+  const demoAssets={};
+  // Only bundled demo footage and this board's own dated cuts are reference material.
+  function addAsset(assetId,clip){
+    if(!clip||clip.reference)return;
+    demoAssets[assetId]=clip;
+    library["poster:"+assetId]={type:"image",name:clip.title,src:clip.poster};
+    library["clip:"+assetId]={type:"video",name:clip.title,src:clip.file,poster:clip.poster,assetId};
   }
-  let files = [];
+  const source=data.legacy?editions.get(data.legacy.film)?.[data.legacy.edition]:null;
+  const demoIndex=ftxCrews.findIndex(g=>g.id===group.id);
+  const sample=source||editions.get(ftxId)?.[demoIndex]||editions.get(trainId)[0];
+  for(const node of Object.values(sample.film.story)){
+    if(node.asset&&!node.asset.startsWith("cut-"))addAsset(node.asset,sample.film.assets[node.asset]);
+  }
+  if(!Object.keys(demoAssets).length)addAsset("sample",sample.film.assets.sample||editions.get(trainId)[0].film.assets.opening);
+  data.versions.forEach((v,i)=>{if(!v.reference)addAsset("own-"+i,v.clip);});
+  library.cover={type:"image",name:"示例封面",src:sample.film.seriesCover||sample.film.cover};
+
   let selected = "output";
   let previewMedia;
-  let versionIndex = node.asset ? -1 : data.versions.length - 1;
+  let versionIndex = data.versions.length - 1;
   let uploading = false;
   let alive = true;
   let generateTimer;
   let presence;
   let zoom = 100;
 
-  const canWrite = () => teamPermission(film, team, "script");
-  const canProduce = () => teamPermission(film, team, "video");
-  const canSupply = () => teamPermission(film, team, "art", "video");
-  const choices = (values, current) => values.map((value) => `<option value="${value}"${String(value) === String(current) ? " selected" : ""}>${value}</option>`).join("");
-  const currentAsset = () => data.versions[versionIndex]?.asset ?? node.asset;
-  const currentClip = () => film.assets[currentAsset()];
-  const currentVersion = () => branchElection(state, id).current?.version;
-  const publishedLabel = () => currentVersion() === undefined ? "当前分支视频" : "当前分支视频 · " + branchVersionLabel(currentVersion());
-  const selectedSource = (type) => library[data[type]];
+  const canWrite=()=>roles.includes("script");
+  const canProduce=()=>roles.includes("video");
+  const canSupply=()=>canProduce()||roles.includes("art");
+  const currentClip=()=>data.versions[versionIndex]?.clip;
 
-  main.innerHTML = `
-    <div class="production-page page">
+  const choices = (values, current) => values.map((value) => `<option value="${value}"${String(value) === String(current) ? " selected" : ""}>${value}</option>`).join("");
+  const selectedSource = (type) => library[data[type]];
+  main.innerHTML=`
+    <div class="production-page page private-board">
       <div class="detail-bar">
         <nav aria-label="制作路径" class="production-path">
-          <a ${routeLink("studio-detail", film, true)}>${icon("left")}返回剧情分支</a><span>${htmlText(film.title)}${film.topic?" · "+htmlText(editionName(state)):""}</span>
+          <a href="#studio/crews/${group.id}" data-route>${icon("left")}${htmlText(group.name)}</a><span>仅本组可见</span>
         </nav>
       </div>
       <div class="production-header">
-        <div>
-          <h1>${htmlText(node.title || "未命名节点")}</h1>
-          <div class="production-current-status">
-            <span id="production-current-label"></span>
-            ${hasExample ? `<button id="production-rehearse" type="button" class="text-button" hidden>${icon("redo")}${state.rehearsal ? "返回项目画布" : "演示选片"}</button>` : ""}
-            ${state.rehearsal ? "<span>演示中的版本和投票仅在此画布生效</span>" : ""}
-          </div>
-        </div>
-        <button id="production-story-settings" class="button outline" type="button">${icon("sliders")}剧情设置</button>
-        ${crewControls(state, "production-team")}
+        <h1>${htmlText(data.name)}</h1>
+        <button id="board-cut" class="button primary" hidden>${icon("film")}查看成片</button>
+        <button id="board-comments" class="button outline">${icon("people")}画布批注</button>
       </div>
-      ${crewToolbar(state)}
-      ${film.id===ftxId&&state.elections[id]?.proposal?`<div class="ftx-work">
-        <div><b>${htmlText(state.elections[id].proposal.crew||"剧组")} · 提案${pitchStatus(state.elections[id].proposal)}</b><a class="text-button" ${seriesVoteLink(state)}>查看本剧投票 ${icon("right")}</a></div>
-        <p>${pitchSource(state,state.elections[id].proposal)?"接在「"+htmlText(pitchSource(state,state.elections[id].proposal))+"」之后。":""}${htmlText(pitchText(state,state.elections[id].proposal))}</p></div>`:""}
       <section class="production-surface" aria-label="视频制作画布">
         ${renderTeamPresence(team)}
         <div class="production-layout" data-pane="canvas">
@@ -138,7 +139,6 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
             <button type="button" data-pane-target="canvas" aria-pressed="true">画布</button>
             <button type="button" data-pane-target="library" aria-pressed="false">素材库</button>
             <button type="button" data-pane-target="settings" aria-pressed="false">制作设置</button>
-            <button type="button" data-pane-target="review" aria-pressed="false">审核投票</button>
           </div>
           <aside class="production-library" aria-label="素材库">
             <h2>画布素材</h2>
@@ -146,7 +146,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
             <h2 class="production-media-heading">参考素材</h2>
             <div class="production-media-list" id="production-media"></div>
             <input type="file" id="production-upload" accept="image/*,video/*" multiple hidden>
-            <button id="production-upload-button" type="button" class="button outline"${canSupply() || browsing ? "" : " disabled"}>${icon("plus")}导入图片或视频</button>
+            <button id="production-upload-button" type="button" class="button outline"${canSupply() ? "" : " disabled"}>${icon("plus")}导入图片或视频</button>
           </aside>
           <div class="production-workspace">
             <div class="production-canvas" id="production-canvas" tabindex="0" aria-label="素材与生成流程">
@@ -159,21 +159,17 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
               <button type="button" id="production-zoom-in" aria-label="放大画布">${icon("plus")}</button>
             </div>
           </div>
-          <aside class="production-inspector" data-role="${activeCrewRole(state) ?? "viewer"}" aria-label="制作设置">
-            ${!state.rehearsal && (canProduce() || browsing) ? `<button class="button outline borrow-trigger" type="button" id="borrow-video">${icon("branch")}引用落选视频</button>` : ""}
+          <aside class="production-inspector" data-role="${roles[0] ?? "viewer"}" aria-label="制作设置">
             <div id="production-inspector"></div>
-            <div id="production-workflow"></div>
           </aside>
         </div>
       </section>
     </div>`;
 
-  bindCrewToolbar(main, state, id);
   const graph = main.querySelector("#production-graph");
   const canvas = main.querySelector("#production-canvas");
   const workspace = main.querySelector(".production-workspace");
   const inspector = main.querySelector("#production-inspector");
-  const workflow = main.querySelector("#production-workflow");
   const tools = main.querySelector("#production-tools");
   const mediaList = main.querySelector("#production-media");
   const uploadField = main.querySelector("#production-upload");
@@ -200,18 +196,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     if (button) changePane(button.dataset.paneTarget);
   };
 
-  function save() {
-    state.production[id] = data;
-    return state.rehearsal || writeLocal(state.storage.production, state.production);
-  }
-  function saveContribution(){
-    data.contributors??={};
-    data.contributors[currentCrew(team).id]=true;
-    return save();
-  }
-
-  function updateRehearsalButton() { }
-
+  function saveContribution(){ return storeBoard(group,data); }
   function storeField(event) {
     const { name, value } = event.target;
     const allowed = name === "script" ? canWrite() : ["video", "image"].includes(name) ? canSupply() : canProduce();
@@ -227,38 +212,30 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     if (!saveContribution() && event.type === "change") notify("制作设置已保留在当前会话");
     drawGraph();
   }
-
-  function canvasVersions() {
-    const election = branchElection(state, id);
-    const indices = data.versions.map((_, index) => index);
-    if (node.asset && currentVersion() === undefined) indices.unshift(-1);
-    const order = ["current", "pending", "approved", "voting", "ready", "rejected", "closed"];
-    return indices.map((index) => ({
-      index, crew:data.versions[index]?.sheet?.name, clip: film.assets[index < 0 ? node.asset : data.versions[index].asset], reference: data.versions[index]?.reference,
-      ...branchVersionStatus(election, index)
-    })).filter((item) => item.clip).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  function canvasVersions(){
+    return data.versions.map((v,index)=>({index,clip:v.clip,status:v.stage||"pending",label:cutStatus(v),reference:v.reference})).filter(item=>item.clip);
   }
-
-  function previewVersion(item) {
-    const { index, clip, label, status, votes, number } = item;
-    const action=status==="voting"?`<a class="button primary" ${seriesVoteLink(state)}>前往投票</a>`:"";
-    const title = index < 0 ? clip.title : branchVersionLabel(index) + " · " + clip.title;
-    const prompt = data.versions[index]?.prompt;
-    openSheet(title, `<video class="asset-video" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" autoplay controls playsinline></video>
-      <div class="version-preview-meta" data-status="${status}">
-        <strong>${label}</strong>${number ? `第 ${number} 轮` : ""}${votes !== undefined ? ` · ${tokenNumber(votes)} 票` : ""}
-      </div>
-      ${data.versions[index]?.sheet?`<p>${htmlText(data.versions[index].sheet.name)}</p>`:""}
-      ${originLine(data.versions[index])}
-      ${prompt ? `<p class="version-prompt">${htmlText(prompt)}</p>` : ""}
-      ${action ? `<div class="version-preview-action">${action}</div>` : ""}`);
+  function handleAction(event){
+    const action=event.target.closest("[data-cut]")?.dataset.cut;
+    if(!action)return false;
+    performCutAction(action,group,data,data.versions[versionIndex],()=>select("output"));
+    return true;
+  }
+  function previewVersion(item){
+    const {index,clip}=item,v=data.versions[index];
+    openSheet(branchVersionLabel(index)+" · "+clip.title,`<div class="sf-stack">
+      <video class="asset-video" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" autoplay controls playsinline></video>
+      ${cutControls(group,v)}
+      ${v.prompt?`<p class="version-prompt">${htmlText(v.prompt)}</p>`:""}</div>`);
+    bindClipPlayers(sheet,[clip]);
+    sheet.querySelector(".cut-actions").onclick=handleAction;
   }
 
   function drawGraph() {
     const image = selectedSource("image");
     const video = selectedSource("video");
     const clip = currentClip();
-    const previewLabel = versionIndex < 0 || versionIndex === currentVersion() ? publishedLabel() : branchVersionLabel(versionIndex) + " · 预览";
+    const previewLabel="预览";
     const graphics = {
       script: `<span class="production-script-preview">${htmlText(data.script.trim() || "添加剧本、对白或镜头描述")}</span>`,
       image: image ? `<img src="${htmlText(image.src)}" alt=""><span class="production-card-caption">${htmlText(image.name)}</span>` : '<span class="production-placeholder">添加参考图片</span>',
@@ -266,12 +243,12 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       output: clip ? `<img src="${htmlText(clip.poster)}" alt=""><span class="production-output-play">${icon("play")}</span><span class="production-card-caption">${previewLabel} · ${mediaTime(clip.duration)}</span>` : '<span class="production-placeholder">生成结果将在这里显示</span>'
     };
     const versions = canvasVersions();
-    const multiple = versions.length > 1 || (versions.length === 1 && data.versions.length > 0);
-    const { round } = branchElection(state, id);
-    const voting = round?.phase === "voting" ? `第 ${round.number} 轮投票中` : "";
-    const active = versionIndex < 0 ? currentVersion() ?? -1 : versionIndex;
+    const multiple=versions.length>0;
+    const active=versionIndex;
     graph.classList.toggle("has-versions", multiple);
-    updateRehearsalButton();
+    const shortcut=main.querySelector("#board-cut");
+    shortcut.hidden=!versions.length;
+    shortcut.onclick=()=>previewVersion(versions.find(v=>v.index===versionIndex)||versions.at(-1));
     const wires = multiple ? "M188 109C234 109 192 299 239 299M188 299H239M188 489C234 489 192 299 239 299" :
       "M250 109C322 109 285 299 369 299M250 299H369M250 489C322 489 285 299 369 299";
     graph.innerHTML = `<svg class="production-wires" viewBox="0 0 660 598" preserveAspectRatio="none" aria-hidden="true">
@@ -281,9 +258,9 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
         <span class="production-card-title">${icon(entry.icon)}${entry.label}</span>
         <span class="production-card-body">${graphics[type]}</span>
       </button>`).join("")}
-    ${multiple ? `<section class="version-gallery" aria-label="分支视频版本">
+    ${multiple ? `<section class="version-gallery" aria-label="组内成片">
       <button type="button" class="version-heading" data-node="output" aria-pressed="${selected === "output"}" aria-controls="production-inspector">
-        ${icon("spark")}AI 视频生成<span>${versions.length} 个版本</span>${voting ? `<small>${voting}</small>` : ""}
+        ${icon("spark")}AI 视频生成<span>${versions.length} 个版本</span>
       </button>
       <div class="version-tiles">${versions.map((item) => renderVersionTile(item, selected === "output" && active === item.index)).join("")}</div>
     </section>` : ""}`;
@@ -315,30 +292,28 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
         ${source ? selected === "image" ? `<img class="production-preview" src="${htmlText(source.src)}" alt="${htmlText(source.name)}">` : `<video class="production-preview" src="${htmlText(source.src)}"${source.poster ? ` poster="${htmlText(source.poster)}"` : ""} controls playsinline preload="metadata"></video>` : ""}`;
     } else {
       const clip = currentClip();
-      const candidate = branchVersionStatus(branchElection(state, id), versionIndex);
-      const nomination = versionIndex < 0 || versionIndex === currentVersion() || !clip ? "" : mayNominateVersion(state, id, versionIndex)
-        ? '<button class="button outline" type="button" id="production-nominate">确认分配表并送审</button>'
-        : `<p class="production-hint">${candidate.label}</p>`;
-      content = `<label class="field"><span>生成提示词</span><textarea name="prompt" rows="3" maxlength="1500"${disabled} placeholder="描述画面风格、镜头运动和光线">${htmlText(data.prompt)}</textarea></label>
+      content = !canProduce()?"":`<label class="field"><span>生成提示词</span><textarea name="prompt" rows="3" maxlength="1500"${disabled} placeholder="描述画面风格、镜头运动和光线">${htmlText(data.prompt)}</textarea></label>
         <label class="field"><span>生成方式</span><select name="mode"${disabled}>${choices(["图生视频", "文生视频", "视频参考"], data.mode)}</select></label>
         <div class="production-settings-row">
           <label class="field"><span>比例</span><select name="ratio"${disabled}>${choices(["16:9", "9:16", "1:1"], data.ratio)}</select></label>
           <label class="field"><span>时长（秒）</span><select name="seconds"${disabled}>${choices([4, 6, 8, 10], data.seconds)}</select></label>
-        </div>
-        <button class="button primary" type="button" id="production-generate"${browsing ? ' aria-haspopup="dialog"' : generateTimer ? " disabled" : disabled}>${icon("spark")}${browsing ? "选择剧组制作视频" : generateTimer ? "正在准备演示版本…" : "生成演示版本"}</button>
-        <div class="production-version">
-          <label class="field"><span>视频版本</span><select name="version"><option value="-1"${versionIndex < 0 ? " selected" : ""}>${node.asset ? publishedLabel() : "暂无当前分支视频"}</option>${data.versions.map((version, index) =>
-            index === currentVersion() ? "" : `<option value="${index}"${versionIndex === index ? " selected" : ""}>${branchVersionLabel(index)} · ${branchVersionStatus(branchElection(state, id), index).label} · ${version.ratio} · ${version.seconds} 秒设定</option>`).join("")}</select></label>
-          ${clip ? `<video class="production-preview" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" controls playsinline preload="metadata"></video>` : '<p class="production-hint">暂无成片</p>'}
-          ${nomination}
         </div>`;
+      if(canProduce())content+=`<button class="button primary" type="button" id="production-generate"${generateTimer?" disabled":disabled}>${icon("spark")}${generateTimer?"正在准备演示版本…":"生成演示版本"}</button>`;
+      if(data.versions.length)content+=`<div class="production-version">
+        <label class="field"><span>组内成片</span><select name="version">${data.versions.map((v,i)=>
+          `<option value="${i}"${versionIndex===i?" selected":""}>${branchVersionLabel(i)} · ${cutStatus(v)}</option>`).join("")}</select></label>
+        ${clip?`<video class="production-preview" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" controls playsinline preload="metadata"></video>`:"<p>素材暂不可用</p>"}
+        ${cutControls(group,data.versions[versionIndex])}
+      </div>`;
+
     }
-    const join = browsing && selected !== "output"
-      ? `<button id="join-production" class="button outline" type="button" aria-haspopup="dialog">${selected === "script" ? "选择剧组编辑剧本" : "选择剧组编辑素材"}</button>` : "";
-    inspector.innerHTML = `<h2>${icon(type.icon)}${type.label}</h2>${content}${join}`;
-    main.querySelector("#production-current-label").innerHTML = node.asset ? `<span class="current-branch-label">${publishedLabel()}</span>` : "暂无当前分支视频";
-    uploadButton.hidden = Boolean(state.rehearsal);
-    uploadButton.disabled = uploading || (!browsing && !canSupply()) || Boolean(state.rehearsal);
+    if(selected==="output"&&!canProduce()){
+      content+=`<p class="production-hint">制作人员可调整参数、生成新版本。</p>
+        ${data.prompt?`<details class="board-prompt"><summary>生成提示词</summary><p>${htmlText(data.prompt)}</p></details>`:""}`;
+    }
+    inspector.innerHTML = `<h2>${icon(type.icon)}${selected==="output"&&!canProduce()?"成片管理":type.label}</h2>${content}`;
+    bindClipPlayers(inspector,[selected==="output"?currentClip():null]);
+    uploadButton.disabled=uploading||!canSupply();
   }
 
   function select(type, mediaKey) {
@@ -350,7 +325,6 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   }
 
   function showFiles(records, refreshInspector = false) {
-    files = records;
     for (const record of records) {
       const key = "upload:" + record.id;
       if (!library[key]) library[key] = { by: record.by, type: record.type, name: record.file.name, src: URL.createObjectURL(record.file) };
@@ -365,7 +339,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     if (tile) {
       const item = canvasVersions().find((entry) => entry.index === Number(tile.dataset.previewVersion));
       if (!item) return;
-      versionIndex = item.status === "current" ? -1 : item.index;
+      versionIndex = item.index;
       select("output");
       graph.querySelector(`[data-preview-version="${item.index}"]`).focus({ preventScroll: true });
       previewVersion(item);
@@ -397,28 +371,18 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     select(type, editable ? undefined : key);
     changePane("settings");
   };
-  uploadButton.onclick = () => {
-    if (browsing) {
-      showCrewRoles(state, {
-        allowed: ["art", "video"], reason: "以素材编辑或制作身份导入图片和视频。",
-        done: () => {
-          renderPage(activePage);
-          main.querySelector("#production-upload-button").click();
-        }
-      });
-    } else if (canSupply()) uploadField.click();
-  };
+  uploadButton.onclick=()=>{if(canSupply())uploadField.click();};
   uploadField.onchange = async () => {
-    if (!canSupply() || uploading || state.rehearsal) return;
+    if (!canSupply() || uploading) return;
     const chosen = Array.from(uploadField.files).filter((file) => /^(image|video)\//.test(file.type));
     uploadField.value = "";
     if (!chosen.length) return;
     uploading = true;
     uploadButton.disabled = true;
-    await loadProductionMedia(mediaKey);
+    const latest = await boardFiles(group,data);
     if (!alive || !canSupply()) return;
-    const records = chosen.map((file, index) => ({ by: team.memberId, id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${index}`, type: file.type.split("/")[0], file }));
-    const next = [...files, ...records];
+    const records = chosen.map((file, index) => ({ crewId:group.id, by: team.memberId, id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${index}`, type: file.type.split("/")[0], file }));
+    const next = [...latest, ...records];
     productionMedia.set(mediaKey, Promise.resolve(next));
     const last = records[records.length - 1];
     for (const type of ["image", "video"]) {
@@ -455,41 +419,26 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     }
   };
   inspector.onclick = (event) => {
-    if (browsing && (event.target.closest("#join-production") || event.target.closest("#production-generate"))) {
-      const script = selected === "script";
-      const output = selected === "output";
-      showCrewRoles(state, {
-        allowed: script ? ["script"] : output ? ["video"] : ["art", "video"],
-        reason: script ? "以编剧身份编辑剧本。" : output ? "以制作身份设置参数、生成视频。" : "以素材编辑或制作身份调整参考素材。",
-        done: () => {
-          renderPage(activePage);
-          main.querySelector(`#production-tools [data-work-tool="${selected}"]`)?.click();
-          if (script || output) main.querySelector("#production-inspector textarea").focus();
-        }
-      });
-      return;
-    }
-    if(!canProduce())return;
-    if(!eligibleToProduce(state,id)){notify("请先提交新剧情提案并通过投票");return;}
+    if(handleAction(event)||!canProduce())return;
     if (event.target.closest("#production-generate") && !generateTimer) {
       if (!data.prompt.trim() && !data.script.trim()) { notify("请先填写剧本或生成提示词"); return; }
-      const asset = selectedSource("video")?.assetId ?? (film.assets[node.asset] && !film.assets[node.asset].reference ? node.asset : Object.keys(film.assets).find((key) => !film.assets[key].reference));
-      if (!asset) { notify("这个项目暂无可用于演示生成的项目片段"); return; }
-      const version = { asset, crewId:currentCrew(team).id, owner:team.data.active, author: team.memberId, credits: versionCredits(node, data, team.memberId), ratio: data.ratio, seconds: data.seconds, prompt: data.prompt, script: data.script, mode: data.mode, image: data.image, video: data.video };
+      const asset=selectedSource("video")?.assetId??Object.keys(demoAssets)[0];
+      const clip=renderClip(demoAssets[asset]);
+      if(!clip)return notify("没有可用的演示片段");
+      const version={clip,crewId:group.id,author:team.memberId,ratio:data.ratio,seconds:data.seconds,
+        prompt:data.prompt,script:data.script,mode:data.mode,image:data.image,video:data.video};
+
       generateTimer = setTimeout(() => {
         generateTimer = undefined;
         if (!canProduce()) return;
         data.versions.push(version);
         versionIndex = data.versions.length - 1;
-        notify(save() ? "演示版本已生成" : "演示版本已生成并保留在当前会话");
+        addAsset('own-'+versionIndex,clip);
+        notify(saveContribution() ? "演示版本已生成" : "演示版本已生成并保留在当前会话");
         select("output");
         changePane("canvas");
       }, 650);
       drawInspector();
-    } else if(event.target.closest("#production-nominate")&&versionIndex>=0){
-      splitEditor(state,id,versionIndex,()=>{
-        ballot.draw();drawGraph();drawInspector();changePane("review");
-      });
     }
   };
 
@@ -505,36 +454,14 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   main.querySelector("#production-zoom-out").onclick = () => setZoom(zoom - 25);
   main.querySelector("#production-zoom-in").onclick = () => setZoom(zoom + 25);
   main.querySelector("#production-zoom-reset").onclick = () => setZoom(100);
-  main.querySelector("#production-story-settings").onclick = onSettings;
-  main.querySelector("#production-team").onclick = onTeam;
-  select(({ art: "image", script: "script" })[activeCrewRole(state)] ?? "output");
-  const ballot = mountBranchElection(workflow, state, id, { internal: true, onChange: () => {
-    if (versionIndex === currentVersion()) versionIndex = -1;
-    drawGraph();
-    drawInspector();
-  } });
-  if (!state.rehearsal && (canProduce() || browsing)) main.querySelector("#borrow-video").onclick = () => {
-    if (browsing) {
-      showCrewRoles(state, {
-        allowed: ["video"], reason: "以制作身份引用落选视频。",
-        done: () => {
-          renderPage(activePage);
-          main.querySelector("#borrow-video").click();
-        }
-      });
-      return;
-    }
-    showVideoLibrary(state, id, data, (index) => {
-      versionIndex = index;
-      select("output");
-      ballot.draw();
-      changePane("canvas");
-    });
-  };
+  main.querySelector("#board-comments").onclick=()=>boardComments(group,data,
+    selected==="output"&&versionIndex>=0?branchVersionLabel(versionIndex):productionTypes[selected].label);
+  select(canProduce()||data.versions.length?"output":canWrite()?"script":canSupply()?"image":"output");
+
   presence = mountTeamCursors(workspace, canvas, graph, team, productionActions, main.querySelector("#team-demo-toggle"));
   const observer = new ResizeObserver(presence.refresh);
   observer.observe(canvas);
-  loadProductionMedia(mediaKey).then((records) => { if (alive && records.length) showFiles(records); });
+  boardFiles(group,data).then((records) => { if (alive && !uploading && records.length) showFiles(records); });
 
   return () => {
     alive = false;

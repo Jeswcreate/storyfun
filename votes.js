@@ -258,7 +258,7 @@ function renderVoteStory(host,state){
           const v=s.production[id]?.versions[k],clip=idea?null:s.film.assets[v?.asset];
           const mine=picked===+k;
           return `<article class="${idea?"":"sf-box"} sf-stack">
-            ${clip?`<video class="sf-cover" ${ftx?'data-vote-clip="'+(ballotClips.push(clip)-1)+'"':""} preload="none" controls playsinline src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}"></video>
+            ${clip?`<video class="sf-cover" data-vote-clip="${ballotClips.push(clip)-1}" preload="none" controls playsinline src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}"></video>
             <div class="sf-head"><b>${htmlText(clip.title)}</b><small class="${contest&&entry.incumbent?"ftx-current":""}">${entry.incumbent?"当前分支视频":contest?"挑战片":"候选片 "+(+k+1)}</small></div><p>${htmlText(v.sheet?.name||["光影剧组","星野剧组","拾帧剧组"][k%3])}${contest&&v.sheet?` · ${clip.editStyle?htmlText(clip.editStyle)+" · ":""}${mediaTime(clip.duration)}`:""}</p>`:""}
             ${mine?'<strong class="accent">'+icon("check")+' 已投给当前'+(idea?"提案":"版本")+'</strong>':
               connected&&r.snapshot&&picked===undefined?`<button class="button ${idea?"primary":"outline"}" data-poll="${i}" data-item="${k}">${idea?"支持此提案":"投票给当前版本"}</button>`:""}</article>`;
@@ -268,16 +268,7 @@ function renderVoteStory(host,state){
     }).join("")}</div>`;
   if(ftx&&selected!=null)host.querySelector("#vote-to-studio").onclick=()=>selectEdition(film,selected);
   // Captions belong to the chosen edit. Previewing a ballot does not count as a watch.
-  for(const video of host.querySelectorAll("[data-vote-clip]")){
-    const clip=ballotClips[video.dataset.voteClip];
-    video.onplay=()=>{
-      for(const other of host.querySelectorAll("video"))if(other!==video)other.pause();
-      if(video.textTracks.length||!window.VTTCue)return;
-      const track=video.addTextTrack("subtitles","中文","zh");
-      track.mode="showing";
-      for(const [a,b,line] of clip.captions)track.addCue(new VTTCue(a,b,line));
-    };
-  }
+  bindClipPlayers(host,ballotClips);
   if(host.querySelector("#ve"))host.querySelector("#ve").onclick=()=>connected?lockDialog(film):showWalletConnect();
   host.querySelectorAll("[data-poll]").forEach(b=>b.onclick=()=>{
     const {state:s,id,r,idea}=items[b.dataset.poll];

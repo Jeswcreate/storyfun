@@ -18,18 +18,10 @@ Object.assign(teamMembers,{
 const teamRoles = {
   script: { label: "编剧", icon: "text", description: "设计剧情分支，编写对白、镜头描述和观众选项。" },
   art: { label: "素材编辑", icon: "image", description: "提供角色、场景和参考片段，整理节点素材。" },
-  video: { label:"制作",icon:"film",description:"制作镜头、引用作品并交付候选片。" },
+  video: { label:"制作",icon:"film",description:"制作镜头、引用作品并交付监制验收。" },
   review:{label:"监制",icon:"check",description:"组织内部验收，确认内容与署名。" },
-  lead:{label:"导演",icon:"people",description:"统筹拍摄、登记和公示分配表。"},
+  lead:{label:"导演",icon:"people",description:"统筹拍摄、登记分配表并代表剧组投稿。"},
   manager:{label:"制片人",icon:"people",description:"协调人员、进度和约定。"}
-};
-
-const nodeStages = {
-  script: { label: "剧本编写", role: "script", actions: { production: "交给制作" } },
-  production: { label: "镜头制作", role: "video", actions: {} },
-  review: { label: "剧本复核", role: "review", actions: { approved: "确认剧本", revision: "退回编剧" } },
-  revision: { label: "待修改", role: "script", actions: { production: "交给制作" } },
-  approved: { label: "剧本已确认", role: "video", actions: {} }
 };
 
 function initialTeamData(film) {
@@ -58,10 +50,6 @@ function projectMember(team,id=team.memberId) {
 function teamPermission(film,team,...roles){
   return projectEditAccess(film).canEdit&&projectMember(team).roles.some(r=>roles.includes(r));
 }
-function nodeStage(team, id, node) {
-  return team.data.nodes[id]?.stage ?? (node.parent || node.standalone ? "script" : "production");
-}
-
 function teamCommit(state, changes) {
   const next = { ...state.team.data, ...changes };
   if (!writeLocal(state.storage.team, next)) {
@@ -72,64 +60,16 @@ function teamCommit(state, changes) {
   return true;
 }
 
-function renderTeamWorkflow(state, id) {
-  const node = state.draft[id];
-  const stage = nodeStage(state.team, id, node);
-  const { label, role, actions } = nodeStages[stage];
-  const assignees = Object.keys(currentCrew(state.team).members).map(id=>projectMember(state.team,id)).filter(person=>person.roles.includes(role));
-  const notes = state.team.data.nodes[id]?.notes ?? [];
-  const ownSubmission = stage === "review" && state.team.data.nodes[id]?.submittedBy === state.team.memberId;
-  const canAct = teamPermission(state.film, state.team, role) && !ownSubmission;
-  return `<section class="node-workflow" aria-label="节点交接">
-    <div class="node-workflow-heading"><strong>剧本交接</strong><span class="stage-label" data-stage="${stage}">${label}</span></div>
-    <p>监制内部验收，平台独立审核。开盘后由 ve 票权选片。</p>
-    ${role ? `<p>负责角色 ${teamRoles[role].label} · ${assignees.map(person=>htmlText(person.name)).join("、") || "暂无成员"}</p>` : ""}
-    ${ownSubmission && projectMember(state.team).role === "review" ? "<p>此节点由你提交，请交给另一位审核成员。</p>" : ""}
-    ${notes.slice(-3).reverse().map(({ name, action, note }) => `<p><strong>${htmlText(name)} · ${htmlText(action)}</strong>${note ? `<br>${htmlText(note)}` : ""}</p>`).join("")}
-    ${canAct && Object.keys(actions).length ? `${stage === "review" ? '<label class="field"><span>审核意见</span><textarea name="reviewNote" rows="2" maxlength="160" placeholder="退回时填写修改意见"></textarea></label>' : ""}
-      <div class="node-workflow-actions">${Object.entries(actions).map(([next, text]) => `<button type="button" data-team-stage="${next}" class="button ${next === "revision" ? "outline" : "primary"}">${text}</button>`).join("")}</div>` : ""}
-  </section>`;
-}
-
-function advanceNodeWorkflow(state, id, next, note) {
-  const node = state.draft[id];
-  const previous = state.team.data.nodes[id];
-  const stage = nodeStage(state.team, id, node);
-  const current = nodeStages[stage];
-  if (!Object.hasOwn(current.actions, next) || !teamPermission(state.film, state.team, current.role)) return false;
-  if (stage === "review" && previous?.submittedBy === state.team.memberId) return false;
-  if (JSON.stringify(state.saved[id]) !== JSON.stringify(node)) {
-    notify("请先保存该节点的更改");
-    return false;
-  }
-  if (next === "production" && !node.title.trim()) {
-    notify("请先填写节点名称");
-    return false;
-  }
-  if (next === "review" && !Object.hasOwn(state.film.assets, node.asset)) {
-    notify("请先绑定视频片段");
-    return false;
-  }
-  if (next === "revision" && !note) {
-    notify("请填写退回原因");
-    return false;
-  }
-  const { name } = projectMember(state.team);
-  const notes = [...(previous?.notes ?? []), { name, action: current.actions[next], note }];
-  const submittedBy = next === "review" ? state.team.memberId : previous?.submittedBy;
-  return teamCommit(state, { nodes: { ...state.team.data.nodes, [id]: { stage: next, notes, submittedBy,crewId:currentCrew(state.team).id } } });
-}
-
 function renderTeamPresence(team) {
   const actor = projectMember(team);
   const members=Object.keys(currentCrew(team).members);
   return `<div class="team-presence">
-    <div class="team-presence-members" aria-label="项目成员">${members.map((id) => {
+    <div class="team-presence-members" aria-label="剧组成员">${members.map((id) => {
       const person = projectMember(team, id);
       if (!person.role) return "";
       return `<span class="team-avatar" style="--member-color:${person.color}" title="${htmlText(person.name)} · ${roleNames(person.roles)}" aria-label="${htmlText(person.name)}，${roleNames(person.roles)}">${htmlText(person.name[0])}</span>`;
     }).join("")}</div>
-    <p class="team-presence-role">${htmlText(actor.name)}<span>${teamRoles[actor.role]?.label ?? "只读浏览"}</span></p>
+    <p class="team-presence-role">${htmlText(actor.name)}<span>${roleNames(actor.roles)||"只读浏览"}</span></p>
     <button type="button" class="team-demo-button" id="team-demo-toggle" aria-pressed="true" ${members.some(id=>id!==team.memberId&&projectMember(team,id).role)?"":"hidden"}>协作演示</button>
   </div>`;
 }

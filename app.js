@@ -48,6 +48,7 @@ function buildFilmState(film,edition=0) {
   const oldDraft=readLocal(storage.story,null);
   const saved=readLocal(storage.public,film.story);
   const production = readLocal(storage.production, {});
+  restoreSubmittedClips(film,production);
   const comments = readLocal(storage.comments, film.comments);
   refreshSampleCopy(film,edition,{saved,oldDraft,production,comments});
   const elections = readLocal(storage.election, {});
@@ -112,6 +113,8 @@ function resolveRoute(hash) {
     if (topic && !isPresale(topic)) return {...routes.get("#edition"),hash,topicId};
     return routes.get(topic ? routeHash("watch-detail",topic) : "#edition");
   }
+  const board=/^#studio\/crews\/([a-z0-9-]+)\/canvas\/([a-z0-9-]+)$/.exec(hash);
+  if(board)return {view:"crew-canvas",title:"剧组画布",studio:true,crewId:board[1],boardId:board[2],hash};
   const crew = /^#studio\/crews\/([a-z0-9-]+)$/.exec(hash);
   if(crew)return {view:"crew-detail",title:"剧组详情",studio:true,crewId:crew[1],hash};
   const archive = /^#vote\/history\/([a-z0-9-]+)$/.exec(hash);
@@ -148,7 +151,7 @@ function resolveRoute(hash) {
   if (!state) return;
   const story = projectEditAccess(state.film).canEdit ? state.draft : state.saved;
   if (!Object.hasOwn(story, node)) return;
-  return { hash, view: "production", studio: true, title: "视频制作画布", film: state.film, node };
+  return { hash, view: "branch-detail", studio: true, title: "分支详情", film: state.film, node };
 }
 
 function pageFromHash() {
@@ -244,20 +247,15 @@ function renderPage(page, focus = true, initialNode) {
     renderCrewHub(main,page.crewId);
   } else if (view === "studio-list") {
     renderStudioList(main, projectFilms, filmStates);
-  } else if (view === "production") {
+  } else if (view === "crew-canvas") {
+    viewCleanup=openCrewCanvas(main,page);
+  } else if (view === "branch-detail") {
     const story = projectEditAccess(film).canEdit ? state.draft : state.saved;
     if (!Object.hasOwn(story, page.node)) {
       navigate(routes.get(routeHash("studio-detail", film)), true);
       return;
     }
-    viewCleanup = renderProduction(main, page.rehearsal ?? state, page.node, {
-      onSettings: () => navigate(routes.get(routeHash("studio-detail", film)), false, page.node),
-      onTeam: () => showCollaboration(state, page.node),
-      onRehearse: () => {
-        const rehearsal = page.rehearsal ? undefined : trainChoiceRehearsal(state);
-        renderPage({ ...page, rehearsal });
-      }
-    });
+    renderBranch(main,state,page.node);
   } else if (view === "studio-detail") {
     viewCleanup = renderStudio(main, {
       ...state,
@@ -406,6 +404,7 @@ function openSheet(title, body) {
   sheet.setAttribute("aria-labelledby", "dialog-heading");
   sheet.querySelector("#close-sheet").onclick = () => sheet.close();
   if (!sheet.open) sheet.showModal();
+  sheet.scrollTop=0;
 }
 
 sheet.addEventListener("click", (event) => {
@@ -437,62 +436,13 @@ function showSuggestions(suggestions, apply) {
   }
 }
 
-function showCollaboration(state, node) {
-  const { film, draft, saved, comments, storage, team } = state;
-  const { canEdit } = projectEditAccess(film);
-  const story = canEdit ? draft : saved;
-  const actor = projectMember(team);
-  const joined = activeCrewRole(state);
-  const group=currentCrew(team);
-  openSheet("项目协作", `
+function showCollaboration(state) {
+  const group=currentCrew(state.team);
+  openSheet("成员与权限", `
     ${crewDirectory(state)}
-    ${group.members.self?`<a class="button outline" href="#studio/crews/${group.id}" data-route>${crewOwner(group)?"管理剧组与岗位":"查看剧组详情"}</a>`:""}
-    <button class="button outline" id="edit-crew">选择剧组</button>
-    <h3 class="comment-heading">节点批注</h3>
-    <div id="comments" class="comments" aria-live="polite"></div>
-    ${canEdit && story[node] && !joined ? '<button class="button outline" type="button" id="join-comment">选择剧组后批注</button>' : ""}
-    ${joined && story[node] ? `<form class="comment-form" id="comment-form">
-      <label class="field"><span>批注到 ${htmlText(story[node]?.title || storyNodeMeta(node).type)}</span>
-      <textarea name="comment" rows="2" maxlength="160" required placeholder="写下对这个节点的修改意见…"></textarea></label>
-      <button class="button primary" type="submit">添加批注</button>
-    </form>` : ""}`);
-  const list = sheet.querySelector("#comments");
+    ${group.members.self?`<a class="button outline" href="#studio/crews/${group.id}" data-route>剧组详情与画布</a>`:""}
+    <button class="button outline" id="edit-crew">选择剧组</button>`);
   sheet.querySelector("#edit-crew").onclick=()=>showCrewRoles(state);
-  function drawComments() {
-    list.innerHTML = [...comments].reverse().map((comment) => `
-      <article><div><strong>${htmlText(comment.author)}</strong><span>${htmlText(comment.role)} · ${htmlText(story[comment.node]?.title || storyNodeMeta(comment.node).type)}</span></div>
-      <p>${htmlText(comment.text)}</p></article>`).join("");
-  }
-  drawComments();
-  if (!canEdit || !story[node]) return;
-  if (!joined) {
-    sheet.querySelector("#join-comment").onclick = () => showCrewRoles(state, {
-      reason: "在剧组中有岗位的成员可以添加节点批注。",allowed:Object.keys(teamRoles),node,
-      done: () => {
-        renderPage(activePage, true, activePage.view === "studio-detail" ? node : undefined);
-        showCollaboration(state, node);
-        sheet.querySelector("#comment-form").elements.comment.focus();
-      }
-    });
-    return;
-  }
-  sheet.querySelector("#comment-form").onsubmit = (event) => {
-    event.preventDefault();
-    if (activeCrewRole(state) !== joined) return;
-    const field = event.currentTarget.elements.comment;
-    const value = field.value.trim();
-    if (!value) {
-      field.value = "";
-      field.reportValidity();
-      return;
-    }
-    comments.push({ author: actor.name, role: teamRoles[actor.role].label, node, text: value });
-    writeLocal(storage.comments, comments);
-    drawComments();
-    list.scrollTop = 0;
-    field.value = "";
-    field.focus();
-  };
 }
 
 document.querySelector(".skip-link").onclick = (event) => {

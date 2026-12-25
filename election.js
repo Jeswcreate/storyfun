@@ -37,14 +37,6 @@ function seedTrainChoice(film, node, production, elections) {
   if (prior?.number === firstResult.number && prior.votes === firstResult.votes) prior.total ??= firstResult.total;
 }
 
-function trainChoiceRehearsal(state) {
-  const production = {}, elections = {};
-  const choice = structuredClone(trainStory.choice);
-  seedTrainChoice(state.film, choice, production, elections);
-  choice.asset = elections.choice.current.clip;
-  return { ...state, rehearsal: true, production, elections, saved: { choice }, draft: { choice: structuredClone(choice) } };
-}
-
 function branchElection(state, id) {
   return state.elections[id] ?? {};
 }
@@ -116,17 +108,6 @@ function branchVersionStatus(election,index){
 function eligibleToProduce(state,id){
   return (!state.draft[id].parent&&!state.elections[id]?.proposal)||isPresale(state.film)||state.elections[id]?.proposal?.outcome==="winner";
 }
-function mayNominateVersion(state,id,index){
-  const crew=crewForVersion(state,state.production[id]?.versions[index]||{});
-  return (!crew||crew===currentCrew(state.team).id)&&teamPermission(state.film,state.team,"video")&&branchVersionStatus(branchElection(state,id),index).status==="ready";
-}
-function nominateBranchVersion(state,id,index){
-  const e=branchElection(state,id);
-  if(!mayNominateVersion(state,id,index)||!eligibleToProduce(state,id))return false;
-  const key=e.round?.phase==="voting"||e.nextRound?"nextRound":"round";
-  const round=e[key]?.phase==="review"?e[key]:{number:(e.round?.number||0)+1,phase:"review",candidates:{},votes:{}};
-  return commitBranchElection(state,id,{...e,[key]:{...round,candidates:{...round.candidates,[index]:{status:"pending",author:"self",node:structuredClone(state.draft[id])}}}});
-}
 function prepareRound(state,e,round){
   if(round.snapshot!==undefined)return;
   round.snapshot=account(state.film).snapshot;
@@ -177,7 +158,7 @@ function proposalControl(state,id){
   if(isPresale(state.film))return "<p>首期制作 · 平台独立审核</p>";
   if(p?.phase==="voting")return `<a class="button outline" ${seriesVoteLink(state)}>剧情提案投票中</a>`;
   if(p?.outcome==="winner")return "<p>剧情已通过，可制作成片</p>";
-  return `<button class="button outline" type="button" id="propose">${node.parent?"提交新分支提案":"提交新剧情提案"}</button>${p?"<p>提案暂缓，可修改后重新提交。</p>":node.standalone?"<p>沿用已定剧情，可直接进入制作画布。</p>":""}`;
+  return `<button class="button outline" type="button" id="propose">${node.parent?"提交新分支提案":"提交新剧情提案"}</button>${p?"<p>提案暂缓，可修改后重新提交。</p>":node.standalone?"<p>沿用已定剧情，导演可从剧组画布投稿。</p>":""}`;
 }
 function bindProposal(form,state,id){
   const b=form.querySelector("#propose");
@@ -282,45 +263,5 @@ function startRound(state,id){
   r.phase="voting";e.round=r;delete e.nextRound;
   commitBranchElection(state,id,e);
 }
-function mountBranchElection(host,state,id,{onChange}){
-  function draw(){
-    const e=branchElection(state,id),r=e.nextRound||e.round,early=isPresale(state.film);
-    const entries=r?.phase==="review"?branchEntries(r):[];
-    const waiting=entries.some(([,x])=>["pending","platform"].includes(x.status));
-    const approved=entries.some(([,x])=>x.status==="approved");
-    host.innerHTML=`<div class="sf-stack"><h3>审核与选片</h3>
-      <p>${early?"获批剧组免投票，提交完整剧集后由平台审核。":"监制验收 → 平台独立审核 → ve 选片。正片保护 14 天，最后 48 小时与新片同轮竞争。"}</p>
-      ${e.round?.phase==="voting"?`<a class="button outline" ${seriesVoteLink(state)}>本轮投票中 · 查看对比</a>`:""}
-      ${entries.map(([k,entry])=>{
-        const v=state.production[id].versions[k];
-        const labels={pending:"监制验收",platform:"平台审核",approved:"等待开票",rejected:"退修中",initial:"已通过首期审核"};
-        const owner=crewForVersion(state,v);
-        const action=(!owner||owner===currentCrew(state.team).id)&&{pending:teamPermission(state.film,state.team,"review")?"验收并投稿":"模拟监制验收并投稿",platform:"模拟平台审核通过",rejected:"同稿修订后重新提交"}[entry.status];
-        return `<div class="sf-box sf-stack"><b>${branchVersionLabel(k)} · ${labels[entry.status]}</b>
-          ${v.sheet?`<details><summary>${htmlText(v.sheet.name)} · 分配表</summary>${splitDisplay(v.sheet.rows)}</details>`:""}
-          ${action&&activeCrewRole(state)?`<button class="button outline" data-step="${k}">${action}</button>${entry.status!=="rejected"?`<button class="text-button" data-return="${k}">退修</button>`:""}`:""}</div>`;
-      }).join("")}
-      ${approved&&!waiting&&!early&&e.round?.phase!=="voting"&&activeCrewRole(state)?'<button class="button primary" data-open-round>演示进入下轮投票</button>':""}
-      ${!entries.length&&!e.round?'<p>暂无送审作品。选择视频、确认分配表后送审。</p>':""}
-      ${Object.keys(e.archive||{}).map(k=>{
-        const key=[state.film.id,state.edition,id,k].join("/");
-        const v=state.production[id].versions[k];
-        if(!v||v.reference||v.author!=="self"||+k===e.current?.version)return "";
-        return `<button class="button outline" data-credit="${key}" ${book.credits.includes(key)?"disabled":""}>${branchVersionLabel(k)} · ${book.credits.includes(key)?"AI 额度已领":"领取 AI 额度（不能提现）"}</button>`;
-      }).join("")}</div>`;
-    host.onclick=event=>{
-      const b=event.target.closest("button");if(!b)return;
-      if(b.dataset.credit){if(!book.credits.includes(b.dataset.credit))book.credits.push(b.dataset.credit);persistModel();}
-      if(b.hasAttribute("data-open-round"))startRound(state,id);
-      const k=b.dataset.step??b.dataset.return;
-      if(k!==undefined){
-        const x=r.candidates[k];
-        x.status=b.hasAttribute("data-return")?"rejected":({pending:"platform",platform:early?"initial":"approved",rejected:"pending"})[x.status];
-        commitBranchElection(state,id,e);
-      }
-      draw();onChange();
-    };
-  }
-  draw();return {draw};
-}
+
 

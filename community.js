@@ -77,7 +77,7 @@ function showBallotQueue(state){
         const source=pitchSource(state,r);
         return `<div><b>${e.round?"成片投票":"剧情提案"} · ${htmlText(state.draft[id].title)}</b>
           <p>${source?"「"+htmlText(source)+"」之后 · "+htmlText(r.crew)+" · ":""}${r.phase==="voting"?"投票中 · 截止后揭票":r.phase==="review"?"审片中":r.outcome==="winner"?"已通过":"暂缓"}</p>
-          ${workNodeButton(state.film,state.edition,id,"查看制作画布")}</div>`;
+          ${workNodeButton(state.film,state.edition,id,"查看分支详情")}</div>`;
       }).join("")}
       <a class="button outline" ${seriesVoteLink(state)}>查看本剧投票</a></div>`);
   }
@@ -137,7 +137,7 @@ function restoreReferences(film,production,elections){
     const election = elections[id];
     if (election?.round?.phase === "closed") archiveLosingVersions(election);
     for (const version of data.versions) {
-      if (!version.reference || !referenceAllowed(film, id, data, version)) continue;
+      if (version.publishedCut || !version.reference || !referenceAllowed(film, id, data, version)) continue;
       const source = projectFilms.find((item) => item.id === version.reference.filmId);
       const clip = source && seriesFilm(source, version.reference.sourceEdition).assets[version.reference.asset];
       if (clip && !clip.reference) film.assets[version.asset] = { ...clip, reference: true };
@@ -159,7 +159,7 @@ function availableVersions(state, id) {
   const list = [];
   for (const source of [...editions.values()].flat()) {
     for (const [nodeId, election] of Object.entries(source.elections)) {
-      if (!source.saved[nodeId] || (source.film.id === state.film.id && nodeId === id)) continue;
+      if (!source.saved[nodeId] || (source.film.id === state.film.id && source.edition === state.edition && nodeId === id)) continue;
       for (const [key, result] of Object.entries(election.archive ?? {})) {
         const index = Number(key);
         const version = source.production[nodeId]?.versions[index];
@@ -182,10 +182,11 @@ function referenceAllowed(film, id, data, version) {
   const ref = version.reference;
   if (!ref) return true;
   if (ref.targetFilm !== film.id || ref.targetNode !== id) return false;
-  if (ref.filmId === film.id) return ref.nodeId !== id;
-  const permission = data.permissions?.[ref.key];
+  if (ref.filmId === film.id) return ref.nodeId !== id || (ref.targetEdition!=null && ref.sourceEdition!==ref.targetEdition);
+  const permission = data.permissions?.[ref.permissionKey||ref.key];
   return permission?.status === "approved" && permission.author === ref.author &&
-    permission.targetFilm === film.id && permission.targetNode === id;
+    permission.targetFilm === film.id && permission.targetNode === id &&
+    (!ref.permissionKey||permission.targetEdition===ref.targetEdition);
 }
 
 function originLine(version) {
@@ -194,16 +195,17 @@ function originLine(version) {
   return `<p class="borrow-attribution">${icon("branch")}引用自《${htmlText(seriesRecordName(ref.filmId,ref.filmTitle))}》 · ${htmlText(ref.nodeTitle)} · ${branchVersionLabel(ref.index)}<br>原作者 ${htmlText(teamMembers[ref.author].name)} · ${ref.filmId === ref.targetFilm ? "直接引用" : "已获原作者授权"}</p>`;
 }
 
-function showVideoLibrary(state, id, data, onAdded) {
-  const { team, film } = state;
-  const allowed = () => !state.rehearsal && teamPermission(film, team, "video");
+function showVideoLibrary(state, id, data, group, onAdded) {
+  const {film}=state;
+  const allowed=()=>boardMember(group.id)?.members.self.includes("video")&&crewCanEnter(state,group)&&group.id===data.crewId;
   if (!allowed()) return;
   if(!eligibleToProduce(state,id))return notify("请先提交新剧情提案并通过投票");
   if (!state.draft[id]?.title.trim()) { notify("先在剧情设置中命名并保存节点，再引用视频"); return; }
   const target = htmlText(state.draft[id].title);
   const items = availableVersions(state, id);
-  const alreadyUsed = (item) => data.versions.some((version) => version.reference?.key === item.key);
-  function permission(item) { return data.permissions?.[item.key]?.status; }
+  const alreadyUsed = item => data.versions.some(v=>v.reference?.key===item.key&&v.reference.targetNode===id&&v.reference.targetEdition===state.edition&&v.reference.targetFilm===film.id);
+  const permissionKey=item=>[film.id,state.edition,id,item.key].join("/");
+  function permission(item) { return data.permissions?.[permissionKey(item)]?.status; }
   function draw() {
     openSheet("引用落选视频", `<p class="dialog-intro">目标节点 · ${target}。仅展示已通过审核、投票落选的原创版本。引用后保留原署名，票数从零开始。</p>
       <div class="borrow-list">${items.map((item, n) => {
@@ -228,17 +230,15 @@ function showVideoLibrary(state, id, data, onAdded) {
     };
   }
   function store(changes) {
-    const updated = { ...data, ...changes };
-    const next = { ...state.production, [id]: updated };
-    if (!writeLocal(state.storage.production, next)) { notify("无法保存，请检查浏览器存储空间"); return false; }
-    Object.assign(data, changes);
-    state.production[id] = data;
+    const updated={...data,...changes};
+    if(!storeBoard(group,updated)){notify("无法保存，请检查成员权限和存储空间");return false;}
+    Object.assign(data,changes);
     return true;
   }
   function authorize(item, status) {
     if (!allowed()) return;
-    const record = { status, author: item.author, targetFilm: film.id, targetNode: id };
-    if (store({ permissions: { ...data.permissions, [item.key]: record } })) draw();
+    const record = { status, author: item.author, targetFilm: film.id, targetEdition:state.edition,targetNode: id };
+    if (store({ permissions: { ...data.permissions, [permissionKey(item)]: record } })) draw();
   }
   function act(item) {
     if (!item || !allowed() || alreadyUsed(item)) return;
@@ -254,16 +254,14 @@ function showVideoLibrary(state, id, data, onAdded) {
       return;
     }
     const { clip, credits, result, ...origin } = item;
-    const reference = { ...origin, targetFilm: film.id, targetNode: id };
+    const reference = { ...origin, permissionKey:permissionKey(item), targetFilm: film.id, targetEdition:state.edition,targetNode: id };
     const index = data.versions.length;
-    const asset = "shared-" + (state.edition?"e"+state.edition+"-":"") + id + "-" + index;
-    const version = { asset, reference, crewId:currentCrew(team).id, owner:team.data.active, ratio: "16:9", seconds: clip.duration, author: team.memberId,
-      credits: [...credits, { member: team.memberId, role: "引用与编排" }] };
-    if (!referenceAllowed(film, id, data, version) || !store({ versions: [...data.versions, version] })) return;
-    film.assets[asset] = { ...clip, reference: true };
+    const version = {clip:renderClip(clip),reference,crewId:group.id,ratio:"16:9",seconds:clip.duration,author:"self",
+      credits:[...credits,{member:"self",role:"引用与编排"}]};
+    if(!referenceAllowed(film,id,data,version)||!store({versions:[...data.versions,version]}))return;
     sheet.close();
     onAdded(index);
-    notify("引用已保存，请核对许可并重新确认分配表");
+    notify("引用已保存，等待监制验收");
   }
   draw();
 }
@@ -275,15 +273,6 @@ function baseCredits(author = "producer") {
 function markSource(data, type, team, source) {
   data.sources ??= {};
   data.sources[type] = source ? source.by ?? (projectMember(team).role === "art" ? team.memberId : "artist") : null;
-}
-
-function versionCredits(node, data, author) {
-  const credits = [{ member: author, role: "制作" }];
-  if (data.script.trim()) credits.push({ member: data.writer ?? node.writer ?? "writer", role: "编剧" });
-  for (const type of ["image", "video"]) {
-    if (data[type]) credits.push({ member: data.sources?.[type] ?? "artist", role: "素材编辑" });
-  }
-  return uniqueCredits(credits);
 }
 
 function uniqueCredits(list) {

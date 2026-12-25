@@ -151,7 +151,7 @@ function createCrewDialog(onCreated){
       <label><input type="radio" name="kind" value="multi" checked><span><b>多人剧组</b><small>建组后邀请成员，再分配岗位。</small></span></label>
       <label><input type="radio" name="kind" value="solo"><span><b>单人剧组</b><small>我兼任导演、编剧、制作和监制，也可以稍后邀请成员。</small></span></label>
     </div>
-    <p role="status">建组无需持币，参与制作时核验共创资格。</p>
+    <p role="status">剧组画布无需持币，参与命题时核验共创资格。</p>
     <button id="save-group" class="button primary">创建剧组</button>
   </form>`);
   sheet.scrollTop=0;
@@ -392,7 +392,7 @@ function crewNode(part,row,workIndex){
           ${personal?`<p>我的分配比例 ${personal[2]}% · 收益待统计</p>`:'<p>分配尚未确认</p>'}
           ${v.sheet?`<details><summary>${htmlText(v.sheet.name)} · 已确认分配表</summary>${splitDisplay(v.sheet.rows)}</details>`:""}</div>`;
       }).join("")}
-      ${access?`<button class="text-button" data-work="${workIndex}" data-open-node="${id}">进入节点制作 ${icon("right")}</button>`:""}
+      ${access?`<button class="text-button" data-work="${workIndex}" data-open-node="${id}">查看分支详情 ${icon("right")}</button>`:""}
     </div>
   </details>`;
 }
@@ -423,6 +423,7 @@ function renderCrewDetail(host,entry){
     </div>
     ${!covered(group.members)?`<div class="hub-setup"><p>${rosterHint(group.members)}，可先参与制作。</p>
       ${crewOwner(group)?'<button class="text-button" id="fill-four">我兼任四岗</button>':""}</div>`:""}
+    <section class="crew-boards" aria-label="剧组画布"></section>
     <div class="hub-columns">
       <section class="hub-team"><h2>剧组成员 <small>${members.length}</small></h2>
         <ul>${members.map(m=>`<li>${memberAvatar(m)}<div><b>${htmlText(m.name)}${m.id==="self"&&m.name!=="我"?"（我）":""}</b>
@@ -435,6 +436,7 @@ function renderCrewDetail(host,entry){
           `<div class="hub-blank hub-no-work">${icon("film")}<h3>尚未参与制作</h3><p>点击「参与制作」，选择剧集或具体节点。</p></div>`}
       </section>
     </div>`;
+  mountBoards(host.querySelector(".crew-boards"),group);
   host.querySelector("#join-work").onclick=()=>participateDialog(group);
   if(crewOwner(group)){
     host.querySelector("#invite-members").onclick=()=>inviteMembers(group);
