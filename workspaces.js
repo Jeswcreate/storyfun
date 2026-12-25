@@ -2,7 +2,7 @@
 
 // A canvas is a crew resource. Never use the active project or its selected crew as a fallback.
 function memberCrews(){
-  return walletIsConnected()?collectCrews().map(entry=>entry.group).filter(g=>Array.isArray(g.members.self)):[];
+  return walletIsConnected()?collectCrews().map(entry=>entry.group).filter(g=>Array.isArray(g.members[crewActor])):[];
 }
 function boardMember(id){
   return memberCrews().find(g=>g.id===id);
@@ -33,23 +33,7 @@ function restoreSubmittedClips(film,production){
 }
 
 function seedBoards(group){
-  const boards=[];
-  const example=ftxCrews.slice(0,3).findIndex(g=>g.id===group.id);
-  if(ftxSession&&example!==-1){
-    const s=editions.get(ftxId)[example], sample=ftxCases[example];
-    const board=blankBoard(group,["回单上的名字","直播间的停顿","账本特写"][example],"sample");
-    const clip=renderClip(s.film.assets[s.film.story[sample.node].asset]);
-    clip.title=board.name;
-    board.script=sample.premise;
-    const writer=Object.keys(group.members).find(k=>group.members[k].includes("script"));
-    if(writer)board.comments.push({author:accountName(writer),role:"编剧",subject:"文字",text:sample.note||sample.premise,crewId:group.id});
-    board.prompt=sample.note||"保留环境音，切入细节特写，停顿后再揭示线索。";
-    const maker=Object.keys(group.members).find(k=>group.members[k].includes("video"));
-    board.versions.push({clip,crewId:group.id,author:maker,ratio:"16:9",seconds:clip.duration,prompt:board.prompt});
-    board.image="poster:own-0";
-    board.video="clip:own-0";
-    boards.push(board);
-  }
+  const boards=ftxCanvasSamples(group);
   for(const states of editions.values())for(const s of states){
     // Legacy node drafts were shared. A recording of participation alone never proves ownership.
     const ownComments=(s.comments||[]).filter(c=>c.crewId===group.id);
@@ -93,7 +77,15 @@ function seedBoards(group){
 function crewBoards(group){
   if(!boardMember(group.id))return [];
   const list=readLocal(boardKey(group),null);
-  if(list)return list.filter(b=>b.crewId===group.id);
+  if(list){
+    const own=list.filter(b=>b.crewId===group.id);
+    const added=ftxCanvasSamples(group).filter(b=>!own.some(old=>old.id===b.id));
+    if(added.length){
+      own.push(...added);
+      writeLocal(boardKey(group),own);
+    }
+    return own;
+  }
   const initial=seedBoards(group);
   if(initial.length)writeLocal(boardKey(group),initial);
   return initial;
@@ -120,9 +112,9 @@ function newBoardDialog(group){
 }
 function boardCards(group,boards,choosing=false){
   return boards.map(b=>{
-    const cut=b.versions.at(-1);
+    const cut=b.versions.at(-1), progress=cut&&cutProgress(cut);
     const info=`<span class="board-cover">${cut?.clip?.poster?`<img src="${htmlText(cut.clip.poster)}" alt="">`:icon("spark")}</span>
-      <span><b>${htmlText(b.name)}</b><small>${b.versions.length?`${b.versions.length} 部成片 · ${cutStatus(cut)}`:"创作中"}</small></span>${icon("right")}`;
+      <span><b>${htmlText(b.name)}</b><small>${progress?`<span class="board-state" data-status="${progress.status}">${progress.label}</span>${b.versions.length>1?` · ${b.versions.length} 部成片`:""}`:"创作中"}</small></span>${icon("right")}`;
     return choosing?`<button class="board-tile" data-pick-board="${b.id}">${info}</button>`:
       `<a class="board-tile" href="${boardURL(group,b)}" data-route>${info}</a>`;
   }).join("");
@@ -134,7 +126,7 @@ function mountBoards(host,group){
   host.querySelector("#create-board").onclick=()=>newBoardDialog(group);
 }
 function chooseBoard(state,borrowNode){
-  const available=memberCrews().filter(g=>!borrowNode||g.members.self.includes("video")&&crewCanEnter(state,g));
+  const available=memberCrews().filter(g=>!borrowNode||g.members[crewActor].includes("video")&&crewCanEnter(state,g));
   if(!available.length){
     openSheet("我的剧组",`<div class="sf-stack"><p>${borrowNode?"引用落选片需要本组的制作岗位和该命题的共创资格。":"创建或加入剧组后，即可使用剧组画布。"}</p><a class="button primary" href="#studio/crews" data-route>我的剧组</a></div>`);
     return;
@@ -159,7 +151,7 @@ function chooseBoard(state,borrowNode){
 }
 function boardComments(group,board,subject){
   if(!boardMember(group.id))return;
-  const roles=group.members.self;
+  const roles=group.members[crewActor];
   openSheet("画布批注",`<div class="sf-stack"><p>${htmlText(group.name)} · ${htmlText(board.name)}</p>
     <div class="comments" aria-live="polite">${board.comments.slice().reverse().map(c=>`<article><div><strong>${htmlText(c.author)}</strong>
     <span>${htmlText(c.role)} · ${htmlText(c.subject||"画布")}</span></div><p>${htmlText(c.text)}</p></article>`).join("")||"暂无批注"}</div>
@@ -170,8 +162,8 @@ function boardComments(group,board,subject){
   if(form)form.onsubmit=e=>{
     e.preventDefault();
     const value=form.elements.comment.value.trim();
-    if(!value||!boardMember(group.id)?.members.self.length)return;
-    board.comments.push({author:"我",role:roleNames(roles),text:value,subject,crewId:group.id});
+    if(!value||!boardMember(group.id)?.members[crewActor].length)return;
+    board.comments.push({author:teamMembers[crewActor].name,role:roleNames(roles),text:value,subject,crewId:group.id});
     if(!storeBoard(group,board)){board.comments.pop();return notify("批注未保存");}
     boardComments(group,board,subject);
   };
@@ -214,7 +206,7 @@ function renderBranch(host,state,id){
   const ready=!early&&!voting&&[e.round,e.nextRound].some(r=>r?.phase==="review"&&branchEntries(r,true).length);
   const records=Object.keys(e.archive||{}).filter(k=>{
     const v=state.production[id]?.versions[k];
-    return v&&!v.reference&&v.author==="self"&&+k!==e.current?.version;
+    return v&&!v.reference&&v.author===crewActor&&+k!==e.current?.version;
   });
   host.innerHTML=`<div class="production-page page branch-page">
     <div class="detail-bar"><nav class="production-path">
@@ -239,7 +231,7 @@ function renderBranch(host,state,id){
         ${originLine(v)}${v?.sheet?`<details><summary>署名与分配</summary>${splitDisplay(v.sheet.rows)}</details>`:""}</div>
     </article>`).join("")||`<div class="hub-blank"><h3>暂无分支视频</h3><p>${early?"预售期由获批剧组统一提交首版。":p&&p.outcome!=="winner"?"提案通过后，导演可以向这个节点投稿。":"剧组内部验收后，由导演在画布中投稿。"}</p></div>`}</div>
     <div class="branch-tools">
-      ${!early&&eligibleToProduce(state,id)&&node.title.trim()&&memberCrews().some(g=>g.members.self.includes("video")&&crewCanEnter(state,g))?`<button id="borrow-video" class="text-button">${icon("branch")}引用落选视频</button>`:""}
+      ${!early&&eligibleToProduce(state,id)&&node.title.trim()&&memberCrews().some(g=>g.members[crewActor].includes("video")&&crewCanEnter(state,g))?`<button id="borrow-video" class="text-button">${icon("branch")}引用落选视频</button>`:""}
       ${records.map(k=>`<button class="text-button" data-credit="${[film.id,state.edition,id,k].join("/")}">${branchVersionLabel(k)} · 领取 AI 额度（不能提现）</button>`).join("")}
     </div>
     </div>`;

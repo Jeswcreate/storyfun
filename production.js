@@ -82,9 +82,9 @@ function renderVersionTile(item, selected) {
 }
 
 function renderProduction(main,group,data){
-  const team={memberId:"self",data:{groups:[group],active:0}};
+  const team={memberId:crewActor,data:{groups:[group],active:0}};
   const mediaKey=boardMediaKey(group,data);
-  const roles=group.members.self;
+  const roles=group.members[crewActor];
   const library={};
   const demoAssets={};
   // Only bundled demo footage and this board's own dated cuts are reference material.
@@ -95,7 +95,7 @@ function renderProduction(main,group,data){
     library["clip:"+assetId]={type:"video",name:clip.title,src:clip.file,poster:clip.poster,assetId};
   }
   const source=data.legacy?editions.get(data.legacy.film)?.[data.legacy.edition]:null;
-  const demoIndex=ftxCrews.findIndex(g=>g.id===group.id);
+  const demoIndex=guestCanvases[group.id.slice(4)]?.edition??ftxCrews.findIndex(g=>g.id===group.id);
   const sample=source||editions.get(ftxId)?.[demoIndex]||editions.get(trainId)[0];
   for(const node of Object.values(sample.film.story)){
     if(node.asset&&!node.asset.startsWith("cut-"))addAsset(node.asset,sample.film.assets[node.asset]);
@@ -213,7 +213,7 @@ function renderProduction(main,group,data){
     drawGraph();
   }
   function canvasVersions(){
-    return data.versions.map((v,index)=>({index,clip:v.clip,status:v.stage||"pending",label:cutStatus(v),reference:v.reference})).filter(item=>item.clip);
+    return data.versions.map((v,index)=>({index,clip:v.clip,...cutProgress(v),reference:v.reference})).filter(item=>item.clip);
   }
   function handleAction(event){
     const action=event.target.closest("[data-cut]")?.dataset.cut;
@@ -301,7 +301,7 @@ function renderProduction(main,group,data){
       if(canProduce())content+=`<button class="button primary" type="button" id="production-generate"${generateTimer?" disabled":disabled}>${icon("spark")}${generateTimer?"正在准备演示版本…":"生成演示版本"}</button>`;
       if(data.versions.length)content+=`<div class="production-version">
         <label class="field"><span>组内成片</span><select name="version">${data.versions.map((v,i)=>
-          `<option value="${i}"${versionIndex===i?" selected":""}>${branchVersionLabel(i)} · ${cutStatus(v)}</option>`).join("")}</select></label>
+          `<option value="${i}"${versionIndex===i?" selected":""}>${branchVersionLabel(i)} · ${cutProgress(v).label}</option>`).join("")}</select></label>
         ${clip?`<video class="production-preview" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" controls playsinline preload="metadata"></video>`:"<p>素材暂不可用</p>"}
         ${cutControls(group,data.versions[versionIndex])}
       </div>`;

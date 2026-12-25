@@ -11,11 +11,11 @@ function crewStatus(state,access=projectEditAccess(state.film)){
   if(early)return {group:canEdit?"early":"paused",label:canEdit?"首期剧组":phaseNames[saleFor(state.film).status]};
   if(!canEdit)return {group:balance?"short":"empty",label:balance?"持仓不足":"未持仓",note:"还差 "+tokenNumber(editMinimum-balance)+" $"+symbol};
   const role=activeCrewRole(state);
-  return currentCrew(state.team).members.self?{group:"joined",label:"已加入 · "+(teamRoles[role]?.label||"待分配岗位")}:{group:"unassigned",label:unassignedCrewLabel};
+  return currentCrew(state.team).members[crewActor]?{group:"joined",label:"已加入 · "+(teamRoles[role]?.label||"待分配岗位")}:{group:"unassigned",label:unassignedCrewLabel};
 }
 function crewHint(state){
   const group=currentCrew(state.team);
-  return group.members.self?(roleNames(group.members.self)||"待分配岗位 · 只读浏览")+" · "+editionName(state):"可先浏览，创作时再选择剧组";
+  return group.members[crewActor]?(roleNames(group.members[crewActor])||"待分配岗位 · 只读浏览")+" · "+editionName(state):"可先浏览，创作时再选择剧组";
 }
 function showCrewGate(main, state) {
   const { film } = state;
@@ -46,7 +46,7 @@ function crewControls(state, membersId) {
   const group=currentCrew(state.team);
   return `<div class="crew-controls" role="group" aria-label="剧组协作">
     <button class="button" type="button" id="crew-role" aria-haspopup="dialog">
-      ${icon(role ? teamRoles[role].icon : "swapVertical")}${group.members.self ? htmlText(group.name) : "选择剧组"}${role ? icon("swapVertical") : ""}
+      ${icon(role ? teamRoles[role].icon : "swapVertical")}${group.members[crewActor] ? htmlText(group.name) : "选择剧组"}${role ? icon("swapVertical") : ""}
     </button>
     <button id="${membersId}" class="button outline" type="button" aria-haspopup="dialog">${icon("people")}成员与权限</button>
   </div>`;
@@ -197,7 +197,7 @@ function originLine(version) {
 
 function showVideoLibrary(state, id, data, group, onAdded) {
   const {film}=state;
-  const allowed=()=>boardMember(group.id)?.members.self.includes("video")&&crewCanEnter(state,group)&&group.id===data.crewId;
+  const allowed=()=>boardMember(group.id)?.members[crewActor].includes("video")&&crewCanEnter(state,group)&&group.id===data.crewId;
   if (!allowed()) return;
   if(!eligibleToProduce(state,id))return notify("请先提交新剧情提案并通过投票");
   if (!state.draft[id]?.title.trim()) { notify("先在剧情设置中命名并保存节点，再引用视频"); return; }
@@ -212,7 +212,7 @@ function showVideoLibrary(state, id, data, group, onAdded) {
         const local = item.filmId === film.id;
         const status = permission(item);
         const ready = local || status === "approved";
-        const label = alreadyUsed(item) ? "已引用" : ready ? "引用到画布" : status === "pending" ? (item.author === "self" ? "处理授权申请" : "演示原作者处理") : status === "rejected" ? "重新申请" : "申请授权";
+        const label = alreadyUsed(item) ? "已引用" : ready ? "引用到画布" : status === "pending" ? (item.author === crewActor ? "处理授权申请" : "演示原作者处理") : status === "rejected" ? "重新申请" : "申请授权";
         return `<article>
           <video src="${htmlText(item.clip.file)}" poster="${htmlText(item.clip.poster)}" controls playsinline preload="none"></video>
           <div><small>${local ? "可直接引用" : status === "approved" ? "原作者已授权" : status === "pending" ? "等待原作者授权" : status === "rejected" ? "授权被拒绝" : "需原作者授权"}</small>
@@ -245,7 +245,7 @@ function showVideoLibrary(state, id, data, group, onAdded) {
     if (!availableVersions(state, id).some((source) => source.key === item.key)) { notify("该版本已不在可引用列表中"); return; }
     if (item.filmId !== film.id && permission(item) !== "approved") {
       if (permission(item) !== "pending") { authorize(item, "pending"); return; }
-      openSheet(item.author === "self" ? "原作者授权" : "原作者授权 · 演示", `<p class="dialog-intro">原作者 · ${teamMembers[item.author].name}</p>
+      openSheet(item.author === crewActor ? "原作者授权" : "原作者授权 · 演示", `<p class="dialog-intro">原作者 · ${teamMembers[item.author].name}</p>
         <p>允许《${htmlText(film.topic?editionName(state):film.title)}》的「${target}」引用《${htmlText(item.filmTitle)}》的「${htmlText(item.clip.title)}」参加选片并在当选后播放？</p>
         <p class="dialog-intro">仅限本节点，保留原作者与参与成员署名，不允许再次转授权。</p>
         <div class="crew-actions"><button type="button" id="deny-use" class="button outline">拒绝</button><button type="button" id="grant-use" class="button primary">同意授权</button></div>`);
@@ -256,8 +256,8 @@ function showVideoLibrary(state, id, data, group, onAdded) {
     const { clip, credits, result, ...origin } = item;
     const reference = { ...origin, permissionKey:permissionKey(item), targetFilm: film.id, targetEdition:state.edition,targetNode: id };
     const index = data.versions.length;
-    const version = {clip:renderClip(clip),reference,crewId:group.id,ratio:"16:9",seconds:clip.duration,author:"self",
-      credits:[...credits,{member:"self",role:"引用与编排"}]};
+    const version = {clip:renderClip(clip),reference,crewId:group.id,ratio:"16:9",seconds:clip.duration,author:crewActor,
+      credits:[...credits,{member:crewActor,role:"引用与编排"}]};
     if(!referenceAllowed(film,id,data,version)||!store({versions:[...data.versions,version]}))return;
     sheet.close();
     onAdded(index);

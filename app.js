@@ -69,7 +69,7 @@ function buildFilmState(film,edition=0) {
     film, edition, storage, saved, draft, draftBase:structuredClone(draft),
     progress, watched: progress.watched,
     comments,
-    team: { memberId: "self", data: readLocal(storage.team, initialTeamData(film)) },
+    team: { memberId: crewActor, data: readLocal(storage.team, initialTeamData(film)) },
     plays,
     production,
     elections,
@@ -205,7 +205,7 @@ function renderPage(page, focus = true, initialNode) {
   viewCleanup?.();
   viewCleanup = undefined;
   const { view, film } = page;
-  if(page.vote||film)for(const list of editions.values())for(const item of list)closeExpiredRounds(item);
+  if(page.vote||film||view.startsWith("crew-"))for(const list of editions.values())for(const item of list)closeExpiredRounds(item);
   const state = film && (view === "player" || view === "watch-detail"
     ? editions.get(film.id)?.[page.edition] ?? latestEpisode(film)
     : filmStates.get(film.id));
@@ -440,7 +440,7 @@ function showCollaboration(state) {
   const group=currentCrew(state.team);
   openSheet("成员与权限", `
     ${crewDirectory(state)}
-    ${group.members.self?`<a class="button outline" href="#studio/crews/${group.id}" data-route>剧组详情与画布</a>`:""}
+    ${group.members[crewActor]?`<a class="button outline" href="#studio/crews/${group.id}" data-route>剧组详情与画布</a>`:""}
     <button class="button outline" id="edit-crew">选择剧组</button>`);
   sheet.querySelector("#edit-crew").onclick=()=>showCrewRoles(state);
 }

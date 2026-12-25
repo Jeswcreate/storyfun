@@ -45,14 +45,20 @@
 .private-board .board-prompt { font-size:14px; color:var(--secondary); line-height:1.6; overflow-wrap:anywhere; }
 .private-board .board-prompt summary { cursor:pointer; }
 .private-board .production-switch { grid-template-columns: repeat(3, minmax(0,1fr)); }
-.private-board .version-tile { --status-color: var(--accent); }
-.private-board .version-tile[data-status="pending"], .private-board .version-tile[data-status="platform"] { --status-color: #facd83; }
-.private-board .version-tile[data-status="revision"] { --status-color: #ff9d9d; }
+.board-state, .cut-actions, .private-board .version-tile { --status-color: var(--accent); }
+:is(.board-state, .cut-actions, .private-board .version-tile)[data-status="pending"] { --status-color: #facd83; }
+:is(.board-state, .cut-actions, .private-board .version-tile)[data-status="accepted"] { --status-color: #9dc8ff; }
+:is(.board-state, .cut-actions, .private-board .version-tile)[data-status="platform"] { --status-color: #d6b4ff; }
+:is(.board-state, .cut-actions, .private-board .version-tile)[data-status="voting"] { --status-color: #62e2bf; }
+:is(.board-state, .cut-actions, .private-board .version-tile)[data-status="revision"] { --status-color: #ff9d9d; }
+:is(.board-state, .cut-actions, .private-board .version-tile)[data-status="closed"] { --status-color: var(--secondary); }
+.board-state { color: var(--status-color); display: inline-flex; align-items: center; gap: 6px; }
+.board-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .private-board .version-tiles:has(.version-tile:only-child) { grid-template-columns: minmax(0,1fr); }
 .private-board .version-tile:only-child .version-cover { aspect-ratio: 16/9; max-height: 280px; }
 .private-board .production-header .button { flex: none; }
 .cut-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; text-align: left; min-width: 0; }
-.cut-actions strong { color: var(--accent); font-size: 14px; }
+.cut-actions strong { color: var(--status-color); font-size: 14px; }
 .cut-actions p { margin: 0; }
 .cut-actions .text-button { justify-self: start; }
 #cut-target [role=status] { margin: 0; }
@@ -61,6 +67,7 @@
 .private-board .production-version { grid-template-columns: minmax(0,1fr); }
 .sf-voting[data-ballot], .pitch-card[data-ballot] { scroll-margin-top: 20px; }
 @media (min-width: 1150px) {
+  .crew-boards .board-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .branch-cuts:has(> :nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 700px) {

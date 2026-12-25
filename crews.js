@@ -29,7 +29,7 @@ function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePag
   const early=isPresale(state.film);
   const groups=collectCrews().map(entry=>entry.group).filter(g=>crewCanEnter(state,g));
   const current=preferred||applicant?.id||currentCrew(state.team).id;
-  const permits=g=>!allowed.length||g.members.self.some(job=>allowed.includes(job));
+  const permits=g=>!allowed.length||g.members[crewActor].some(job=>allowed.includes(job));
   const selected=groups.find(g=>g.id===current&&permits(g))||groups.find(permits);
   const target=node??(activePage.view==="branch-detail"&&filmStates.get(activePage.film.id)===state?activePage.node:undefined);
   openSheet("选择剧组",`<div class="sf-stack hub-join">
@@ -37,7 +37,7 @@ function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePag
       <p>${early?"预售期仅获批的首期剧组可以制作。":htmlText(reason)||"选择本次参与制作的剧组。可随时切换，原作品归属和分账不变。"}</p></div>
     <div class="hub-options">${groups.map(g=>`<label class="hub-identity">
       <input type="radio" name="crew" value="${g.id}" ${g===selected?"checked":""} ${permits(g)?"":"disabled"}>
-      <div><b>${htmlText(g.name)}</b><small>${g.createdBy==="self"?"我创建的":"我加入的"} · ${htmlText(roleNames(g.members.self)||"待分配岗位")}</small>
+      <div><b>${htmlText(g.name)}</b><small>${g.createdBy===crewActor?"我创建的":"我加入的"} · ${htmlText(roleNames(g.members[crewActor])||"待分配岗位")}</small>
       ${permits(g)?"":`<small>需要${allowed.map(job=>teamRoles[job].label).join("或")}岗位</small>`}</div>
       <a class="text-button" data-route href="#studio/crews/${g.id}">${crewOwner(g)?"管理":"详情"}</a></label>`).join("")||"<p>暂无可用剧组</p>"}</div>
     ${selected?"":'<p>暂无符合岗位要求的剧组。请联系创建人分配岗位，或管理自己的剧组。</p>'}
@@ -95,7 +95,7 @@ function submissionNote(early){
 }
 function splitEditor(state,id,g,board,v,refresh){
   const {film}=state;
-  const canSend=()=>boardMember(g.id)?.members.self.includes("lead")&&covered(g.members)&&
+  const canSend=()=>boardMember(g.id)?.members[crewActor].includes("lead")&&covered(g.members)&&
     v.stage==="accepted"&&board.versions.includes(v)&&crewCanEnter(state,g)&&validTarget(state,id,board,v);
   if(!canSend())return;
   const save=()=>storeBoard(g,board);
@@ -112,7 +112,7 @@ function splitEditor(state,id,g,board,v,refresh){
       <p>由导演登记，逐个账户确认。兼岗只列一次，已确认的比例只能提高。其他成员可在本地代入演示。</p>
       ${rows.map((r,i)=>`<div class="sf-split"><div><b>${htmlText(r.name)}</b><p>${htmlText(r.role)}</p></div>
         <label><input type="number" class="sf-input" data-share="${i}" aria-label="${htmlText(r.name)}的比例" inputmode="decimal" min="${r.floor}" max="100" step="0.01" value="${r.pct}"> %</label>
-        <button class="text-button" data-confirm="${i}" ${r.ok?"disabled":""}>${r.ok?"已确认":r.key==="self"?"确认":"模拟确认"}</button></div>`).join("")}
+        <button class="text-button" data-confirm="${i}" ${r.ok?"disabled":""}>${r.ok?"已确认":r.key===crewActor?"确认":"模拟确认"}</button></div>`).join("")}
       ${rows.some(r=>r.key==="alice")?"":'<button class="text-button" id="author">＋ 采用甲剧组剧本，加入原编剧 Alice</button>'}
       <label><input type="checkbox" id="rights" ${v.rights?"checked":""}> 已核实署名及素材许可</label>
       <p>${submissionNote(isPresale(film))}</p>
@@ -128,7 +128,7 @@ function splitEditor(state,id,g,board,v,refresh){
     inputs.forEach((input,i)=>input.oninput=()=>{
       const r=rows[i];r.ok=false;
       sheet.querySelector(`[data-confirm="${i}"]`).disabled=false;
-      sheet.querySelector(`[data-confirm="${i}"]`).textContent=r.key==="self"?"确认":"模拟确认";
+      sheet.querySelector(`[data-confirm="${i}"]`).textContent=r.key===crewActor?"确认":"模拟确认";
       if(input.validity.valid&&input.value!==""&&input.valueAsNumber>=r.floor)r.pct=input.valueAsNumber;
       sync();save();
     });
@@ -178,7 +178,7 @@ function firstEditionReview(state){
   if(done)return;
   const send=sheet.querySelector("#send-initial");
   send.onclick=()=>{
-    if(!g.members.self?.includes("lead")||!crewCanEnter(state,g))return notify("仅获批剧组的导演可以提交完整剧集");
+    if(!g.members[crewActor]?.includes("lead")||!crewCanEnter(state,g))return notify("仅获批剧组的导演可以提交完整剧集");
     if(!covered(g.members))return showCrewRoles(state,{reason:"请在首期剧组中补齐必填岗位",done:()=>firstEditionReview(state)});
     send.textContent="模拟平台独立审核通过并上架";
     send.onclick=()=>{

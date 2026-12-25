@@ -86,7 +86,7 @@ function renderCreateProject(root,edition,topicId){
       form.querySelector("#only-source").hidden=fields.source.length!==1;
     }
     const group=applicantFor(s);
-    const director=group?.members.self.includes("lead");
+    const director=group?.members[crewActor]?.includes("lead");
     form.querySelector("#applicant").innerHTML=access.canEdit?`<span>${director?htmlText(group.name):"申请剧组"}</span>
       <button class="text-button" type="button" id="choose">${director?"切换剧组":"选择我担任导演的剧组"}${icon("right")}</button>`:
       walletIsConnected()?buyTokenLink(f):'<button type="button" class="text-button" id="login">连接钱包选择剧组</button>';
@@ -111,7 +111,7 @@ function renderCreateProject(root,edition,topicId){
     if(edition){
       const s=filmStates.get(data.film);
       const group=applicantFor(s);
-      if(submit&&!group?.members.self.includes("lead")){msg.textContent="请确认本人持仓达标，并选择你担任导演的剧组。";return;}
+      if(submit&&!group?.members[crewActor]?.includes("lead")){msg.textContent="请确认本人持仓达标，并选择你担任导演的剧组。";return;}
       if(submit&&!covered(group.members))return showMissingJobs(group);
       if(group){data.group=group.name;data.crewId=group.id;}
     }

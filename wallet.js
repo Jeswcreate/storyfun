@@ -91,7 +91,7 @@ function renderWalletStoryNodes(){
         ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}
       <div class="node-actions">
       ${projectEditAccess(film).canEdit?workNodeButton(film,state.edition,row.id,"查看分支详情"):""}
-      ${assigned?.members.self?`<a class="text-button" data-route href="#studio/crews/${assigned.id}">查看所属剧组 ${icon("right")}</a>`:""}
+      ${assigned?.members[crewActor]?`<a class="text-button" data-route href="#studio/crews/${assigned.id}">查看所属剧组 ${icon("right")}</a>`:""}
       <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属项目 ${icon("right")}</a></div>
     </details>`;
   }));

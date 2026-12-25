@@ -96,6 +96,8 @@ function ftxVersion(film,asset,crew,original,prompt){
   const credits=Object.entries(crew.members).map(([member,[role]])=>({member,role:roleNames([role])}));
   const rows=credits.map(({member,role},i)=>[accountName(member),role,crew.split[i]]);
   if(crew!==original){
+    // Original writing receives ten points. Guest sample sheets already reserve those points.
+    if(crew.split.reduce((a,b)=>a+b,0)===100)rows[1][2]-=10;
     const author=Object.keys(original.members)[1];
     credits.push({member:author,role:"原编剧"});
     rows.push([accountName(author),"原编剧",10]);
@@ -156,17 +158,20 @@ function seedFtx(state){
       const index=data.versions.findIndex(v=>v.ftxSample&&v.asset===asset);
       return index>=0?index:data.versions.push(ftxVersion(film,asset,group,crew,prompt))-1;
     }
-    const first=include(original.asset,crew,id===node?note:"");
+    const winner=ftxSession&&ftxGuestWinner(edition,id);
+    const owner=winner&&(prior?.guestWinner||(!prior?.round&&!prior?.nextRound))?ftxByKey.get("ftx-"+winner[0]):crew;
+    const first=include(original.asset,owner,id===node?note:"");
     const entry=elections[id]??={ftxSample:true,current:{version:first,clip:original.asset,credits:data.versions[first].credits}};
-    if(id!==node)continue;
+    if(id!==node){
+      if(ftxSession)attachFtxBallot(state,id,first,entry,include,winner);
+      continue;
+    }
     const indices=[first,...lineup.map((asset,j)=>include(asset,guests[j],example.cuts[asset][0]))];
     entry.lineup=lineup;
     if(prior&&!untouched)continue;
     if(!prior){
       const started=Date.now(),votes=[3260,2940,3570][edition];
-      entry.history={"film-1":{number:1,kind:"节点正片",branch:original.title,outcome:"winner",winner:first,
-        options:[{index:first,asset:original.asset,title:film.assets[original.asset].title,crew:crew.name,votes}],
-        total:votes,votes:{},closedAt:started-12*86400000,executed:started-12*86400000}};
+      entry.history=ftxFirstResult(state,id,first,votes);
       entry.round={number:2,phase:"voting",started,snapshot:account(film).snapshot,votes:{}};
     }
     entry.round.focus=example.focus;
@@ -181,13 +186,56 @@ function ftxTry(film,view,hash=routeHash(view,film)){
   if(film.id!==ftxId||ftxSession)return "";
   return `<a class="text-button ftx-try" href="?demo=ftx${hash}">体验${view==="vote-detail"?"投票":"剧组共创"} ${icon("right")}</a>`;
 }
+// Only the FTX rehearsal can select a roster member. The simulated wallet and its ballot stay the same.
+const demoSeat=ftxSession&&new URLSearchParams(location.search).get("as");
+const crewActor=demoSeat&&ftxCrews.some(g=>Object.hasOwn(g.members,demoSeat))?demoSeat:"self";
+function switchFtxMember(){
+  if(!ftxSession)return;
+  if(!walletIsConnected())return showWalletConnect();
+  const choices=ftxCrews.map(g=>book.crewProfiles?.[g.id]||g);
+  const active=activePage.crewId||currentCrew(filmStates.get(ftxId).team).id;
+  const initial=choices.find(g=>g.id===active&&g.members[crewActor])||choices.find(g=>g.members[crewActor])||choices[0];
+  openSheet("切换演示身份",`<form class="sf-stack" id="ftx-person">
+    <label class="field">FTX 剧组<select name="crew">${choices.map(g=>
+      `<option value="${g.id}" ${initial===g?"selected":""}>${htmlText(g.name)}</option>`).join("")}</select></label>
+    <div class="ftx-people" role="group" aria-label="选择剧组成员"></div>
+    <p>按该成员的岗位进入画布。各成员共用本标签页的演示钱包和投票记录。</p>
+    <button class="button primary">进入剧组</button></form>`);
+  const form=sheet.querySelector("#ftx-person"), select=form.elements.crew;
+  const roster=()=>choices.find(g=>g.id===select.value);
+  function draw(){
+    const g=roster();
+    const preferred=g.members[crewActor]?crewActor:g.members.self?"self":g.createdBy;
+    const people=crewMembers(g).filter(p=>ftxCrews.some(c=>Object.hasOwn(c.members,p.id)));
+    form.querySelector(".ftx-people").innerHTML=people.map(p=>`<label>
+      <input type="radio" name="actor" value="${htmlText(p.id)}" ${preferred===p.id?"checked":""} required>
+      ${memberAvatar(p)}<b>${htmlText(p.id==="self"?"原演示账户":p.name)}</b><small>${htmlText(p.role)}</small></label>`).join("");
+    const keep=activePage.boardId&&activePage.crewId===g.id;
+    form.querySelector("button").textContent=keep?"返回当前画布":"进入剧组画布";
+  }
+  select.onchange=draw;
+  draw();
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const g=roster(), actor=form.elements.actor.value;
+    if(!g.members[actor])return;
+    const url=new URL(location.href);
+    if(actor==="self")url.searchParams.delete("as");else url.searchParams.set("as",actor);
+    if(!activePage.boardId||activePage.crewId!==g.id)url.hash="studio/crews/"+g.id;
+    sheet.close();
+    if(actor===crewActor)navigate(resolveRoute(url.hash));else location.assign(url.href);
+  };
+}
+
 function ftxModeBar(){
   if(!ftxSession)return;
   const strip=document.createElement("div");
   strip.className="ftx-mode";
-  strip.innerHTML=`<span>FTX 演示 · 独立记录</span><button type="button">重置演示</button>
+  strip.innerHTML=`<span>FTX 演示 · ${crewActor==="self"?"原账户":htmlText(teamMembers[crewActor].name)}</span>
+    <button type="button" id="ftx-switch">切换身份</button><button type="button" id="ftx-reset">重置演示</button>
     <a href="${location.pathname}${activePage.vote?"#vote/ftx-verdict":"#studio/ftx-verdict"}">退出演示</a>`;
-  strip.querySelector("button").onclick=()=>{
+  strip.querySelector("#ftx-switch").onclick=switchFtxMember;
+  strip.querySelector("#ftx-reset").onclick=()=>{
     openSheet("重置 FTX 演示",`<div class="sf-stack"><p>将清除这个标签页的演示记录，重新开启投票。原钱包与本地作品不受影响。</p><button class="button primary" id="reset-ftx">确认重置</button></div>`);
     sheet.querySelector("#reset-ftx").onclick=()=>{
       for(const key of Object.keys(sessionStorage))if(key.startsWith(ftxPrefix))sessionStorage.removeItem(key);
@@ -223,9 +271,19 @@ function pitchText(state,proposal){
 function ftxWork(state){
   if(state.film.id!==ftxId||!ftxCases[state.edition])return "";
   const {edition,film,elections,draft}=state,crew=ftxCrews[edition];
-  const {node,sourceNode}=ftxCases[edition],round=elections[node]?.round;
+  const {node,sourceNode}=ftxCases[edition];
   const pitches=Object.entries(elections).filter(([id,e])=>draft[id]&&e.proposal?.sourceNode===sourceNode);
-  const participants=branchEntries(round,true).map(([k])=>state.production[node]?.versions[k]).filter(v=>v?.sheet);
+  function contest(node){
+    const round=elections[node]?.round;
+    if(!round||!draft[node])return "";
+    const participants=branchEntries(round,true).map(([k])=>state.production[node]?.versions[k]).filter(v=>v?.sheet);
+    return `<div><span>成片投票</span>${workNodeButton(film,edition,node,draft[node].title)}<small>${round.phase==="voting"?"投票中":round.phase==="review"?"审核中":"已结束"}</small></div>
+    ${participants.length?`<details class="ftx-guest"><summary>参选片分工 · ${participants.map(v=>htmlText(v.sheet.name)).join("、")}</summary>
+      <div class="ftx-shares">${participants.map(v=>`<div>
+        <b>${htmlText(v.sheet.name)}</b> · ${htmlText(film.assets[v.asset]?.title||"参选片")}
+        ${splitDisplay(v.sheet.rows)}</div>`).join("")}</div>
+    </details>`:""}`;
+  }
   return `<section class="ftx-work">
     <div><b>${crew.name} · 主创</b><a class="text-button" ${seriesVoteLink(state)}>查看本剧投票 ${icon("right")}</a></div>
     <div class="pitch-branch"><span>「${htmlText(pitchSource(state,{sourceNode}))}」之后 · ${pitches.length} 条剧情提案</span><button class="text-button" id="add-pitch">${icon("plus")} 提出新走向</button></div>
@@ -233,12 +291,8 @@ function ftxWork(state){
       ${workNodeButton(film,edition,id,p.title)}
       <small>${htmlText(p.crew)} · ${pitchStatus(p)}</small>
     </div>`).join("")}</section>
-    ${round&&draft[node]?`<div><span>成片投票</span>${workNodeButton(film,edition,node,draft[node].title)}<small>${round.phase==="voting"?"投票中":round.phase==="review"?"审核中":"已结束"}</small></div>`:""}
-    ${participants.length?`<details class="ftx-guest"><summary>参选片分工 · ${participants.map(v=>htmlText(v.sheet.name)).join("、")}</summary>
-      <div class="ftx-shares">${participants.map(v=>`<div>
-        <b>${htmlText(v.sheet.name)}</b> · ${htmlText(film.assets[v.asset]?.title||"参选片")}
-        ${splitDisplay(v.sheet.rows)}</div>`).join("")}</div>
-    </details>`:""}
+    ${contest(node)}
+    ${Object.keys(elections).filter(id=>id!==node&&elections[id].demoContest).map(contest).join("")}
   </section>`;
 }
 
