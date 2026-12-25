@@ -431,7 +431,7 @@ function studioProject(film) {
   };
   if (film.id === "paper-moon") story.choice.writer = "self";
   return {
-    ...film, preproduction: true, story, assets: {}, comments: [],
+    ...film, preproduction: true, story, assets: {sample:{...trainAssets.opening,title:"演示素材 · 零点来电"}}, comments: [],
     suggestions: [{ label: "突出结局线索", prompt: `${choice}，你会选择哪条路？`, labels: paths.map(([label]) => label) }]
   };
 }
@@ -442,12 +442,12 @@ const demoEthInUsd = 2_500;
 // Fictional 24-hour market-cap samples in millions of USD, in chronological order.
 const demoMarkets = {
   "after-last-train": { symbol: "LAST", balance: 2_500_000, editMinimum: 1_000_000, caps: [19.30 / 1.1606, 18.02, 18.16, 17.64, 19.06, 20.53, 19.66, 17.84, 17.62, 17.75, 18.47, 17.56, 18.21, 18.71, 18.06, 18.98, 19.27, 17.93, 18.60, 19.31, 20.68, 19.52, 19.46, 19.30] },
-  "fog-harbor": { symbol: "FOG", balance: 850_000, editMinimum: 1_500_000, graduated: true, caps: [5.56, 5.23, 5.32, 5.67, 5.64, 5.92, 5.59, 6.10, 5.98, 6.32, 6.16, 6.42] },
+  "fog-harbor": { symbol: "FOG", balance: 850_000, editMinimum: 1_500_000, caps: [5.56, 5.23, 5.32, 5.67, 5.64, 5.92, 5.59, 6.10, 5.98, 6.32, 6.16, 6.42] },
   "sunday-lost-and-found": { symbol: "SUNDAY", balance: 1_200_000, editMinimum: 1_200_000, caps: [3.96, 4.11, 4.16, 3.92, 4.04, 3.84, 3.91, 3.77, 3.80, 3.72, 3.73, 3.74] },
   "ninth-window": { symbol: "NINTH", balance: 420_000, editMinimum: 500_000, caps: [1.71, 1.75, 1.77, 1.74, 1.79, 1.91, 1.87, 1.92, 1.86, 2.04, 2.01, 2.08] },
   "long-day-observatory": { symbol: "LDAY", balance: 2_000_000, editMinimum: 1_500_000, caps: [1.18, 1.15, 1.09, 1.16, 1.20, 1.09, 1.04, 1.13, 1.10, 1.15, 1.11, 1.12] },
   "borrowed-wind": { symbol: "BWIND", balance: 160_000, editMinimum: 250_000, caps: [0.695, 0.702, 0.658, 0.710, 0.717, 0.756, 0.731, 0.759, 0.775, 0.737, 0.786, 0.802] },
-  "paper-moon": { symbol: "PMOON", balance: 1_800_000, editMinimum: 750_000, graduated: true, caps: [1.33, 1.41, 1.37, 1.48, 1.42, 1.45, 1.52, 1.51, 1.55, 1.47, 1.56, 1.58] },
+  "paper-moon": { symbol: "PMOON", balance: 1_800_000, editMinimum: 750_000, caps: [1.33, 1.41, 1.37, 1.48, 1.42, 1.45, 1.52, 1.51, 1.55, 1.47, 1.56, 1.58] },
   "dune-post-office": { symbol: "DUNE", balance: 0, editMinimum: 350_000, caps: [0.875, 0.856, 0.901, 0.895, 0.810, 0.845, 0.802, 0.778, 0.785, 0.805, 0.803, 0.799] },
   "silent-bronze-bell": { symbol: "BELL", balance: 500_000, editMinimum: 400_000, caps: [0.463, 0.477, 0.461, 0.486, 0.513, 0.470, 0.502, 0.528, 0.521, 0.525, 0.541, 0.552] },
   "snow-beyond-the-hill": { symbol: "SNOW", balance: 911_000, editMinimum: 600_000, caps: [0.685, 0.668, 0.690, 0.711, 0.721, 0.705, 0.702, 0.735, 0.717, 0.743, 0.745, 0.752] },
@@ -457,5 +457,7 @@ const demoMarkets = {
 function projectEditAccess(film) {
   const { symbol, balance, editMinimum } = demoMarkets[film.id];
   const connected = walletIsConnected();
-  return { symbol, balance: connected ? balance : null, editMinimum, canEdit: connected && balance >= editMinimum };
+  const early = isPresale(film);
+  const canEdit = connected && (early ? saleFor(film)?.approved && saleFor(film).status === "presale" : balance >= editMinimum);
+  return { symbol, balance: connected ? balance : null, editMinimum, canEdit: !!canEdit, early };
 }

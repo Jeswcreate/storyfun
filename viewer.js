@@ -261,11 +261,11 @@ function mountPlayer(main, { film, story, preview, draftPreview, onBack, onVisit
     if (!preview) current.addEventListener("playing", () => {
       if (video !== current) return;
       onVisit(id);
-      onPlay(id);
     }, { once: true });
     current.addEventListener("pause", syncPlay);
     current.addEventListener("ended", () => {
       if (video !== current) return;
+      if(!preview) onPlay(id,current);
       if (id === "opening" && mediaAssets[story.choice.asset]) playScene("choice", true);
       else if (id === "opening" || node.options) showChoice(id === "opening" ? "choice" : id, true);
       else showEnding();

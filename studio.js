@@ -169,7 +169,7 @@ function renderStudio(main, state) {
       if (!teamPermission(film, state.team, "script", "video")) {
         branchCost.hidden = true;
         showCrewRoles(state, {
-          allowed: ["script", "video"], reason: "选择编剧或 AI 导演即可继续创建分支。",
+          allowed: ["script", "video"], reason: "选择编剧或 制作即可继续创建分支。",
           done: () => {
             if (teamPermission(film, state.team, "script", "video")) {
               renderPage(activePage, true, appendStoryNode(draft, "a"));
@@ -365,7 +365,7 @@ function renderStudio(main, state) {
   }
 
   function targetSelect(index, target, disabled) {
-    const destinations = film.story[selected].options;
+    const destinations = editionStory(film,state.edition)[selected].options;
     return `<select aria-label="选项 ${optionLetter(index)} 指向的节点" name="target-${index}"${disabled}>${destinations.map(({ target: id }) => `
       <option value="${id}" ${id === target ? "selected" : ""}>${nodeMeta[id].type} · ${htmlText(draft[id].title)}</option>`).join("")}</select>`;
   }
@@ -394,6 +394,7 @@ function renderStudio(main, state) {
       <a class="button outline" href="${productionHash(film, selected)}" data-route>${icon("film")}打开视频制作画布</a>
       ${browsing ? '<button type="button" class="button outline" id="join-node" aria-haspopup="dialog">选择岗位参与创作</button>' : ""}
       <div class="node-type"><span>节点类型</span><span class="type-value">${icon(meta.icon)}${meta.type}</span></div>
+      ${added?proposalControl(state,selected):""}
       ${renderTeamWorkflow(state, selected)}
       <label class="field"><span>节点名称</span><input name="title" maxlength="28"${added ? ' placeholder="未命名节点"' : " required"}${mayEditField(selected, "title") ? "" : " readonly"} value="${htmlText(node.title)}"></label>
       ${media}
@@ -411,6 +412,7 @@ function renderStudio(main, state) {
         ${selected === "choice" ? `<button class="text-button assistant-link" id="suggest" type="button"${disabled}>${icon("spark")}AI 建议</button>` : ""}
       ` : ""}
       ${node.summary !== undefined ? `<label class="field"><span>结局简介</span><textarea name="summary" required rows="3" maxlength="120"${readOnly}>${htmlText(node.summary)}</textarea></label>` : ""}`;
+    if(added)bindProposal(form,state,selected);
     if (browsing) form.querySelector("#join-node").onclick = () => showCrewRoles(state, { done: refreshRole });
     const assetButton = form.querySelector("#asset-preview");
     if (assetButton) assetButton.onclick = () => state.onAsset(draft[selected].asset);
@@ -434,7 +436,7 @@ function renderStudio(main, state) {
       save.disabled = true;
       return;
     }
-    const dirty = JSON.stringify(draft) !== JSON.stringify(state.saved);
+    const dirty = JSON.stringify(draft) !== JSON.stringify(state.draftBase);
     status.innerHTML = message || (dirty ? "未保存的更改" : icon("check") + "已保存");
     save.disabled = !dirty || !canChangeStory;
   }
@@ -571,7 +573,7 @@ function renderStudio(main, state) {
   save.onclick = () => {
     if (!teamPermission(film, state.team, "script", "video") || !validDraft()) return;
     const persisted = state.onSave();
-    state.saved = structuredClone(draft);
+    state.draftBase = structuredClone(draft);
     updateDirty(persisted ? undefined : "已保存到当前会话");
   };
 

@@ -7,6 +7,7 @@ function formatMarketCap(cap) {
 function renderTokenMarket(film) {
   const market = demoMarkets[film.id];
   if (!market) return "";
+  if(isPresale(film))return saleCard(film);
   const { caps } = market;
   const first = caps[0];
   const last = caps[caps.length - 1];
@@ -43,7 +44,7 @@ function renderFeaturedFilm(film) {
     <section class="feature featured-film" aria-labelledby="featured-title">
       <img class="feature-art" src="${film.cover}" alt="" fetchpriority="high">
       <div class="feature-copy">
-        <p class="featured-label">首推剧集</p>
+        <p class="featured-label">首推剧集 · 3 个版本</p>
         <h1 id="featured-title">${film.title}</h1>
         ${renderTokenMarket(film)}
         <p class="featured-teaser">${film.teaser}</p>
@@ -60,7 +61,8 @@ function renderFilmCard(film, state) {
   const teaser = local ? film.synopsis.slice(0, 60) + (film.synopsis.length > 60 ? "…" : "") : film.teaser;
   const market = local ? `<span class="token-symbol">$${htmlText(demoMarkets[film.id].symbol)}</span>` : renderTokenMarket(film);
   let meta;
-  if (local) {
+  if(isPresale(film))meta="统一预售价 · $0.01";
+  else if (local) {
     meta = `${publishedExtras(state).length} 个已发布节点`;
   } else if (film.id === "ninth-window") {
     meta = `剧情路线 · 已解锁 ${ninthWindowRoute.progress.watched.length} / ${storyEndingIds(ninthWindowRoute.story).length} 个结局`;
@@ -105,7 +107,7 @@ function renderStudioList(main, films, filmStates) {
     return { film, state, access, status: crewStatus(state, access) };
   });
   const connected = walletIsConnected();
-  const groups = { all: "全部项目", unassigned: unassignedCrewLabel, pending: "待授权", invited: "已授权待上岗",
+  const groups = { all: "全部项目", unassigned: unassignedCrewLabel, early: "首期制作", paused: "暂未开放",
     joined: "已加入", short: "持仓不足", empty: "未持仓" };
   const counts = { all: projects.length };
   for (const { status } of projects) counts[status.group] = (counts[status.group] || 0) + 1;
@@ -122,7 +124,7 @@ function renderStudioList(main, films, filmStates) {
     count: films.length + " 个项目",
     layout: "project-list", filters, selector,
     cards: projects.map(({ film, state, access, status }) => {
-      const edited = access.canEdit && JSON.stringify(state.draft) !== JSON.stringify(state.saved);
+      const edited = access.canEdit && JSON.stringify(state.draft) !== JSON.stringify(state.draftBase);
       const role = activeCrewRole(state);
       const action = !access.canEdit ? "查看门槛" : role ? "继续共创" : "进入工作区";
       const stage = hasPublicNodes(state) ? "已在首页展示" : film.localProject ? "项目草稿" : "剧情草稿";
@@ -135,7 +137,7 @@ function renderStudioList(main, films, filmStates) {
             </div>
             ${renderProjectAccess(access, false)}
             <div class="catalog-meta">
-              ${access.canEdit ? `<span>${icon("branch")}${Object.keys(state.saved).length} 个节点 · ${storyEndingIds(state.saved).length} 个结局</span>
+              ${access.canEdit ? `<span>${icon("branch")}${Object.keys(state.draft).length} 个节点 · ${storyEndingIds(state.saved).length} 个结局</span>
                 ${film.localProject || film.preproduction ? `<span>${stage}</span>` : ""}
                 ${edited ? `<span class="project-status pending">${icon("film")}有待保存的更改</span>` : ""}` : `<span>${htmlText(film.genre)}</span>`}
               ${status.note ? `<span class="participation-note">${status.note}</span>` : ""}
@@ -170,24 +172,27 @@ function renderStudioList(main, films, filmStates) {
 
 function renderProjectEarnings(film, state, { symbol, balance }) {
   if (balance === null) return "";
-  const nodes = walletStoryNodes(film.id, state);
+  const nodes=editions.get(film.id).flatMap(item=>walletStoryNodes(film.id,item).map(row=>({
+    ...row,title:(film.id===trainId?editionName(item)+" · ":"")+(item.edition===1&&row.id==="train-choice"?"车窗倒影":row.title)
+  })));
   if (!nodes.length) return "";
   const total = nodes.reduce((sum, { income }) => sum + income, 0);
   return `
     <div class="project-earnings">
       <div class="project-earnings-header">
         <h3>我的节点</h3>
-        <span>累计收入 <strong>${tokenNumber(total)} $${symbol}</strong></span>
+        <span>累计收入 <strong>${money(total)}</strong></span>
       </div>
       <dl>${nodes.map(({ title, income, isDraft, plays }) => `
         <div>
           <dt>${htmlText(title)}${isDraft ? '<span class="project-node-draft">草稿</span>' : ""}</dt>
-          <dd>${tokenNumber(income)} $${symbol}${plays.length ? "<small>新增播放待结算</small>" : ""}</dd>
+          <dd>${income?money(income):"正在统计"}${plays.length ? "<small>新增播放待结算</small>" : ""}</dd>
         </div>`).join("")}</dl>
     </div>`;
 }
 
-function renderProjectAccess({ symbol, balance, editMinimum, canEdit }, showStatus = true) {
+function renderProjectAccess({ symbol, balance, editMinimum, canEdit, early }, showStatus = true) {
+  if(early)return `<div class="project-access"><span class="project-token">$${symbol}</span><span>${canEdit?"首期剧组已获批":"开盘前仅获批首期剧组可制作"}</span></div>`;
   const status = balance === null ? "待连接钱包" : canEdit ? "持仓达标" : balance === 0 ? "未持仓" : "持仓不足";
   return `
     <div class="project-access">

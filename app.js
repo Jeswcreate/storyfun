@@ -19,7 +19,9 @@ const pages = {
   player: { title: "播放短片", suffix: "/play" },
   "studio-list": { title: "项目列表", studio: true },
   "studio-detail": { title: "项目详情", studio: true },
-  "project-create": { title: "创建项目", studio: true, hash: "#create" },
+  "project-create": {title:"提报叙事",hash:"#create"},
+  "edition-create": {title:"申请新版本",hash:"#edition"},
+  "support": {title:"支持版本",vote:true,hash:"#vote/support"},
   preview: { title: "预览作品", studio: true, suffix: "/preview" },
   holdings: { title: "我的资产", hash: "#wallet" }
 };
@@ -35,25 +37,31 @@ const routes = new Map(Object.entries(pages).flatMap(([view, page]) => {
   });
 }));
 
-function buildFilmState(film) {
-  const suffix = film.id === "after-last-train" ? "" : ":" + film.id;
+function buildFilmState(film,edition=0) {
+  const suffix = (film.id === trainId ? "" : ":" + film.id)+(edition?":edition-"+edition:"");
   const storage = Object.fromEntries(Object.entries(keys).map(([kind, key]) => [kind, key + suffix]));
   storage.route = storage.discovered + ":route-v1";
-  const saved = restoreStory(film, readLocal(storage.story, film.story));
+  storage.public=storage.story+":released";
+  const oldDraft=readLocal(storage.story,null);
+  const saved=readLocal(storage.public,editionStory(film,edition));
   const production = readLocal(storage.production, {});
   const elections = readLocal(storage.election, {});
-  if (film.id === "after-last-train" && saved.choice) {
+  if (!edition && film.id===trainId && saved.choice) {
     seedTrainChoice(film, saved.choice, production, elections);
   }
-  restoreCommunityVideos(film, saved, production, elections);
-  restoreVotingRecords(film, saved, production, elections);
+  if(!edition){
+    restoreCommunityVideos(film, saved, production, elections);
+    restoreVotingRecords(film, saved, production, elections);
+  }else restoreReferences(film,production,elections);
   for (const [id, { current }] of Object.entries(elections)) {
     if (saved[id] && current && Object.hasOwn(film.assets, current.clip)) saved[id].asset = current.clip;
   }
   const plays = readLocal(storage.plays, {});
-  const progress = restoreRouteProgress(film, saved, storage, plays);
-  return {
-    film, storage, saved, draft: structuredClone(saved),
+  const progress=restoreRouteProgress(edition ? {...film,id:"edition"+edition} : film,saved,storage,plays);
+  progress.started=!!readLocal(storage.route,null);
+  const draft=oldDraft ? (edition ? oldDraft : restoreStory(film,oldDraft)) : structuredClone(saved);
+  const state={
+    film, edition, storage, saved, draft, draftBase:structuredClone(draft),
     progress, watched: progress.watched,
     comments: readLocal(storage.comments, film.comments),
     team: { memberId: "self", data: readLocal(storage.team, initialTeamData(film)) },
@@ -62,10 +70,14 @@ function buildFilmState(film) {
     elections,
     zoom: 100
   };
+  initializeCrew(film,state.team);
+  hydrateBallots(state);
+  return state;
 }
 
-const filmStates = new Map(projectFilms.filter((film) => film.story).map((film) => [film.id, buildFilmState(film)]));
-
+setupWallet();
+const editions=new Map(projectFilms.map(f=>[f.id,editionNames(f).map((_,i)=>buildFilmState(f,i))]));
+const filmStates=new Map([...editions].map(([id,list])=>[id,list[book.choices[id]]||list[0]]));
 let activePage;
 let viewCleanup;
 let toastTimer;
@@ -143,6 +155,7 @@ function focusStorySection(page) {
 
 function navigate(page, back = false, initialNode) {
   if (page.hash === activePage.hash) {
+    if(sheet.open)sheet.close();
     if (initialNode) renderPage(page, true, initialNode);
     else if (page.section) focusStorySection(page);
     else main.focus({ preventScroll: true });
@@ -169,6 +182,7 @@ function renderPage(page, focus = true, initialNode) {
   viewCleanup?.();
   viewCleanup = undefined;
   const { view, film } = page;
+  if(page.vote||film)for(const list of editions.values())for(const item of list)closeExpiredRounds(item);
   const state = film && filmStates.get(film.id);
   document.title = [film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
   homeNav.removeAttribute("aria-current");
@@ -177,12 +191,19 @@ function renderPage(page, focus = true, initialNode) {
   if (view !== "holdings") (page.vote ? voteNav : page.studio ? storiesNav : homeNav).setAttribute("aria-current", "page");
   renderHeaderWallet();
 
+  if(view==="player"&&!mayWatch(film)){
+    const detail=routes.get(routeHash("watch-detail",film));
+    history.replaceState(null,"",detail.hash);
+    renderPage(detail,false);
+    watchGate(state,()=>navigate(page,false,initialNode));
+    return;
+  }
   if (state && page.studio && !projectEditAccess(film).canEdit) {
     showCrewGate(main, state);
   } else if (view === "holdings") {
     renderHoldings(main, { filmStates, onConnect: showWalletConnect, onDisconnect: () => changeWallet(false) });
-  } else if (view === "project-create") {
-    renderCreateProject(main, saveLocalProject);
+  } else if (view === "project-create" || view==="edition-create") {
+    renderCreateProject(main,view==="edition-create");
   } else if (page.vote) {
     renderVoting(main, view, state);
   } else if (film && !state) {
@@ -197,6 +218,7 @@ function renderPage(page, focus = true, initialNode) {
       () => showRoutes(film, state.saved, state.progress,
         (id) => navigate(routes.get(routeHash("player", film)), false, id)));
     mountPublishedExtras(main, state);
+    mountEdition(state,view);
   } else if (view === "studio-list") {
     renderStudioList(main, projectFilms, filmStates);
   } else if (view === "production") {
@@ -220,9 +242,8 @@ function renderPage(page, focus = true, initialNode) {
       onZoom: (level) => { state.zoom = level; },
       onSave: () => {
         if (!teamPermission(film, state.team, "script", "video")) return false;
-        state.saved = structuredClone(state.draft);
-        const persisted = writeLocal(state.storage.story, state.saved);
-        notify(persisted ? (film.preproduction ? "剧情草稿已保存" : "更改已保存，观看端已同步") : "更改已应用到当前会话");
+        const persisted=saveDraft(state);
+        notify(persisted ? "制作草稿已保存，公开剧情不变" : "更改仅保留在当前会话");
         return persisted;
       },
       onPreview: () => navigate(routes.get(routeHash("preview", film))),
@@ -244,32 +265,19 @@ function renderPage(page, focus = true, initialNode) {
       onVisit: (id) => {
         if (preview) return;
         progress.current = id;
+        progress.started=true;
         if (!progress.seen.includes(id)) progress.seen.push(id);
         writeLocal(state.storage.route, progress);
       },
-      onPlay: (id) => recordStoryPlayback(state, id),
+      onPlay: (id,video) => recordCompletion(state,id,video),
       onExtra: (id) => playExtra(state, id, preview)
     });
   }
 
+  if(view==="studio-detail" && projectEditAccess(film).canEdit)mountEdition(state,view);
   window.scrollTo({ top: 0, behavior: "instant" });
   if (focus && !initialNode && view !== "player" && view !== "preview") main.focus({ preventScroll: true });
   if (page.section) focusStorySection(page);
-}
-
-function saveLocalProject(project) {
-  if (!writeLocal(localProjectsKey, [project, ...localProjectDrafts])) return false;
-  localProjectDrafts.unshift(project);
-  const film = localProjectFilm(project);
-  projectFilms.unshift(film);
-  filmStates.set(film.id, buildFilmState(film));
-  const view = "studio-detail";
-  const hash = routeHash(view, film);
-  const page = { ...pages[view], view, film, hash };
-  routes.set(hash, page);
-  navigate(page);
-  notify("项目草稿已创建");
-  return true;
 }
 
 function setCreateStoryMenu(open) {
@@ -284,14 +292,14 @@ function showCreateStoryNode() {
   }
   const editable = projectFilms.filter((film) => filmStates.has(film.id) && projectEditAccess(film).canEdit);
   if (!editable.length) {
-    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>创建项目</a>`);
+    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>提报叙事</a>`);
     return;
   }
   openSheet("创建故事节点", `
     <form id="create-node-form" class="create-node-form">
-      <p class="dialog-intro">仅展示持仓达标的故事。创建节点需要编剧或 AI 导演岗位。</p>
+      <p class="dialog-intro">选择有共创资格的故事和当前版本。编剧或制作可免费建草稿。</p>
       <label class="field"><span>所属故事</span><select name="project" required>
-        ${editable.map((film) => `<option value="${film.id}"${activePage.film === film ? " selected" : ""}>${htmlText(film.title)} · $${projectEditAccess(film).symbol}</option>`).join("")}
+        ${editable.map((film) => `<option value="${film.id}"${activePage.film === film ? " selected" : ""}>${htmlText(film.title)} · ${editionName(filmStates.get(film.id))} · $${projectEditAccess(film).symbol}</option>`).join("")}
       </select></label>
       <button class="button primary" type="submit">${icon("plus")}创建节点</button>
     </form>`);
@@ -302,10 +310,11 @@ function showCreateStoryNode() {
     const createNode = () => {
       if (!teamPermission(state.film, state.team, "script", "video")) return;
       const id = appendStoryNode(state.draft);
+      saveDraft(state);
       navigate(routes.get(routeHash("studio-detail", state.film)), false, id);
     };
     if (teamPermission(state.film, state.team, "script", "video")) createNode();
-    else showCrewRoles(state, { allowed: ["script", "video"], reason: "选择编剧或 AI 导演即可继续创建节点。", done: createNode });
+    else showCrewRoles(state, { allowed: ["script", "video"], reason: "选择编剧或制作即可继续创建节点。", done: createNode });
   };
 }
 
@@ -325,7 +334,7 @@ function renderHeaderWallet() {
 
 function changeWallet(connected) {
   setWalletConnection(connected);
-  if (activePage.vote || ["holdings", "studio-detail", "studio-list", "production", "preview"].includes(activePage.view)) {
+  if (activePage.vote || ["holdings", "studio-detail", "studio-list", "production", "preview","watch-detail"].includes(activePage.view)) {
     renderPage(activePage);
   } else {
     renderHeaderWallet();
@@ -403,15 +412,8 @@ function showCollaboration(state, node) {
   const joined = activeCrewRole(state);
   const canGrant = teamPermission(film, team, "lead");
   openSheet("项目协作", `
-    <div class="team-directory">${Object.keys(teamMembers).map((id) => {
-      const person = projectMember(team, id);
-      const role = teamRoles[person.role] ?? { label: "只读浏览", description: "选择岗位后可以参与创作和批注。" };
-      return `<div class="team-directory-member">
-        <span class="team-avatar" style="--member-color:${person.color}">${person.name[0]}</span>
-        <div><strong>${person.name} · ${role.label}${id === team.memberId ? "（当前）" : ""}</strong><p>${role.description}</p></div>
-        ${canGrant && !["lead", "self"].includes(id) ? `<select aria-label="授予${person.name}的角色" data-team-grant="${id}">${Object.entries(teamRoles).filter(([key]) => key !== "lead").map(([key, option]) => `<option value="${key}"${key === person.role ? " selected" : ""}>${option.label}</option>`).join("")}</select>` : ""}
-      </div>`;
-    }).join("")}</div>
+    ${crewDirectory(state)}
+    <button class="button outline" id="edit-crew">管理剧组与岗位</button>
     <h3 class="comment-heading">节点批注</h3>
     <div id="comments" class="comments" aria-live="polite"></div>
     ${canEdit && story[node] && !joined ? '<button class="button outline" type="button" id="join-comment">选择岗位后批注</button>' : ""}
@@ -421,15 +423,7 @@ function showCollaboration(state, node) {
       <button class="button primary" type="submit">添加批注</button>
     </form>` : ""}`);
   const list = sheet.querySelector("#comments");
-  for (const select of sheet.querySelectorAll("[data-team-grant]")) select.onchange = (event) => {
-    if (!teamPermission(film, team, "lead")) return;
-    const { value: role, dataset: { teamGrant: id } } = event.currentTarget;
-    if (["lead", "self"].includes(id) || !Object.hasOwn(teamMembers, id) || role === "lead" || !Object.hasOwn(teamRoles, role)) return;
-    if (teamCommit(state, { grants: { ...team.data.grants, [id]: role } })) {
-      renderPage(activePage, true, activePage.view === "studio-detail" && story[node] ? node : undefined);
-      showCollaboration(state, node);
-    } else event.currentTarget.value = projectMember(team, id).role;
-  };
+  sheet.querySelector("#edit-crew").onclick=()=>showCrewRoles(state);
   function drawComments() {
     list.innerHTML = [...comments].reverse().map((comment) => `
       <article><div><strong>${htmlText(comment.author)}</strong><span>${htmlText(comment.role)} · ${htmlText(story[comment.node]?.title || storyNodeMeta(comment.node).type)}</span></div>

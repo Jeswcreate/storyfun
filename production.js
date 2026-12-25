@@ -58,7 +58,7 @@ function defaultProduction(film, node) {
 function renderVersionTile(item, selected) {
   const { index, clip, status, label, number, votes, share } = item;
   const detail = status === "current" && number ? `第 ${number} 轮当选` :
-    status === "voting" ? `${share.toFixed(1)}%` : number ? `第 ${number} 轮` : "";
+    status === "voting" ? "截止后揭票" : number ? `第 ${number} 轮` : "";
   return `<button type="button" class="version-tile" data-preview-version="${index}" data-status="${status}" aria-haspopup="dialog" aria-pressed="${selected}">
     <span class="version-cover">
       <img src="${htmlText(clip.poster)}" alt="">
@@ -68,8 +68,7 @@ function renderVersionTile(item, selected) {
       <span class="version-duration">${mediaTime(clip.duration)}</span>
     </span>
     <span class="version-name"><strong>${htmlText(clip.title)}</strong><small>${index < 0 ? "原片" : branchVersionLabel(index)}</small></span>
-    <span class="version-tally"><strong>${votes === undefined ? "未投票" : tokenNumber(votes) + " 票"}</strong><small>${detail}</small></span>
-    ${status === "voting" ? `<span class="version-meter" aria-hidden="true"><span style="width:${share}%"></span></span>` : ""}
+    <span class="version-tally"><strong>${votes===undefined?"—":tokenNumber(votes)+" 票"}</strong><small>${detail}</small></span>
   </button>`;
 }
 
@@ -79,8 +78,8 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   const browsing = !activeCrewRole(state);
   const node = (writable ? state.draft : state.saved)[id];
   const data = state.production[id] ?? defaultProduction(film, node);
-  const mediaKey = film.id + "/" + id;
-  const hasExample = film.id === "after-last-train" && id === "choice";
+  const mediaKey = film.id+(state.edition?"/edition-"+state.edition:"")+"/"+id;
+  const hasExample=false;
   const library = {
     cover: { type: "image", name: "项目封面", src: film.cover }
   };
@@ -203,15 +202,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     return state.rehearsal || writeLocal(state.storage.production, state.production);
   }
 
-  function updateRehearsalButton() {
-    if (!hasExample) return;
-    const { example, round, nextRound } = branchElection(state, id);
-    const unchanged = example && round?.number === 2 && round.phase === "voting" &&
-      !Object.keys(round.votes).length && branchEntries(nextRound).some(([, entry]) => entry.status === "pending");
-    const button = main.querySelector("#production-rehearse");
-    button.hidden = !state.rehearsal && Boolean(unchanged);
-    button.onclick = onRehearse;
-  }
+  function updateRehearsalButton() { }
 
   function storeField(event) {
     const { name, value } = event.target;
@@ -242,16 +233,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
 
   function previewVersion(item) {
     const { index, clip, label, status, votes, number } = item;
-    const { voter } = ballot;
-    const holder = branchVoters(state, true).find((person) => person.id === voter);
-    const voted = branchElection(state, id).round?.votes[voter];
-    let action = "";
-    if (status === "voting") {
-      if (!walletIsConnected()) action = '<button type="button" class="button outline" id="preview-connect">连接钱包投票</button>';
-      else if (!holder) action = `持有 $${projectEditAccess(film).symbol} 可投票`;
-      else if (voted !== undefined) action = `${holder.label}已投给${branchVersionLabel(voted)}`;
-      else action = '<button type="button" class="button primary" id="preview-vote">投票给当前版本</button>';
-    }
+    const action=status==="voting"?`<a class="button primary" ${routeLink("vote-detail",film)}>前往投票</a>`:"";
     const title = index < 0 ? clip.title : branchVersionLabel(index) + " · " + clip.title;
     const prompt = data.versions[index]?.prompt;
     openSheet(title, `<video class="asset-video" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" autoplay controls playsinline></video>
@@ -261,17 +243,6 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       ${originLine(data.versions[index])}
       ${prompt ? `<p class="version-prompt">${htmlText(prompt)}</p>` : ""}
       ${action ? `<div class="version-preview-action">${action}</div>` : ""}`);
-    const connectButton = sheet.querySelector("#preview-connect");
-    const voteButton = sheet.querySelector("#preview-vote");
-    if (connectButton) connectButton.onclick = () => showWalletConnect();
-    if (voteButton) voteButton.onclick = () => {
-      if (!castBranchVote(state, id, index, voter, true)) return;
-      sheet.close();
-      ballot.draw();
-      drawGraph();
-      graph.querySelector(`[data-preview-version="${index}"]`).focus({ preventScroll: true });
-      notify(`已投给${branchVersionLabel(index)}，当前 ${tokenNumber(votes + 1)} 票`);
-    };
   }
 
   function drawGraph() {
@@ -337,8 +308,8 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       const clip = currentClip();
       const candidate = branchVersionStatus(branchElection(state, id), versionIndex);
       const nomination = versionIndex < 0 || versionIndex === currentVersion() || !clip ? "" : mayNominateVersion(state, id, versionIndex)
-        ? '<button class="button outline" type="button" id="production-nominate">提交监制审片</button>'
-        : `<p class="production-hint">${candidate.label} · ${tokenNumber(candidate.votes)} 票</p>`;
+        ? '<button class="button outline" type="button" id="production-nominate">确认分配表并送审</button>'
+        : `<p class="production-hint">${candidate.label}</p>`;
       content = `<label class="field"><span>生成提示词</span><textarea name="prompt" rows="3" maxlength="1500"${disabled} placeholder="描述画面风格、镜头运动和光线">${htmlText(data.prompt)}</textarea></label>
         <label class="field"><span>生成方式</span><select name="mode"${disabled}>${choices(["图生视频", "文生视频", "视频参考"], data.mode)}</select></label>
         <div class="production-settings-row">
@@ -420,7 +391,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   uploadButton.onclick = () => {
     if (browsing) {
       showCrewRoles(state, {
-        allowed: ["art", "video"], reason: "选择素材编辑或 AI 导演即可导入图片和视频。",
+        allowed: ["art", "video"], reason: "选择素材编辑或 制作即可导入图片和视频。",
         done: () => {
           renderPage(activePage);
           main.querySelector("#production-upload-button").click();
@@ -479,7 +450,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       const output = selected === "output";
       showCrewRoles(state, {
         allowed: script ? ["script"] : output ? ["video"] : ["art", "video"],
-        reason: script ? "选择编剧即可编辑剧本。" : output ? "选择 AI 导演即可设置参数、生成视频。" : "选择素材编辑或 AI 导演即可调整参考素材。",
+        reason: script ? "选择编剧即可编辑剧本。" : output ? "选择 制作即可设置参数、生成视频。" : "选择素材编辑或 制作即可调整参考素材。",
         done: () => {
           renderPage(activePage);
           main.querySelector(`#production-tools [data-work-tool="${selected}"]`)?.click();
@@ -488,12 +459,13 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       });
       return;
     }
-    if (!canProduce()) return;
+    if(!canProduce())return;
+    if(!eligibleToProduce(state,id)){notify("请先提交新剧情提案并通过投票");return;}
     if (event.target.closest("#production-generate") && !generateTimer) {
       if (!data.prompt.trim() && !data.script.trim()) { notify("请先填写剧本或生成提示词"); return; }
       const asset = selectedSource("video")?.assetId ?? (film.assets[node.asset] && !film.assets[node.asset].reference ? node.asset : Object.keys(film.assets).find((key) => !film.assets[key].reference));
       if (!asset) { notify("这个项目暂无可用于演示生成的项目片段"); return; }
-      const version = { asset, author: team.memberId, credits: versionCredits(node, data, team.memberId), ratio: data.ratio, seconds: data.seconds, prompt: data.prompt, script: data.script, mode: data.mode, image: data.image, video: data.video };
+      const version = { asset, owner:team.data.active, author: team.memberId, credits: versionCredits(node, data, team.memberId), ratio: data.ratio, seconds: data.seconds, prompt: data.prompt, script: data.script, mode: data.mode, image: data.image, video: data.video };
       generateTimer = setTimeout(() => {
         generateTimer = undefined;
         if (!canProduce()) return;
@@ -504,12 +476,10 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
         changePane("canvas");
       }, 650);
       drawInspector();
-    } else if (event.target.closest("#production-nominate") && versionIndex >= 0 && nominateBranchVersion(state, id, versionIndex)) {
-      notify("已提交成片审核");
-      ballot.draw();
-      drawGraph();
-      drawInspector();
-      changePane("review");
+    } else if(event.target.closest("#production-nominate")&&versionIndex>=0){
+      splitEditor(state,id,versionIndex,()=>{
+        ballot.draw();drawGraph();drawInspector();changePane("review");
+      });
     }
   };
 
@@ -536,7 +506,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   if (!state.rehearsal && (canProduce() || browsing)) main.querySelector("#borrow-video").onclick = () => {
     if (browsing) {
       showCrewRoles(state, {
-        allowed: ["video"], reason: "选择 AI 导演即可引用落选视频。",
+        allowed: ["video"], reason: "选择 制作即可引用落选视频。",
         done: () => {
           renderPage(activePage);
           main.querySelector("#borrow-video").click();

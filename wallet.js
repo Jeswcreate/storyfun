@@ -12,42 +12,10 @@ function applyDemoPurchase(order) {
   market.balance = Number((market.balance + order.quantity).toFixed(4));
 }
 
-function confirmDemoBuy(film, amount, quantity) {
-  const { balance, editMinimum, symbol } = projectEditAccess(film);
-  const valid = () => walletIsConnected() && Number.isFinite(amount) && (film.localProject ? amount === 0 : amount > 0) &&
-    amount <= demoWallet.ethBalance && Number.isFinite(quantity) && quantity > 0 && Number.isSafeInteger(Math.trunc(quantity + balance));
-  if (!valid()) return;
-  const nextBalance = Number((balance + quantity).toFixed(4));
-  openSheet("确认模拟买入", `<p class="dialog-intro">《${htmlText(film.title)}》 · 仅更新本地演示钱包，不发起链上交易。</p>
-    <dl class="purchase-summary">
-      <div><dt>买入数量</dt><dd>${tokenNumber(quantity)} $${symbol}</dd></div>
-      <div><dt>支付金额</dt><dd>${film.localProject ? "草稿未报价，不扣款" : tokenNumber(amount, 12) + " ETH"}</dd></div>
-      <div><dt>买入后持仓</dt><dd>${tokenNumber(nextBalance)} $${symbol}</dd></div>
-      <div><dt>共创资格</dt><dd>${nextBalance >= editMinimum ? "持仓达标" : `还差 ${tokenNumber(editMinimum - nextBalance)} $${symbol}`}</dd></div>
-    </dl><div class="crew-actions"><button id="cancel-purchase" class="button outline" type="button">取消</button>
-    <button id="confirm-purchase" class="button primary" type="button">确认模拟买入</button></div>`);
-  sheet.querySelector("#cancel-purchase").onclick = () => sheet.close();
-  const confirm = sheet.querySelector("#confirm-purchase");
-  confirm.onclick = () => {
-    if (confirm.disabled || !sheet.open || !valid() || projectEditAccess(film).balance !== balance) return;
-    confirm.disabled = true;
-    const order = { filmId: film.id, amount, quantity, time: Date.now() };
-    if (readLocal(purchaseKey, []).length !== demoPurchases.length || !writeLocal(purchaseKey, [...demoPurchases, order])) {
-      sheet.close();
-      notify("演示钱包未能同步，请刷新后重试");
-      return;
-    }
-    demoPurchases.push(order);
-    applyDemoPurchase(order);
-    renderPage(activePage);
-    if (activePage.section !== "trade") focusStorySection({ section: "trade" });
-    notify(`已模拟买入 ${tokenNumber(quantity)} $${symbol}${nextBalance >= editMinimum ? "，共创持仓已达标" : ""}`);
-  };
-}
 const demoNodeIncome = {
-  "after-last-train": { opening: 36_000, "train-choice": 88_500, c: 24_600 },
-  "fog-harbor": { opening: 18_400, b: 32_600 },
-  "sunday-lost-and-found": { choice: 12_800, a: 7_200 }
+  "after-last-train": {opening:360,c:246},
+  "fog-harbor":{opening:184,b:326},
+  "sunday-lost-and-found":{choice:128,a:72}
 };
 const usdFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 let walletConnected = readLocal(walletSessionKey, false) === true;
@@ -68,7 +36,7 @@ function walletPortfolio() {
   for (const film of projectFilms) {
     const { symbol, balance, caps } = demoMarkets[film.id];
     if (balance <= 0) continue;
-    const valueUsd = caps ? balance * caps[caps.length - 1] * 1e6 / tokenSupply : null;
+    const valueUsd = caps ? balance * curvePriceAt(caps,0) : null;
     assets.push({ symbol, name: film.title, quantity: balance, valueUsd, film });
   }
   assets.sort((left, right) => right.valueUsd - left.valueUsd);
@@ -76,20 +44,24 @@ function walletPortfolio() {
 }
 
 function walletStoryNodes(filmId, state) {
-  const incomeByNode = demoNodeIncome[filmId] ?? {};
+  const incomeByNode = filmId===trainId&&state.edition===1?{"train-choice":2400}:state.edition?{}:demoNodeIncome[filmId] ?? {};
   return Object.entries(state?.draft ?? {}).flatMap(([id, node]) => {
     const data = state.production[id];
     const roles = new Set();
     if (node.creator === demoWallet.address || (!node.creator && node.parent === "a")) roles.add("节点创建");
-    if (Object.hasOwn(incomeByNode, id)) roles.add("镜头制作");
+    if (Object.hasOwn(incomeByNode, id)) roles.add(state.edition===1?"编剧":"镜头制作");
     if (node.writer === "self" || data?.writer === "self") roles.add("编剧");
     if (Object.values(data?.sources ?? {}).includes("self")) roles.add("素材编辑");
     function collect(credits) {
       for (const credit of credits ?? []) if (credit.member === "self") roles.add(credit.role);
     }
-    for (const version of data?.versions ?? []) collect(version.credits);
+    for(const version of data?.versions??[]){
+      collect(version.credits);
+      if(version.author==="self")roles.add("制作");
+      for(const [name,role] of version.sheet?.rows??[])if(name===accountName("self"))roles.add(role);
+    }
     collect(state.elections[id]?.current?.credits);
-    const plays = Object.values(state.plays).filter((item) => item.node === id && item.credits.some((credit) => credit.member === "self"));
+    const plays = Object.values(state.plays).filter((item) => item.complete && item.node === id && item.credits.some((credit) => credit.member === "self"));
     for (const row of plays) collect(row.credits);
     if (!roles.size) return [];
     return [{ id, title: node.title || "未命名节点", income: incomeByNode[id] ?? 0,
@@ -97,28 +69,48 @@ function walletStoryNodes(filmId, state) {
   });
 }
 
-function renderWalletStoryNodes(filmStates) {
-  const rows = Array.from(filmStates.values(), (state) => {
-    const { film } = state;
-    const { symbol } = demoMarkets[film.id];
-    return walletStoryNodes(film.id, state).map(({ title, income, isDraft, roles, plays }) => `
-      <tr>
-        <th scope="row">${htmlText(title)}${isDraft ? '<span class="project-node-draft">草稿</span>' : ""}
-          <small>${roles.join(" · ")}</small>
-          ${plays.map((item) => `<small>${item.version === undefined ? "原片" : branchVersionLabel(item.version)} · 正片播放 ${tokenNumber(item.count)} 次</small>`).join("")}</th>
-        <td><a ${routeLink("studio-detail", film)}>${htmlText(film.title)}</a></td>
-        <td>${tokenNumber(income)} $${symbol}${plays.length ? "<small>新增播放待结算</small>" : ""}</td>
-      </tr>`).join("");
-  }).join("");
-  if (!rows) return '<p class="wallet-nodes-empty">暂无参与共创的节点</p>';
-  return `
-    <p class="dialog-intro">正片播放后按贡献记录项目 Token 激励。下方为历史收益，新增播放待结算，分配规则待定。</p>
-    <div class="holdings-table-wrap">
-      <table class="holdings-table wallet-nodes-table">
-        <thead><tr><th scope="col">故事节点</th><th scope="col">所属故事</th><th scope="col">Token 收益</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
+function renderWalletStoryNodes(){
+  const rows=[...editions.values()].flat().flatMap(state=>walletStoryNodes(state.film.id,state).map(row=>{
+    const {film}=state;
+    const v=state.production[row.id]?.versions.findLast(item=>item.sheet?.rows.some(([name])=>name===accountName("self")));
+    const sample=film.id===trainId&&row.id==="train-choice"&&state.edition===1;
+    const pct=v?.sheet.rows.find(r=>r[0]===accountName("self"))?.[2];
+    return `<details class="sf-box">
+      <summary>${htmlText(sample?"车窗倒影":row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
+      <p>${htmlText(film.title)} · ${editionName(state)} · 第 1 集 · ${htmlText(v?.sheet.name||(sample?"乙剧组":"光影剧组"))}</p>
+      ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",sample?"20%":pct!==undefined?pct+"%":row.income?"25%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
+      ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。检票员版按 30% 获得 $72,000。</p>
+        <details><summary>查看收入来源和各版本分配</summary>
+          <p>历史算例中，预售本金 $500,000 进入回购储备，本期假设共创池全部释放，期间支持度不变。</p>
+          ${detailRows([["创作费 · 20%","$100,000"],["普通买卖成交额","$20,000,000"],["手续费 · 1%","$200,000"],["平台 · 手续费的 30%","$60,000"],["创作者 · 手续费的 70%","$140,000"],["平行时空版 · 50%","$120,000"],["检票员版 · 30%","$72,000"],["悬疑原版 · 20%","$48,000"]])}
+        </details>
+        ${detailRows([["沿用 10 / 30 分钟","−$24,000"],["新片可分","$48,000"],["本片有效播放","500 / 2,000"],["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
+        ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}
+      <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属项目 ${icon("right")}</a>
+    </details>`;
+  }));
+  return `<div class="sf-stack"><p>现金收入来自共创池已释放的创作费和交易手续费的 70%。点击作品查看结算。</p>${rows.join("")||"暂无参与的节点"}</div>`;
+}
+function walletOrders(){
+  return `<div class="sf-stack"><h3>订单与资金记录</h3>${[...book.orders].reverse().map(o=>{
+    const f=films.find(x=>x.id===o.id);
+    return `<details class="sf-box"><summary>${htmlText(f.title)} · ${o.side?o.side==="buy"?"买入":"卖出":({held:"预售托管",refund:"已退款",issued:"已交付"})[o.status]} · ${money(o.amount)}</summary>
+      ${detailRows([["剧币数量",tokenNumber(o.quantity)],[o.side?"手续费 · 1%":"创作费 · 20%","$"+tokenNumber(o.fee,10)],[o.side==="sell"?"实收":o.status==="refund"?"原路退回":"合计支付","$"+tokenNumber(o.side==="sell"?o.amount-o.fee:o.amount+o.fee,10)]])}</details>`;
+  }).join("")||"<p>暂无订单</p>"}
+  <h3>版本分配记录</h3><p>逐笔记录创作者的手续费份额。共创池释放节奏待定，未释放的创作费不计入应收。</p>${[...book.receipts].reverse().map(row=>`<details class="sf-box"><summary>${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
+    ${detailRows(row.versions.map(x=>[x.name,x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · $"+tokenNumber(x.pct*row.amount,10)]))}</details>`).join("")||"<p>暂无新分配</p>"}
+  <p>已领取 AI 制作额度 ${book.credits.length} 次 · 仅用于制作，不可提现。</p></div>`;
+}
+function assetDetail(f){
+  const a=account(f);
+  openSheet(f.title+" · 持仓",`<div class="sf-stack">
+    ${detailRows([["可用",tokenNumber(available(f))],["ve 锁仓",tokenNumber(a.locked)],["提交保证金",tokenNumber(a.bond)],["共创持仓",tokenNumber(a.units)],["剩余本金",a.cost===null?"待核对":money(a.cost)]])}
+    <p>${gateMessage(f)}</p>
+    <details><summary>市价下跌会影响观影吗？</summary><p>单笔算例 · 以 $0.01 买入 500 枚，持仓本金为 $5。即使市价跌至 $0.005，市值变为 $2.50，观影资格仍然有效。卖出 100 枚后本金剩 $4，下次核验时需补足。</p></details>
+    ${!isPresale(f)&&!f.localProject?'<button class="button outline" id="lock-ve">管理 ve 锁仓</button>':""}
+    <a class="button primary" ${storySectionLink(f,"trade")}>前往故事交易区</a></div>`);
+  const lock=sheet.querySelector("#lock-ve");
+  if(lock)lock.onclick=()=>lockDialog(f);
 }
 
 function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
@@ -151,6 +143,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
       <div class="wallet-tabs" role="tablist" aria-label="资产明细">
         <button type="button" role="tab" id="wallet-positions-tab" aria-controls="wallet-positions" aria-selected="true">持仓明细</button>
         <button type="button" role="tab" id="wallet-nodes-tab" aria-controls="wallet-nodes" aria-selected="false" tabindex="-1">我的故事节点</button>
+        <button type="button" role="tab" id="wallet-orders-tab" aria-controls="wallet-orders" aria-selected="false" tabindex="-1">订单与分配</button>
       </div>
       <section id="wallet-positions" role="tabpanel" aria-labelledby="wallet-positions-tab" tabindex="0">
         <div class="holdings-table-wrap">
@@ -161,7 +154,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
                 ${asset.film ? `<img src="${htmlText(asset.film.cover)}" width="38" height="38" alt="" loading="lazy">` : '<span class="native-asset-mark" aria-hidden="true">ETH</span>'}
                 <span class="holding-label"><strong>${asset.film ? "$" : ""}${htmlText(asset.symbol)}</strong><small>${htmlText(asset.name)}</small></span>`;
               return `<tr>
-                <th scope="row">${asset.film ? `<a class="holding-asset" ${asset.film.localProject ? storySectionLink(asset.film, "trade") : routeLink("watch-detail", asset.film)}>${label}</a>` : `<span class="holding-asset">${label}</span>`}</th>
+                <th scope="row">${asset.film ? `<button class="holding-asset" data-asset-id="${asset.film.id}">${label}</button>` : `<span class="holding-asset">${label}</span>`}</th>
                 <td>${tokenNumber(asset.quantity)}</td>
                 <td>${asset.valueUsd === null ? "暂无报价" : usdFormatter.format(asset.valueUsd)}</td>
               </tr>`;
@@ -170,12 +163,14 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
         </div>
       </section>
       <section id="wallet-nodes" role="tabpanel" aria-labelledby="wallet-nodes-tab" tabindex="0" hidden>
-        ${renderWalletStoryNodes(filmStates)}
-      </section>
+        ${renderWalletStoryNodes()}
+      </section><section id="wallet-orders" role="tabpanel" aria-labelledby="wallet-orders-tab" hidden>${walletOrders()}</section>
     </div>`;
   main.querySelector("#wallet-disconnect").onclick = onDisconnect;
 
-  const tabs = ["wallet-positions", "wallet-nodes"].map((id) => ({
+  main.querySelectorAll("[data-asset-id]").forEach(b=>b.onclick=()=>assetDetail(filmStates.get(b.dataset.assetId).film));
+  main.querySelectorAll("[data-story-id]").forEach(link=>link.onclick=()=>selectEdition(filmStates.get(link.dataset.storyId).film,+link.dataset.storyEdition));
+  const tabs = ["wallet-positions", "wallet-nodes","wallet-orders"].map((id) => ({
     button: main.querySelector("#" + id + "-tab"),
     panel: main.querySelector("#" + id)
   }));
@@ -190,7 +185,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
   tabs.forEach(({ button }, index) => {
     button.onclick = () => showTab(index);
     button.onkeydown = (event) => {
-      const destination = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+      const destination = { ArrowLeft:(index+2)%3, ArrowRight:(index+1)%3, Home:0,End:2 }[event.key];
       if (destination === undefined) return;
       event.preventDefault();
       showTab(destination);

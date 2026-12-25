@@ -12,16 +12,17 @@ const teamMembers = {
 const teamRoles = {
   script: { label: "编剧", icon: "text", description: "设计剧情分支，编写对白、镜头描述和观众选项。" },
   art: { label: "素材编辑", icon: "image", description: "提供角色、场景和参考片段，整理节点素材。" },
-  video: { label: "AI 导演", icon: "film", description: "生成镜头、引用落选视频，制作并提交候选成片。" },
-  review: { label: "监制", icon: "check", restricted: true, description: "审看片段，核对剧情衔接和素材授权，退回或通过送审版本。" },
-  lead: { label: "制片人", icon: "people", restricted: true, description: "统筹成员分工，组织投票并公布选片结果。" }
+  video: { label:"制作",icon:"film",description:"制作镜头、引用作品并交付候选片。" },
+  review:{label:"监制",icon:"check",description:"组织内部验收，确认内容与署名。" },
+  lead:{label:"导演",icon:"people",description:"统筹拍摄、登记和公示分配表。"},
+  manager:{label:"制片人",icon:"people",description:"协调人员、进度和约定。"}
 };
 
 const nodeStages = {
-  script: { label: "剧本编写", role: "script", actions: { production: "交给 AI 导演" } },
+  script: { label: "剧本编写", role: "script", actions: { production: "交给制作" } },
   production: { label: "镜头制作", role: "video", actions: {} },
   review: { label: "剧本复核", role: "review", actions: { approved: "确认剧本", revision: "退回编剧" } },
-  revision: { label: "待修改", role: "script", actions: { production: "交给 AI 导演" } },
+  revision: { label: "待修改", role: "script", actions: { production: "交给制作" } },
   approved: { label: "剧本已确认", role: "video", actions: {} }
 };
 
@@ -43,20 +44,13 @@ function initialTeamData(film) {
   return { grants: {}, nodes };
 }
 
-function projectMember(team, id = team.memberId) {
-  const person = teamMembers[id];
-  const role = team.data.grants[id] ?? person.role;
-  if (id === "self" && (!teamRoles[role] || (teamRoles[role].restricted && !team.data.approvedRoles?.includes(role)))) {
-    return { ...person, role: null };
-  }
-  return { ...person, role };
+function projectMember(team,id=team.memberId) {
+  const roles=currentCrew(team)?.members[id]||[];
+  return {...teamMembers[id],role:roles[0]||null,roles};
 }
-
-function teamPermission(film, team, ...roles) {
-  const role = projectMember(team).role;
-  return projectEditAccess(film).canEdit && Boolean(teamRoles[role]) && roles.includes(role);
+function teamPermission(film,team,...roles){
+  return projectEditAccess(film).canEdit&&projectMember(team).roles.some(r=>roles.includes(r));
 }
-
 function nodeStage(team, id, node) {
   return team.data.nodes[id]?.stage ?? (node.parent || node.standalone ? "script" : "production");
 }
@@ -75,13 +69,13 @@ function renderTeamWorkflow(state, id) {
   const node = state.draft[id];
   const stage = nodeStage(state.team, id, node);
   const { label, role, actions } = nodeStages[stage];
-  const assignees = Object.keys(teamMembers).filter((memberId) => projectMember(state.team, memberId).role === role);
+  const assignees = Object.keys(teamMembers).filter((memberId) => projectMember(state.team, memberId).roles.includes(role));
   const notes = state.team.data.nodes[id]?.notes ?? [];
   const ownSubmission = stage === "review" && state.team.data.nodes[id]?.submittedBy === state.team.memberId;
   const canAct = teamPermission(state.film, state.team, role) && !ownSubmission;
   return `<section class="node-workflow" aria-label="节点交接">
     <div class="node-workflow-heading"><strong>剧本交接</strong><span class="stage-label" data-stage="${stage}">${label}</span></div>
-    <p>成片在视频制作画布送审，由监制审片、持币观众投票选出。</p>
+    <p>监制内部验收，平台独立审核。开盘后由 ve 票权选片。</p>
     ${role ? `<p>负责角色 ${teamRoles[role].label} · ${assignees.map((memberId) => teamMembers[memberId].name).join("、") || "暂无成员"}</p>` : ""}
     ${ownSubmission && projectMember(state.team).role === "review" ? "<p>此节点由你提交，请交给另一位审核成员。</p>" : ""}
     ${notes.slice(-3).reverse().map(({ name, action, note }) => `<p><strong>${htmlText(name)} · ${htmlText(action)}</strong>${note ? `<br>${htmlText(note)}` : ""}</p>`).join("")}
@@ -156,7 +150,7 @@ function mountTeamCursors(workspace, canvas, graph, team, examples, toggle) {
     if (!running || !box.width || !box.height) return;
     const clamp = (value, max) => Math.max(8, Math.min(value, Math.max(8, max)));
     people.forEach((person, index) => {
-      const steps = examples[person.role];
+      const steps = examples[person.role] || examples[teamMembers[person.id]?.role] || examples[index?"review":"script"];
       const [target, action] = steps[step % steps.length];
       const card = graph.querySelector(`[data-node="${target}"]`);
       const rect = card?.getBoundingClientRect();

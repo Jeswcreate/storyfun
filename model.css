@@ -1,0 +1,98 @@
+/* v0.21 · shared dark controls */
+.sf-stack, .sf-create, .sf-grid, .sf-sales, .sf-members {display:grid;gap:16px;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr)}
+.sf-stack>*,.sf-grid>*,.sf-create>*,.sf-sales>*,.sf-head>* {min-width:0;overflow-wrap:anywhere}
+.sf-stack p,.sf-note,.sf-offer p,.sf-editions p,.sf-stack small,.sf-head>span,.sf-stack details p {font-size:14px;line-height:1.7;color:var(--secondary)}
+.sf-stack p,.sf-rows,.sf-stack h3,.sf-stack h2 {margin:0}
+.sf-box,.sf-voting {background:var(--panel);border-radius:var(--radius);padding:clamp(16px,1.6vw,24px)}
+.sf-voting {margin:10px 0 0}
+.sf-voting .sf-box,dialog .sf-box,.sf-members>div,#production-workflow .sf-box {background:var(--raised)}
+.sf-cover {width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--ink)}
+video.sf-cover {object-fit:contain}
+.sf-grid {grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));align-items:start}
+.sf-grid .sf-box {gap:12px}
+.sf-head,.sf-actions,.sf-split,.sf-foot,.sf-rows>div {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sf-actions {justify-content:flex-start}
+.sf-actions>* {flex:1}
+.sf-note {margin:12px 0 22px}
+.sf-stack summary,.sf-box summary {cursor:pointer;min-height:36px;padding:5px 0;font-weight:600;overflow-wrap:anywhere}
+.sf-stack summary::marker,.sf-offer .sf-mark,.sf-head .sf-mark,.sf-public,.sf-foot p {color:var(--accent)}
+.sf-mark,.sf-head .sf-mark {font-size:13px;font-weight:600}
+.sf-input {display:block;width:100%;min-width:0;max-width:100%;background:var(--raised);border:1px solid var(--line-light);border-radius:11px;padding:11px 12px;color:var(--text);font-size:16px;margin-top:6px}
+.sf-head select {width:auto;margin:0}
+.sf-stack progress,.sf-sales progress {width:100%;height:6px;accent-color:var(--accent)}
+.sf-stack .button,.sf-stack .text-button,#production-workflow .button {white-space:normal;overflow-wrap:anywhere}
+.sf-tabs {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.sf-tabs a,.sf-tabs button {display:inline-flex;padding:10px 16px;align-items:center;justify-content:center;min-height:44px;line-height:1.35;border:0;background:var(--raised);border-radius:10px;text-decoration:none;font-weight:600;color:var(--secondary);overflow-wrap:anywhere}
+.sf-tabs :is([aria-current=page],[aria-pressed=true]) {background:var(--accent);color:var(--ink)}
+.sf-tabs :is(a,button):hover,.sf-stack summary:hover,.sf-stack .text-button:hover {filter:brightness(1.15)}
+.sf-nav {margin:14px 0 30px}
+.sf-editions {display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin:22px 0 0}
+.studio-page .sf-editions {margin:16px 0 14px}
+.feature .sf-view-cost {color:#ddd;font-size:13px;margin-top:14px}
+.sf-sales,.sf-create {grid-template-columns:minmax(0,1.3fr) minmax(300px,.9fr);gap:clamp(18px,5vw,72px);margin:34px 0;align-items:start}
+.sf-create {max-width:1080px;margin-inline:auto}
+.sf-create aside {padding-top:16px}
+.sf-offer {margin:8px 0;color:var(--secondary);font-size:14px}
+.sf-offer .sf-mark {margin-right:10px}
+.sf-rows {font-variant-numeric:tabular-nums;margin:6px 0}
+.sf-rows>div {padding:10px 0;border-bottom:1px solid var(--line-light);font-size:14px;flex-wrap:nowrap}
+.sf-rows dt {color:var(--secondary)}
+.sf-rows dd {text-align:right;margin:0;font-weight:600;overflow-wrap:anywhere}
+.sf-members {gap:10px}
+.sf-members>div {border-radius:12px;padding:14px}
+.sf-roles {display:flex;flex-wrap:wrap;gap:0 14px;margin-top:5px}
+.sf-roles label {display:inline-flex;align-items:center;gap:5px;font-size:14px;min-height:38px}
+.sf-stack input[type=checkbox] {width:17px;height:17px;accent-color:var(--accent);vertical-align:middle}
+.sf-foot {position:sticky;bottom:0;z-index:2;background:var(--panel);padding:12px 0 max(10px,env(safe-area-inset-bottom));box-shadow:0 -8px 10px var(--panel)}
+.sf-foot .button {flex:auto}
+.sf-split {flex-wrap:nowrap;font-size:14px}
+.sf-split>div {flex:1}
+.sf-split label {white-space:nowrap}
+.sf-split input {width:82px;padding:8px;display:inline-block}
+button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;border:0;padding:0}
+#production-workflow .sf-stack {gap:10px}
+#production-workflow .sf-stack p {font-size:13px}
+#crew-role {max-width:100%;white-space:normal;word-break:break-all}
+.sf-sales .token-quote {scroll-margin-top:96px}
+@media(max-width:800px){
+  .sf-create,.sf-sales {grid-template-columns:minmax(0,1fr);gap:24px;margin:20px 0}
+  .sf-nav {margin-bottom:22px}
+  .sf-editions {display:grid;gap:10px}
+  .sf-tabs {gap:5px}
+  .sf-tabs a,.sf-tabs button {padding:10px 8px;flex:auto;font-size:14px}
+  .sf-stack,.sf-grid {gap:12px}
+  .sf-head h2 {font-size:20px}
+  .sf-stack h3 {font-size:17px}
+  .sf-stack .button,.sf-roles label {min-height:44px}
+  .sf-create h1 {font-size:26px}
+  .sf-voting {padding:15px}
+  .sf-voting .sf-grid {grid-template-columns:1fr}
+  .sf-voting .sf-box {padding:12px}
+  .wallet-page .wallet-tabs {gap:12px;flex-wrap:wrap}
+  .wallet-page .wallet-tabs button {font-size:14px;padding-inline:0;min-height:44px;white-space:nowrap}
+  .sf-split input {width:72px;font-size:16px}
+  .sf-sales .sf-head>span {font-size:12px}
+  #sheet:has(.sf-stack) {max-height:calc(100dvh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
+  .sf-rows>div {gap:8px}
+  .sf-head select {max-width:100%}
+  .sf-input,.token-quote input,.sf-create textarea {font-size:16px}
+}
+@media(max-width:370px){
+  .sf-tabs a,.sf-tabs button,.wallet-page .wallet-tabs button {font-size:13px}
+  .sf-tabs button {padding-inline:4px}
+  .sf-split {gap:6px}
+  .sf-split input {width:60px}
+}
+@media(max-height:500px){
+  #sheet:has(.sf-stack) {max-height:calc(100dvh - 28px);max-width:calc(100vw - 40px - env(safe-area-inset-left) - env(safe-area-inset-right));overscroll-behavior:contain}
+  .sf-foot {position:static;padding-block:6px;box-shadow:none}
+  .sf-stack input,.sf-stack textarea,.token-quote input {font-size:16px}
+}
+.sf-tabs>button {max-width:100%;overflow-wrap:anywhere}
+#sheet .sf-foot {flex-wrap:wrap}
+#sheet .sf-foot p {flex:1 1 100px}
+@media(max-width:540px){
+  #sheet .sf-foot:has(#split-total) {display:grid;grid-template-columns:1fr;gap:6px}
+  #sheet #split-total {text-align:center;font-size:13px}
+  .sf-head .sf-mark {white-space:normal}
+}
