@@ -202,15 +202,19 @@ function renderVoteStory(host,state){
     ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
     ${items.map(({id,state:s,r,idea},i)=>{
       const picked=connected?r.votes[demoWallet.address]:undefined;
+      const candidates=branchEntries(r,true);
+      const contest=ftx&&!idea;
+      const crews=contest?new Set(candidates.map(([k])=>s.production[id]?.versions[k]?.sheet?.crewId).filter(Boolean)):null;
       return `<section class="sf-voting sf-stack">${ftx&&items[i-1]?.state!==s?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${editionName(s)}</b><small>${ftxCrews[s.edition].name} · ${s.film.perspective}视角</small></div></div>`:""}<div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":ftx?"成片投票":"节点选片"} · 第 ${r.number} 轮</span></div>
         <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${ftx&&items[i-1]?.state!==s?"":editionName(s)+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
         ${r.outline||r.focus?`<p class="vote-outline">${htmlText(r.outline||r.focus)}</p>`:""}
-        <div class="${idea?"":"sf-grid"}">${branchEntries(r,true).map(([k,entry])=>{
+        ${crews?.size?`<b class="ftx-count">${crews.size} 个剧组参选</b>`:""}
+        <div class="${idea?"":contest?"sf-grid ftx-contest":"sf-grid"}">${candidates.map(([k,entry])=>{
           const v=s.production[id]?.versions[k],clip=idea?null:s.film.assets[v?.asset];
           const mine=picked===+k;
           return `<article class="${idea?"":"sf-box"} sf-stack">
             ${clip?`<video class="sf-cover" ${ftx?'data-vote-clip="'+(ballotClips.push(clip)-1)+'"':""} preload="none" controls playsinline src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}"></video>
-            <div class="sf-head"><b>${htmlText(clip.title)}</b><small>${entry.incumbent?"当前分支视频":"候选片 "+(+k+1)}</small></div><p>${htmlText(v.sheet?.name||["光影剧组","星野剧组","拾帧剧组"][k%3])}${ftx&&v.sheet?` · ${mediaTime(clip.duration)}`:""}</p>`:""}
+            <div class="sf-head"><b>${htmlText(clip.title)}</b><small class="${contest&&entry.incumbent?"ftx-current":""}">${entry.incumbent?"当前分支视频":contest?"挑战片":"候选片 "+(+k+1)}</small></div><p>${htmlText(v.sheet?.name||["光影剧组","星野剧组","拾帧剧组"][k%3])}${contest&&v.sheet?` · ${clip.editStyle?htmlText(clip.editStyle)+" · ":""}${mediaTime(clip.duration)}`:""}</p>`:""}
             ${mine?'<strong class="accent">'+icon("check")+' 已投给当前'+(idea?"提案":"版本")+'</strong>':
               connected&&r.snapshot&&picked===undefined?`<button class="button ${idea?"primary":"outline"}" data-poll="${i}" data-item="${k}">${idea?"支持此提案":"投票给当前版本"}</button>`:""}</article>`;
         }).join("")}</div>
