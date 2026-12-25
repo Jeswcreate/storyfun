@@ -124,6 +124,8 @@ function mountEdition(state){
   const el=main.querySelector(".crew-toolbar");
   if(!el)return;
   el.insertAdjacentHTML("beforebegin",editionPicker(state));
+  const addPitch=main.querySelector("#add-pitch");
+  if(addPitch)addPitch.onclick=()=>proposalDialog(state,null,ftxCases[state.edition].sourceNode);
   main.querySelectorAll("[data-edition]").forEach(b=>b.onclick=()=>{
     selectEdition(state.film,Number(b.dataset.edition));
     const y=scrollY;

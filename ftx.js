@@ -24,8 +24,13 @@ const ftxCrews = [
 });
 const ftxCases = [
   {
-    node:"opening", pitch:"第二个签名",
-    outline:"接在「原始凭证」之后。周然发现回单背面还有一个签名。要不要请当年的合伙人加入这通电话？",
+    node:"opening", sourceNode:"a",
+    premise:"周然找到了两人的入金记录。汇款人一栏，写的却只有朋友的名字。",
+    pitches:[
+      ["trace","第二个签名","周然发现回单背面还有一个签名。要不要请当年的合伙人加入这通电话？",1820],
+      ["cut","我替你兜底","朋友放出两年前的语音。周然听见自己说「亏了算我的」。他得决定，这句话今天还算不算数。",1230],
+      ["note","退回的那一半","周然查到一笔转给朋友的退款。朋友却说那是还房租。两人各自翻出一份旧账本，记的完全不同。",0]
+    ],
     focus:"从工位、来电或两年前的约定开场，哪个版本更能让你理解周然的犹豫？", style:"工位来电", support:420000,
     counts:[4620,3480,2900],
     cuts:{
@@ -36,8 +41,14 @@ const ftxCases = [
     note:"把两个人当年一起开户的约定留到电话接通后再揭开。"
   },
   {
-    node:"train-choice", pitch:"撤回的十秒钟",
-    outline:"接在「一句方言」之后。客户不愿播出原声，却递给叶青一张手写纸条。导播能否赶在切入直播前换成字幕？",
+    node:"train-choice", sourceNode:"train-choice",
+    premise:"离直播只剩十秒。受访人担心父亲听出口音，知道他动了家里的养老钱。",
+    pitches:[
+      ["live","撤回的十秒钟","客户不愿播出原声，却递给叶青一张手写纸条。导播能否赶在切入直播前换成字幕？",970],
+      ["boom","变声之后","叶青把处理过的录音放给他听。口音消失了，可父亲常说的那句口头禅还在。他按下了重录键。",2310],
+      ["clock","把镜头转过来","叶青撤下采访，转身面对镜头。她准备公开更正自己上一次报道里说错的赔款日期。",1540],
+      ["rain","先给爸打电话","他请叶青关掉麦克风，拨通了家里的电话。父亲只问了一句「你是不是在法院门口？」",0]
+    ],
     focus:"叶青只剩十秒决定是否播出原声。哪一版最能让你感到受访人的顾虑？", style:"现场采访", support:350000,
     counts:[3920,4350,3640,3090],
     cuts:{
@@ -50,8 +61,13 @@ const ftxCases = [
     note:"原声只在耳机里试听。注意保留客户叫停的那一拍。"
   },
   {
-    node:"choice", pitch:"银行的第三封信",
-    outline:"接在「两张回单」之后。方宁发现一封被退回的对账邮件。让客户重发原件，还是先核对银行留底的副本？",
+    node:"choice", sourceNode:"choice",
+    premise:"方宁手里的两张回单都是八千美元，日期差一天，流水号各缺一半。",
+    pitches:[
+      ["ledger","银行的第三封信","方宁发现一封被退回的对账邮件。让客户重发原件，还是先核对银行留底的副本？",0],
+      ["carbon","复印店的底稿","小票右侧的切口一模一样。方宁赶到打烊的复印店，老板却说两份回单是两个人送来的。",1670],
+      ["desk","签字之前","主管催方宁在汇总表上签字。她当着客户的面划掉总额，决定追查第八行是谁填的。",880]
+    ],
     focus:"同一笔钱会不会记了两次？哪一版最能让你看清方宁发现的疑点？", style:"金额对照", support:230000,
     counts:[2750,2750,1900],
     cuts:{
@@ -92,7 +108,7 @@ function seedFtx(state){
   const {film,edition,team,draft,saved,production,elections,storage}=state;
   const example=ftxCases[edition];
   if(film.id!==ftxId||!example)return;
-  const crew=ftxCrews[edition],{node,pitch,outline,counts,note}=example;
+  const crew=ftxCrews[edition],{node,counts,note}=example;
   // 旧版会在首次访问全站时自动建轮。只扩充尚未操作的预设轮次，不重置快照和截止时间。
   const previous=elections[node],round=previous?.round;
   const untouched=previous?.ftxSample && !previous.lineup && round?.number===2 &&
@@ -112,14 +128,25 @@ function seedFtx(state){
     state.comments.push({node,author:accountName(Object.keys(crew.members)[1]),role:"编剧",text:note});
   }
 
-  const key="pitch-"+ftxEpisodes[edition].reel;
-  draft[key]??={title:pitch,script:outline,asset:"",crewId:crew.id,standalone:true};
-  state.draftBase[key]??=structuredClone(draft[key]);
-  if(!elections[key]){
-    const proposal={...newProposal(state,pitch),crew:crew.name,crewId:crew.id,outline};
-    proposal.candidates[0].initialVotes=[1820,970,0][edition];
-    elections[key]={proposal};
-  }
+  // 一条走向对应一份独立的表决记录。首条沿用旧键，保留原有选票和历史。
+  const base="pitch-"+ftxEpisodes[edition].reel;
+  const firstProposal=elections[base]?.proposal;
+  const running=firstProposal?.phase==="voting" && Date.now()<firstProposal.started+48*3600000;
+  const started=running?firstProposal.started:Date.now();
+  const snapshot=running?firstProposal.snapshot:account(film).snapshot;
+  example.pitches.forEach(([key,title,outline,votes],i)=>{
+    const group=ftxByKey.get("ftx-"+key),id=i?base+"-"+key:base;
+    if(!team.data.groups.some(g=>g.id===group.id))team.data.groups.push(structuredClone(group));
+    draft[id]??={title,script:outline,asset:"",crewId:group.id,standalone:true};
+    state.draftBase[id]??=structuredClone(draft[id]);
+    const entry=elections[id]??={};
+    if(!entry.proposal){
+      const proposal={...newProposal(state,title),crew:group.name,crewId:group.id,outline,started,snapshot};
+      proposal.candidates[0].initialVotes=votes;
+      entry.proposal=proposal;
+    }
+    entry.proposal.sourceNode??=example.sourceNode;
+  });
 
   for(const [id,original] of Object.entries(film.story)){
     const prior=elections[id];
@@ -180,15 +207,32 @@ function ftxLineup(film){
   return `<div class="ftx-lineup">${editions.get(film.id).slice(0,ftxCases.length).map((s,i)=>
     `<a ${seriesVoteLink(s)}><img src="${s.film.seriesCover}" alt=""><span><strong>${editionName(s)}</strong><small>${ftxCrews[i].name} · ${s.film.perspective}视角</small></span>${icon("right")}</a>`).join("")}</div>`;
 }
+function pitchSource(state,proposal){
+  const id=proposal?.sourceNode;
+  return state.saved[id]?.title||state.draft[id]?.title||"";
+}
+function pitchStatus(proposal){
+  return proposal.phase==="voting"?"投票中":proposal.outcome==="winner"?"已通过":"暂缓";
+}
+function pitchText(state,proposal){
+  // 旧案例将承接节点写在正文开头。
+  const prefix="接在「"+pitchSource(state,proposal)+"」之后。";
+  const text=proposal.outline||"";
+  return text.startsWith(prefix)?text.slice(prefix.length):text;
+}
 function ftxWork(state){
   if(state.film.id!==ftxId||!ftxCases[state.edition])return "";
   const {edition,film,elections,draft}=state,crew=ftxCrews[edition];
-  const {node}=ftxCases[edition],key="pitch-"+ftxEpisodes[edition].reel;
-  const proposal=elections[key].proposal,round=elections[node]?.round;
+  const {node,sourceNode}=ftxCases[edition],round=elections[node]?.round;
+  const pitches=Object.entries(elections).filter(([id,e])=>draft[id]&&e.proposal?.sourceNode===sourceNode);
   const participants=branchEntries(round,true).map(([k])=>state.production[node]?.versions[k]).filter(v=>v?.sheet);
   return `<section class="ftx-work">
     <div><b>${crew.name} · 主创</b><a class="text-button" ${seriesVoteLink(state)}>查看本剧投票 ${icon("right")}</a></div>
-    <div><span>剧情提案</span>${workNodeButton(film,edition,key,proposal.title)}<small>${proposal.phase==="voting"?"投票中":proposal.outcome==="winner"?"已通过":"暂缓"}</small></div>
+    <div class="pitch-branch"><span>「${htmlText(pitchSource(state,{sourceNode}))}」之后 · ${pitches.length} 条剧情提案</span><button class="text-button" id="add-pitch">${icon("plus")} 提出新走向</button></div>
+    <section class="pitch-list">${pitches.map(([id,{proposal:p}])=>`<div>
+      ${workNodeButton(film,edition,id,p.title)}
+      <small>${htmlText(p.crew)} · ${pitchStatus(p)}</small>
+    </div>`).join("")}</section>
     ${round&&draft[node]?`<div><span>成片投票</span>${workNodeButton(film,edition,node,draft[node].title)}<small>${round.phase==="voting"?"投票中":round.phase==="review"?"审核中":"已结束"}</small></div>`:""}
     ${participants.length?`<details class="ftx-guest"><summary>参选片分工 · ${participants.map(v=>htmlText(v.sheet.name)).join("、")}</summary>
       <div class="ftx-shares">${participants.map(v=>`<div>

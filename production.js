@@ -129,8 +129,8 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       </div>
       ${crewToolbar(state)}
       ${film.id===ftxId&&state.elections[id]?.proposal?`<div class="ftx-work">
-        <div><b>${htmlText(state.elections[id].proposal.crew||"剧组")} · 剧情提案</b><a class="text-button" ${seriesVoteLink(state)}>查看本剧投票 ${icon("right")}</a></div>
-        <p>${htmlText(state.elections[id].proposal.outline)}</p></div>`:""}
+        <div><b>${htmlText(state.elections[id].proposal.crew||"剧组")} · 提案${pitchStatus(state.elections[id].proposal)}</b><a class="text-button" ${seriesVoteLink(state)}>查看本剧投票 ${icon("right")}</a></div>
+        <p>${pitchSource(state,state.elections[id].proposal)?"接在「"+htmlText(pitchSource(state,state.elections[id].proposal))+"」之后。":""}${htmlText(pitchText(state,state.elections[id].proposal))}</p></div>`:""}
       <section class="production-surface" aria-label="视频制作画布">
         ${renderTeamPresence(team)}
         <div class="production-layout" data-pane="canvas">

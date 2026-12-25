@@ -177,31 +177,50 @@ function proposalControl(state,id){
   if(isPresale(state.film))return "<p>首期制作 · 平台独立审核</p>";
   if(p?.phase==="voting")return `<a class="button outline" ${seriesVoteLink(state)}>剧情提案投票中</a>`;
   if(p?.outcome==="winner")return "<p>剧情已通过，可制作成片</p>";
-  return `<button class="button outline" type="button" id="propose">${node.parent?"提交新分支提案":"提交新剧情提案"}</button>${node.standalone?"<p>沿用已定剧情，可直接进入制作画布。</p>":""}`;
+  return `<button class="button outline" type="button" id="propose">${node.parent?"提交新分支提案":"提交新剧情提案"}</button>${p?"<p>提案暂缓，可修改后重新提交。</p>":node.standalone?"<p>沿用已定剧情，可直接进入制作画布。</p>":""}`;
 }
 function bindProposal(form,state,id){
   const b=form.querySelector("#propose");
-  if(!b)return;
-  b.onclick=()=>{
-    if(!teamPermission(state.film,state.team,"script","lead"))return showCrewRoles(state,{allowed:["lead","script"]});
-    const title=state.draft[id].title.trim();
-    if(!title)return notify("先给节点填写名称");
-    const g=currentCrew(state.team);
-    if(!covered(g.members))return showMissingJobs(g);
-    openSheet("正式提交剧情提案",`<div class="sf-stack"><strong>${htmlText(g.name)} · ${htmlText(title)}</strong>
-      <label>剧情走向<textarea id="outline" class="sf-input" rows="3" maxlength="200">${htmlText(title)}</textarea></label>
-      <p>${submissionNote(false)}</p><button class="button primary" id="pitch">确认并演示开票</button></div>`);
-    sheet.querySelector("#pitch").onclick=()=>{
-      const proposal=newProposal(state,title);
-      proposal.snapshot=nextPower(state.film);
-      proposal.outline=sheet.querySelector("#outline").value.trim();
-      proposal.crew=g.name;
-      proposal.crewId=g.id;
-      saveDraft(state);
-      const origin=filmStates.get(state.film.id);
-      commitBranchElection(origin,id,{...origin.elections[id],proposal});
-      navigate(resolveRoute(routeHash("vote-detail",state.film)));
-    };
+  if(b)b.onclick=()=>proposalDialog(filmStates.get(state.film.id),id);
+}
+function proposalDialog(state,id,sourceNode=state.elections[id]?.proposal?.sourceNode){
+  const {film,draft,team}=state;
+  if(!projectEditAccess(film).canEdit||isPresale(film))return;
+  if(!teamPermission(film,team,"script","lead")){
+    return showCrewRoles(state,{allowed:["lead","script"],reason:"由导演或编剧代表剧组提交剧情提案。",
+      done:()=>{renderPage(activePage,false);proposalDialog(state,id,sourceNode);}});
+  }
+  const group=currentCrew(team);
+  if(!covered(group.members))return showMissingJobs(group);
+  const name=id?draft[id].title.trim():"";
+  if(id&&!name)return notify("先给节点填写名称");
+  const prior=state.elections[id]?.proposal;
+  const origin=pitchSource(state,{sourceNode});
+  openSheet("正式提交剧情提案",`<form class="sf-stack" id="proposal-form">
+    <strong>${htmlText(group.name)}${origin?" · 接在「"+htmlText(origin)+"」之后":""}</strong>
+    ${id?`<b>${htmlText(name)}</b>`:'<label>提案名称<input class="sf-input" name="heading" required maxlength="28"></label>'}
+    <label>剧情走向<textarea id="outline" class="sf-input" rows="3" maxlength="200" required placeholder="接下来会发生什么？">${prior?htmlText(pitchText(state,prior)):htmlText(name)}</textarea></label>
+    <p>${submissionNote(false)}</p><button class="button primary" id="pitch">确认并演示开票</button>
+  </form>`);
+  sheet.querySelector("#proposal-form").onsubmit=event=>{
+    event.preventDefault();
+    const title=name||event.currentTarget.elements.heading.value.trim();
+    const outline=sheet.querySelector("#outline").value.trim();
+    if(!title||!outline)return notify("请填写提案名称和剧情走向");
+    const proposal={...newProposal(state,title),number:(prior?.number||0)+1,crew:group.name,crewId:group.id,
+      snapshot:nextPower(film),outline,sourceNode};
+    const key=id||appendStoryNode(draft,null,group.id);
+    if(!id)Object.assign(draft[key],{title,script:outline});
+    if(!saveDraft(state)){
+      if(!id)delete draft[key];
+      return notify("无法保存提案，请检查浏览器存储空间");
+    }
+    if(!commitBranchElection(state,key,{...state.elections[key],proposal})){
+      if(!id){delete draft[key];saveDraft(state);}
+      return;
+    }
+    navigate(resolveRoute(routeHash("vote-detail",film)+(film.id===ftxId?"/"+(state.edition+1):"")));
+    main.querySelector("[data-proposal-id='"+key+"']")?.scrollIntoView({block:"center"});
   };
 }
 function castBranchVote(state,id,index,voter=demoWallet.address,proposal=false){
@@ -222,7 +241,11 @@ function closeBallot(state,id,proposal=false){
   result.branch=proposal?r.title:result.branch;
   result.executed=r.outcome==="winner"?Date.now():null;
   result.kind=proposal?"剧情提案":"节点正片";
-  if(proposal)Object.assign(result.options[0],{title:r.title,crew:r.crew});
+  if(proposal){
+    Object.assign(result.options[0],{title:r.title,crew:r.crew});
+    result.sourceTitle=pitchSource(state,r);
+    result.outline=pitchText(state,r);
+  }
   e.history??={};
   e.history[(proposal?"proposal-":"film-")+r.number]=result;
   if(!proposal){

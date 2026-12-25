@@ -377,7 +377,7 @@ function crewNode(part,row,workIndex){
   const title=(access?state.draft[id]?.title:state.saved[id]?.title)||(access?"未命名节点":"未发布节点");
   const poster=state.film.assets[state.saved[id]?.asset]?.poster||state.film.seriesCover||state.film.cover;
   const status=receipt?"已结算":versions.length?branchVersionStatus(state.elections[id]||{},versions.at(-1).index).label:
-    proposal?.phase==="voting"?"提案投票中":proposal?.outcome==="winner"?"提案已通过":"制作中";
+    proposal?"提案"+pitchStatus(proposal):"制作中";
   const mine=receipt?money(receipt.own):"待统计";
   return `<details class="hub-node" data-crew-node="${id}">
     <summary><img src="${htmlText(poster)}" alt=""><span><b>${htmlText(title)}</b><small>${status}${versions.length?" · "+versions.length+" 个版本":""}</small></span>

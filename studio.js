@@ -279,7 +279,8 @@ function renderStudio(main, state) {
 
   function card(id) {
     const node = draft[id];
-    const meta = storyNodeMeta(id);
+    const pitch=state.elections[id]?.proposal;
+    const meta = pitch?.sourceNode ? {type:htmlText(pitch.crew)+" · "+htmlText(pitchSource(state,pitch)),icon:"branch"} : storyNodeMeta(id);
     const asset = mediaAssets[node.asset];
     const poster = asset?.poster ?? film.seriesCover ?? film.cover;
     const stage = state.team.data.nodes[id]?.stage;
@@ -289,7 +290,7 @@ function renderStudio(main, state) {
       <a class="node-card node-${id} ${selected === id ? "selected" : ""}" href="${productionHash(film, id)}" data-route data-node="${id}"${graphPosition(id)}>
         <span class="node-kind">${icon(meta.icon)}${meta.type}${stage ? `<span class="stage-label" data-stage="${stage}">${nodeStages[stage].label}</span>` : versionLabel}</span>
         <span class="node-visual">
-          ${(node.parent || node.standalone) && !asset ? `<span class="node-placeholder">${icon("film")}${state.elections[id]?.proposal?.phase==="voting"?"提案投票中":state.elections[id]?.proposal?.outcome==="winner"?"提案已通过":"等待选片"}</span>` : `<img src="${poster}" alt="">`}
+          ${(node.parent || node.standalone) && !asset ? `<span class="node-placeholder">${icon("film")}${pitch?"提案"+pitchStatus(pitch):"等待选片"}</span>` : `<img src="${poster}" alt="">`}
           ${asset ? '<span class="current-branch-label node-current-branch">当前分支视频</span><span class="node-duration">' + mediaTime(asset.duration) + '</span>' : ""}
         </span>
         <span class="node-info">

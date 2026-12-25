@@ -189,24 +189,69 @@ function renderVoting(root,view,state){
         <span>${walletIsConnected()&&voted?"已投 "+voted+"/"+items.length:""}${icon("right")}</span></div></a>`;
     }).join("")||"暂无投票"}</div>`;
 }
+// 同源提案只合并展示，保留各自的开票快照、选择和截止操作。
+function proposalCards(group,connected){
+  const {state,r}=group[0];
+  const common=group.every(item=>item.r.started===r.started&&item.r.snapshot===r.snapshot);
+  const deadline=p=>new Date(p.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+
+    " 截止"+(connected?(p.snapshot?" · 我的票权 "+tokenNumber(p.snapshot):" · 本轮无票权"):"");
+  return `<div>
+      <div class="sf-head"><h3>「${htmlText(pitchSource(state,r))}」之后</h3><span class="sf-mark">${group.length} 条剧情提案</span></div>
+      <p class="pitch-premise">${htmlText(ftxCases[state.edition].premise)}</p>
+      <p>每条提案独立表决，可同时支持多条，截止后揭票。</p>
+      ${common?`<p>${deadline(r)}</p>`:""}
+    </div>
+    <div class="pitch-grid">${group.map(({id,r:p,index})=>{
+      const picked=connected&&p.votes[demoWallet.address]!==undefined;
+      const label=htmlText(p.crew+" · "+p.title);
+      return `<article class="pitch-card" data-proposal-id="${htmlText(id)}" data-ballot="${index}">
+        <div class="sf-head"><b>${htmlText(p.title)}</b><small>${htmlText(p.crew)}</small></div>
+        <p>${htmlText(pitchText(state,p))}</p>
+        ${common?"":`<small>${deadline(p)}</small>`}
+        <div class="pitch-controls">
+          ${picked?`<strong class="accent">${icon("check")} 已支持</strong>`:
+            connected&&p.snapshot?`<button class="button outline" data-poll="${index}" data-item="0" aria-label="支持此提案 · ${label}">支持此提案</button>`:""}
+          <button class="text-button" data-finish="${index}" aria-label="演示截止 · ${label}">演示截止 ${icon("right")}</button>
+        </div>
+      </article>`;
+    }).join("")}</div>`;
+}
+function votingBlocks(items){
+  const blocks=[],groups=new Map();
+  items.forEach((item,index)=>{
+    const {state,r,idea}=item;
+    const source=idea&&state.film.id===ftxId&&r.sourceNode;
+    if(!source)return blocks.push({...item,index});
+    const key=state.edition+"/"+source;
+    if(!groups.has(key)){
+      const group=[];
+      groups.set(key,group);
+      blocks.push({state,group});
+    }
+    groups.get(key).push({...item,index});
+  });
+  return blocks;
+}
 function renderVoteStory(host,state){
   const film=state.film,selected=activePage.voteEdition,connected=walletIsConnected();
   const items=activeRounds(film).filter(x=>selected==null||x.state.edition===selected);
   const ftx=film.id===ftxId;
-  const ballotClips=[];
+  const blocks=votingBlocks(items),ballotClips=[];
   host.innerHTML=`<div class="sf-stack">
     <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}命题列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
     <div class="sf-head"><h2>${htmlText(film.title)}</h2>${!isPresale(film)?`<button class="button outline" id="ve">${connected?"管理 ve 锁仓":"连接钱包"}</button>`:""}</div>
     ${ftx?`<div class="sf-head"><a class="text-button" id="vote-to-studio" ${routeLink("studio-detail",film)}>故事中心 · 查看剧组 ${icon("right")}</a>
       ${ftxTry(film,"vote-detail",activePage.hash)}</div>${voteSeriesTabs(film,selected)}`:""}
     ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
-    ${items.map(({id,state:s,r,idea},i)=>{
+    ${blocks.map(({id,state:s,r,idea,index:i,group},position)=>{
+      const heading=ftx&&blocks[position-1]?.state!==s?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${editionName(s)}</b><small>${ftxCrews[s.edition].name} · ${s.film.perspective}视角</small></div></div>`:"";
+      if(group)return `<section class="sf-voting sf-stack pitch-section">${heading}${proposalCards(group,connected)}</section>`;
       const picked=connected?r.votes[demoWallet.address]:undefined;
       const candidates=branchEntries(r,true);
       const contest=ftx&&!idea;
       const crews=contest?new Set(candidates.map(([k])=>s.production[id]?.versions[k]?.sheet?.crewId).filter(Boolean)):null;
-      return `<section class="sf-voting sf-stack">${ftx&&items[i-1]?.state!==s?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${editionName(s)}</b><small>${ftxCrews[s.edition].name} · ${s.film.perspective}视角</small></div></div>`:""}<div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":ftx?"成片投票":"节点选片"} · 第 ${r.number} 轮</span></div>
-        <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${ftx&&items[i-1]?.state!==s?"":editionName(s)+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
+      return `<section class="sf-voting sf-stack" data-ballot="${i}">${heading}<div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":ftx?"成片投票":"节点选片"} · 第 ${r.number} 轮</span></div>
+        <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${heading?"":editionName(s)+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
         ${r.outline||r.focus?`<p class="vote-outline">${htmlText(r.outline||r.focus)}</p>`:""}
         ${crews?.size?`<b class="ftx-count">${crews.size} 个剧组参选</b>`:""}
         <div class="${idea?"":contest?"sf-grid ftx-contest":"sf-grid"}">${candidates.map(([k,entry])=>{
@@ -240,16 +285,19 @@ function renderVoteStory(host,state){
     if(closeExpiredRounds(s))return renderVoteStory(host,state);
     if(!r.snapshot)return lockDialog(film);
     if(castBranchVote(s,id,+b.dataset.item,demoWallet.address,idea)){
-      const card=b.closest(".sf-voting"),top=card.getBoundingClientRect().top;
+      const card=b.closest("[data-ballot]"),top=card.getBoundingClientRect().top;
       renderVoteStory(host,state);
-      const nextCard=host.querySelectorAll(".sf-voting")[b.dataset.poll];
+      const nextCard=host.querySelector(`[data-ballot="${b.dataset.poll}"]`);
       window.scrollBy(0,nextCard.getBoundingClientRect().top-top);
       notify("已记录 "+tokenNumber(r.snapshot)+" 票，截止后公开结果");
     }
   });
   host.querySelectorAll("[data-finish]").forEach(b=>b.onclick=()=>{
-    const {state:s,id,idea}=items[b.dataset.finish];
-    openSheet("演示本轮截止",`<div class="sf-stack"><p>按已有票权揭票。最高票当选，平票或零票暂缓。结果保留在当前浏览器。</p><button class="button primary" id="finish-round">揭票并查看历史</button></div>`);
+    const {state:s,id,idea,r}=items[b.dataset.finish];
+    const notice=idea?`<strong>${htmlText(r.title)}${r.crew?" · "+htmlText(r.crew):""}</strong>
+      <p>只揭晓这条提案。有有效支持票即可进入制作，零票暂缓。其他提案继续独立投票。</p>`:
+      "<p>按已有票权揭票。最高票当选，平票或零票暂缓。结果保留在当前浏览器。</p>";
+    openSheet("演示本轮截止",`<div class="sf-stack">${notice}<button class="button primary" id="finish-round">揭票并查看历史</button></div>`);
     sheet.querySelector("#finish-round").onclick=()=>{
       closeBallot(s,id,idea);navigate(resolveRoute("#vote/history/"+film.id));
     };
@@ -300,7 +348,8 @@ function historyRow(state, record, connected) {
   const picked = connected ? record.options.find((entry) => entry.index === record.votes[demoWallet.address]) : null;
   const won = !!winner && winner === picked;
   const describe = (entry) => (record.kind==="剧情提案"?htmlText(entry.title):branchVersionLabel(entry.index) + (entry.title ? " · " + htmlText(entry.title) : ""))+(entry.crew?" · "+htmlText(entry.crew):"");
-  const result = winner ? describe(winner) : record.outcome === "tie" ? "最高票并列，暂缓" : "无人投票，暂缓";
+  const pitch=record.kind==="剧情提案";
+  const result = pitch ? (winner?"已通过，可进入制作":"无人投票，暂缓") : winner ? describe(winner) : record.outcome === "tie" ? "最高票并列，暂缓" : "无人投票，暂缓";
   const poster = film.assets[winner?.asset]?.poster ?? film.seriesCover ?? film.cover;
   const label = !connected ? "连接钱包后可见" : !picked ? "未参与" : !winner ? "无当选版本" : "未投中";
   const share = (count) => (record.total ? count * 100 / record.total : 0).toFixed(1) + "%";
@@ -309,19 +358,19 @@ function historyRow(state, record, connected) {
       <img src="${htmlText(poster)}" alt="">
       <div><a ${seriesVoteLink(state)}>${htmlText(film.title)}${icon("right")}</a>
         <h3>${htmlText(record.branch || "未命名分支")}</h3>
-        <small>${editionName(state)} · ${record.kind||"节点正片"} · 第 ${record.number} 轮 · 共 ${tokenNumber(record.total)} 票</small></div>
+        <small>${editionName(state)} · ${record.sourceTitle?"「"+htmlText(record.sourceTitle)+"」之后 · ":""}${pitch&&record.options[0]?.crew?htmlText(record.options[0].crew)+" · ":""}${record.kind||"节点正片"} · 第 ${record.number} 轮 · 共 ${tokenNumber(record.total)} 票</small></div>
     </div>
     <dl>
-      <div><dt>我的投票</dt><dd>${picked ? describe(picked) : label}</dd></div>
-      <div><dt>最终结果</dt><dd>${result}${winner ? `<small>${tokenNumber(winner.votes)} 票 · ${share(winner.votes)}</small>` : ""}</dd></div>
+      <div><dt>我的投票</dt><dd>${picked ? (pitch?"已支持":describe(picked)) : label}</dd></div>
+      <div><dt>最终结果</dt><dd>${result}${winner&&!pitch ? `<small>${tokenNumber(winner.votes)} 票 · ${share(winner.votes)}</small>` : ""}</dd></div>
       <div><dt>执行时间</dt><dd>${record.executed?new Date(record.executed).toLocaleString("zh-CN"):record.closedAt?"暂缓":"往期记录"}</dd></div>
     </dl>
-    <details><summary>票数明细</summary>
+    ${pitch&&record.outline?`<details><summary>查看提案</summary><p>${htmlText(record.outline)}</p></details>`:`<details><summary>票数明细</summary>
       ${record.options.map((entry) => `<div class="result-line">
         <span>${describe(entry)}${entry === picked ? "（我的选择）" : ""}</span>
         <span class="watch-vote-meter"><span style="width:${share(entry.votes)}"></span></span>
         <b>${tokenNumber(entry.votes)} 票 · ${share(entry.votes)}</b>
       </div>`).join("")}
-    </details>
+    </details>`}
   </article>`;
 }

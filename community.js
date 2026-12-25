@@ -74,8 +74,9 @@ function showBallotQueue(state){
     return openSheet(editionName(state)+" · 投票进度",`<div class="sf-stack">
       ${rows.map(([id,e])=>{
         const r=e.round||e.proposal;
+        const source=pitchSource(state,r);
         return `<div><b>${e.round?"成片投票":"剧情提案"} · ${htmlText(state.draft[id].title)}</b>
-          <p>${r.phase==="voting"?"投票中 · 截止后揭票":r.phase==="review"?"审片中":r.outcome==="winner"?"已通过":"暂缓"}</p>
+          <p>${source?"「"+htmlText(source)+"」之后 · "+htmlText(r.crew)+" · ":""}${r.phase==="voting"?"投票中 · 截止后揭票":r.phase==="review"?"审片中":r.outcome==="winner"?"已通过":"暂缓"}</p>
           ${workNodeButton(state.film,state.edition,id,"查看制作画布")}</div>`;
       }).join("")}
       <a class="button outline" ${seriesVoteLink(state)}>查看本剧投票</a></div>`);
