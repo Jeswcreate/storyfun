@@ -9,7 +9,6 @@ const teamMembers = {
   lead: { name: "林一", role: "lead", color: "#f1c478" }
 };
 
-const baseCrewAccounts=Object.keys(teamMembers);
 Object.assign(teamMembers,{
   alex:{name:"Alex",role:"lead",color:"#efc07c"},
   david:{name:"David",role:"video",color:"#74cacf"},
@@ -52,8 +51,9 @@ function initialTeamData(film) {
 }
 
 function projectMember(team,id=team.memberId) {
-  const roles=currentCrew(team)?.members[id]||[];
-  return {...teamMembers[id],role:roles[0]||null,roles};
+  const group=currentCrew(team),roles=group?.members[id]||[];
+  const person=teamMembers[id]||{name:id.slice(0,6)+"…"+id.slice(-4),color:"#72dace"};
+  return {...person,id,name:group?.names?.[id]||person.name,role:roles[0]||null,roles};
 }
 function teamPermission(film,team,...roles){
   return projectEditAccess(film).canEdit&&projectMember(team).roles.some(r=>roles.includes(r));
@@ -76,14 +76,14 @@ function renderTeamWorkflow(state, id) {
   const node = state.draft[id];
   const stage = nodeStage(state.team, id, node);
   const { label, role, actions } = nodeStages[stage];
-  const assignees = Object.keys(teamMembers).filter((memberId) => projectMember(state.team, memberId).roles.includes(role));
+  const assignees = Object.keys(currentCrew(state.team).members).map(id=>projectMember(state.team,id)).filter(person=>person.roles.includes(role));
   const notes = state.team.data.nodes[id]?.notes ?? [];
   const ownSubmission = stage === "review" && state.team.data.nodes[id]?.submittedBy === state.team.memberId;
   const canAct = teamPermission(state.film, state.team, role) && !ownSubmission;
   return `<section class="node-workflow" aria-label="节点交接">
     <div class="node-workflow-heading"><strong>剧本交接</strong><span class="stage-label" data-stage="${stage}">${label}</span></div>
     <p>监制内部验收，平台独立审核。开盘后由 ve 票权选片。</p>
-    ${role ? `<p>负责角色 ${teamRoles[role].label} · ${assignees.map((memberId) => teamMembers[memberId].name).join("、") || "暂无成员"}</p>` : ""}
+    ${role ? `<p>负责角色 ${teamRoles[role].label} · ${assignees.map(person=>htmlText(person.name)).join("、") || "暂无成员"}</p>` : ""}
     ${ownSubmission && projectMember(state.team).role === "review" ? "<p>此节点由你提交，请交给另一位审核成员。</p>" : ""}
     ${notes.slice(-3).reverse().map(({ name, action, note }) => `<p><strong>${htmlText(name)} · ${htmlText(action)}</strong>${note ? `<br>${htmlText(note)}` : ""}</p>`).join("")}
     ${canAct && Object.keys(actions).length ? `${stage === "review" ? '<label class="field"><span>审核意见</span><textarea name="reviewNote" rows="2" maxlength="160" placeholder="退回时填写修改意见"></textarea></label>' : ""}
@@ -122,24 +122,25 @@ function advanceNodeWorkflow(state, id, next, note) {
 
 function renderTeamPresence(team) {
   const actor = projectMember(team);
+  const members=Object.keys(currentCrew(team).members);
   return `<div class="team-presence">
-    <div class="team-presence-members" aria-label="项目成员">${Object.keys(teamMembers).map((id) => {
+    <div class="team-presence-members" aria-label="项目成员">${members.map((id) => {
       const person = projectMember(team, id);
       if (!person.role) return "";
-      return `<span class="team-avatar" style="--member-color:${person.color}" title="${person.name} · ${teamRoles[person.role].label}" aria-label="${person.name}，${teamRoles[person.role].label}">${person.name[0]}</span>`;
+      return `<span class="team-avatar" style="--member-color:${person.color}" title="${htmlText(person.name)} · ${roleNames(person.roles)}" aria-label="${htmlText(person.name)}，${roleNames(person.roles)}">${htmlText(person.name[0])}</span>`;
     }).join("")}</div>
-    <p class="team-presence-role">${actor.name}<span>${teamRoles[actor.role]?.label ?? "只读浏览"}</span></p>
-    <button type="button" class="team-demo-button" id="team-demo-toggle" aria-pressed="true">协作演示</button>
+    <p class="team-presence-role">${htmlText(actor.name)}<span>${teamRoles[actor.role]?.label ?? "只读浏览"}</span></p>
+    <button type="button" class="team-demo-button" id="team-demo-toggle" aria-pressed="true" ${members.some(id=>id!==team.memberId&&projectMember(team,id).role)?"":"hidden"}>协作演示</button>
   </div>`;
 }
 
 function mountTeamCursors(workspace, canvas, graph, team, examples, toggle) {
   const overlay = workspace.querySelector(".team-cursors");
-  const ids = ["writer", "reviewer", "producer", "lead"].filter((id) => id !== team.memberId).slice(0, 2);
+  const ids = [...new Set(["writer","reviewer",...Object.keys(currentCrew(team).members)])].filter(id=>id!==team.memberId&&projectMember(team,id).role).slice(0,2);
   const people = ids.map((id) => projectMember(team, id));
   overlay.innerHTML = people.map((person, index) => `<span class="team-cursor" data-team-cursor="${index}" style="--member-color:${person.color}">
     <svg aria-hidden="true" viewBox="0 0 26 29" width="24" height="27"><path d="M3 2l20 12-10 1.6-3.2 9.1Z"/></svg>
-    <span class="team-cursor-label"><strong>${person.name}</strong><small></small></span></span>`).join("");
+    <span class="team-cursor-label"><strong>${htmlText(person.name)}</strong><small></small></span></span>`).join("");
   const cursors = people.map((_, index) => overlay.querySelector(`[data-team-cursor="${index}"]`));
   const messages = cursors.map((cursor) => cursor.querySelector("small"));
   const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -176,7 +177,7 @@ function mountTeamCursors(workspace, canvas, graph, team, examples, toggle) {
   }
 
   function start() {
-    if (!reduced) timer = setInterval(() => { step++; position(); }, 3200);
+    if (!reduced&&people.length) timer = setInterval(() => { step++; position(); }, 3200);
   }
   toggle.onclick = () => {
     running = !running;

@@ -11,10 +11,11 @@ function crewStatus(state,access=projectEditAccess(state.film)){
   if(early)return {group:canEdit?"early":"paused",label:canEdit?"首期剧组":phaseNames[saleFor(state.film).status]};
   if(!canEdit)return {group:balance?"short":"empty",label:balance?"持仓不足":"未持仓",note:"还差 "+tokenNumber(editMinimum-balance)+" $"+symbol};
   const role=activeCrewRole(state);
-  return role?{group:"joined",label:"已加入 · "+teamRoles[role].label}:{group:"unassigned",label:unassignedCrewLabel};
+  return currentCrew(state.team).members.self?{group:"joined",label:"已加入 · "+(teamRoles[role]?.label||"待分配岗位")}:{group:"unassigned",label:unassignedCrewLabel};
 }
 function crewHint(state){
-  return activeCrewRole(state)?roleNames(projectMember(state.team).roles)+" · "+editionName(state):"可先浏览，创作时再加入剧组";
+  const group=currentCrew(state.team);
+  return group.members.self?(roleNames(group.members.self)||"待分配岗位 · 只读浏览")+" · "+editionName(state):"可先浏览，创作时再选择剧组";
 }
 function showCrewGate(main, state) {
   const { film } = state;
@@ -40,9 +41,10 @@ function showCrewGate(main, state) {
 
 function crewControls(state, membersId) {
   const role = activeCrewRole(state);
+  const group=currentCrew(state.team);
   return `<div class="crew-controls" role="group" aria-label="剧组协作">
     <button class="button" type="button" id="crew-role" aria-haspopup="dialog">
-      ${icon(role ? teamRoles[role].icon : "swapVertical")}${role ? htmlText(currentCrew(state.team).name) : "创建 / 加入剧组"}${role ? icon("swapVertical") : ""}
+      ${icon(role ? teamRoles[role].icon : "swapVertical")}${group.members.self ? htmlText(group.name) : "选择剧组"}${role ? icon("swapVertical") : ""}
     </button>
     <button id="${membersId}" class="button outline" type="button" aria-haspopup="dialog">${icon("people")}成员与权限</button>
   </div>`;

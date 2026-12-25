@@ -119,7 +119,8 @@ function eligibleToProduce(state,id){
   return (!state.draft[id].parent&&!state.elections[id]?.proposal)||isPresale(state.film)||state.elections[id]?.proposal?.outcome==="winner";
 }
 function mayNominateVersion(state,id,index){
-  return teamPermission(state.film,state.team,"video")&&branchVersionStatus(branchElection(state,id),index).status==="ready";
+  const crew=crewForVersion(state,state.production[id]?.versions[index]||{});
+  return (!crew||crew===currentCrew(state.team).id)&&teamPermission(state.film,state.team,"video")&&branchVersionStatus(branchElection(state,id),index).status==="ready";
 }
 function nominateBranchVersion(state,id,index){
   const e=branchElection(state,id);
@@ -185,7 +186,7 @@ function bindProposal(form,state,id){
     const title=state.draft[id].title.trim();
     if(!title)return notify("先给节点填写名称");
     const g=currentCrew(state.team);
-    if(!covered(g.members))return notify("请补齐导演、编剧、制作、监制");
+    if(!covered(g.members))return showMissingJobs(g);
     openSheet("正式提交剧情提案",`<div class="sf-stack"><strong>${htmlText(g.name)} · ${htmlText(title)}</strong>
       <label>剧情走向<textarea id="outline" class="sf-input" rows="3" maxlength="200">${htmlText(title)}</textarea></label>
       <p>${submissionNote(false)}</p><button class="button primary" id="pitch">确认并演示开票</button></div>`);
@@ -269,7 +270,8 @@ function mountBranchElection(host,state,id,{onChange}){
       ${entries.map(([k,entry])=>{
         const v=state.production[id].versions[k];
         const labels={pending:"监制验收",platform:"平台审核",approved:"等待开票",rejected:"退修中",initial:"已通过首期审核"};
-        const action={pending:teamPermission(state.film,state.team,"review")?"验收并投稿":"模拟监制验收并投稿",platform:"模拟平台审核通过",rejected:"同稿修订后重新提交"}[entry.status];
+        const owner=crewForVersion(state,v);
+        const action=(!owner||owner===currentCrew(state.team).id)&&{pending:teamPermission(state.film,state.team,"review")?"验收并投稿":"模拟监制验收并投稿",platform:"模拟平台审核通过",rejected:"同稿修订后重新提交"}[entry.status];
         return `<div class="sf-box sf-stack"><b>${branchVersionLabel(k)} · ${labels[entry.status]}</b>
           ${v.sheet?`<details><summary>${htmlText(v.sheet.name)} · 分配表</summary>${splitDisplay(v.sheet.rows)}</details>`:""}
           ${action&&activeCrewRole(state)?`<button class="button outline" data-step="${k}">${action}</button>${entry.status!=="rejected"?`<button class="text-button" data-return="${k}">退修</button>`:""}`:""}</div>`;

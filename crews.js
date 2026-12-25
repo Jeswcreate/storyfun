@@ -16,71 +16,45 @@ function initializeCrew(film,team){
 }
 function crewDirectory(state){
   const group=currentCrew(state.team);
-  return `<h3>${htmlText(group.name)}</h3><div class="sf-stack">${detailRows(Object.entries(group.members).map(([id,roles])=>[group.names?.[id]||accountName(id),roleNames(roles)]))}</div>`;
+  return `<h3>${htmlText(group.name)}</h3><div class="sf-stack">${detailRows(Object.entries(group.members).map(([id,roles])=>[group.names?.[id]||accountName(id),roleNames(roles)||"待分配岗位"]))}</div>`;
 }
-function showCrewRoles(state,{reason="",allowed=[],create="",done=()=>renderPage(activePage)}={}){
+function showMissingJobs(group){
+  openSheet("提交前请补齐岗位",`<div class="sf-stack">
+    <h3>${htmlText(group.name)}</h3><p>${rosterHint(group.members)}。可先保存草稿，继续参与制作。</p>
+    <p>${crewOwner(group)?"你可以兼任四个岗位，也可以邀请其他成员分工。":"请联系剧组创建人安排分工。"}</p>
+    <a class="button primary" href="#studio/crews/${group.id}" data-route>${crewOwner(group)?"管理剧组":"查看剧组"}</a></div>`);
+}
+function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePage),applicant,node}={}){
   if(!projectEditAccess(state.film).canEdit)return;
-  const {team}=state, groups=structuredClone(team.data.groups);
-  let active=team.data.active;
-  const reusable=isPresale(state.film)?[]:collectCrews()
-    .filter(entry=>entry.created&&!groups.some(g=>g.id===entry.group.id))
-    .map(entry=>entry.group);
-  function addGroup(solo){
-    active=groups.length;
-    groups.push({
-      id:crewKey(state,active),createdBy:"self",
-      name:solo?"我的单人剧组":"新剧组 "+(active+1),
-      members:solo?{self:[...requiredJobs]}:{self:["lead"],writer:["script"],producer:["video"],reviewer:["review"]}
-    });
-    draw();
-  }
-  function draw(){
-    const group=groups[active],member=group.members.self;
-    const early=isPresale(state.film);
-    openSheet("我的剧组",`<div class="sf-stack">
-      <div class="sf-tabs">${groups.map((g,i)=>`<button data-group="${i}" aria-pressed="${i===active}">${htmlText(g.name)}</button>`).join("")}</div>
-      ${early?"<p>预售期间仅获批的首期剧组可以制作。</p>":`<div class="sf-actions"><button id="solo" class="button outline">单人建组</button><button id="multi" class="button outline">新建多人剧组</button></div>`}
-      ${reusable.length?`<label>使用其他项目中的剧组<select class="sf-input" id="reuse-crew"><option value="">选择已有剧组</option>${reusable.map((g,i)=>`<option value="${i}">${htmlText(g.name)}</option>`).join("")}</select></label>`:""}
-      <label>剧组名称<input class="sf-input" maxlength="16" id="group-name" value="${htmlText(group.name)}"></label>
-      <p>${htmlText(reason)} 导演、编剧、制作、监制必须绑定账户，可兼岗或同岗多人。</p>
-      <div class="sf-members">${[...new Set([...Object.keys(group.members),...baseCrewAccounts])].map(id=>`<div><strong>${htmlText(group.names?.[id]||accountName(id))}</strong><div class="sf-roles">${Object.entries(teamRoles).map(([job,r])=>`<label><input type="checkbox" data-member="${id}" value="${job}" ${group.members[id]?.includes(job)?"checked":""}>${r.label}</label>`).join("")}</div></div>`).join("")}</div>
-      <div class="sf-foot"><p role="status" id="crew-message"></p><button class="button primary" id="save-group">${member?"使用此剧组":"加入并保存分工"}</button></div></div>`);
-    const reuse=sheet.querySelector("#reuse-crew");
-    if(reuse)reuse.onchange=()=>{
-      if(reuse.value==="")return;
-      const existing=reusable[+reuse.value];
-      active=groups.findIndex(g=>g.id===existing.id);
-      if(active<0)active=groups.push(structuredClone(existing))-1;
-      draw();
-    };
-    sheet.querySelector("#group-name").oninput=e=>group.name=e.target.value;
-    sheet.querySelectorAll("[data-member]").forEach(b=>b.onchange=()=>{
-      const id=b.dataset.member;
-      const values=Array.from(sheet.querySelectorAll(`[data-member="${id}"]:checked`),x=>x.value);
-      if(values.length)group.members[id]=values;else delete group.members[id];
-    });
-    sheet.querySelectorAll("[data-group]").forEach(b=>b.onclick=()=>{active=+b.dataset.group;draw();});
-    sheet.querySelectorAll(".sf-tabs button").forEach(b=>b.type="button");
-    if(!early){
-      sheet.querySelector("#solo").onclick=()=>addGroup(true);
-      sheet.querySelector("#multi").onclick=()=>addGroup(false);
-    }
-    sheet.querySelector("#save-group").onclick=()=>{
-      const roles=group.members.self||[];
-      let err=!group.name.trim()?"请填写剧组名称":!roles.length?"请为自己的账户选择岗位":allowed.length&&!roles.some(r=>allowed.includes(r))?"此操作需要 "+roleNames(allowed):"";
-      if(!err&&!covered(group.members))err="请补齐导演、编剧、制作和监制";
-      if(err){sheet.querySelector("#crew-message").textContent=err;return;}
-      const savedGroups=team.data.groups.slice();
-      if(active>=savedGroups.length)active=savedGroups.length;
-      if(!group.id||(active===savedGroups.length&&!reusable.some(item=>item.id===group.id)))group.id=crewKey(state,active);
-      group.name=group.name.trim();
-      savedGroups[active]=group;
-      if(!teamCommit(state,{active,groups:savedGroups,grants:{...team.data.grants,self:roles[0]}}))return;
-      rememberCrew(group);
-      sheet.close();done();
-    };
-  }
-  if(create&&!isPresale(state.film))addGroup(create==="solo");else draw();
+  const early=isPresale(state.film);
+  const groups=collectCrews().map(entry=>entry.group).filter(g=>crewCanEnter(state,g));
+  const current=applicant?.id||currentCrew(state.team).id;
+  const permits=g=>!allowed.length||g.members.self.some(job=>allowed.includes(job));
+  const selected=groups.find(g=>g.id===current&&permits(g))||groups.find(permits);
+  const target=node??(activePage.view==="production"?activePage.node:undefined);
+  openSheet("选择剧组",`<div class="sf-stack hub-join">
+    <div><h3>${htmlText(state.film.title)} · ${applicant?"申请新版本":editionName(state)}</h3>
+      <p>${early?"预售期仅获批的首期剧组可以制作。":htmlText(reason)||"选择本次参与制作的剧组。可随时切换，原作品归属和分账不变。"}</p></div>
+    <div class="hub-options">${groups.map(g=>`<label class="hub-identity">
+      <input type="radio" name="crew" value="${g.id}" ${g===selected?"checked":""} ${permits(g)?"":"disabled"}>
+      <div><b>${htmlText(g.name)}</b><small>${g.createdBy==="self"?"我创建的":"我加入的"} · ${htmlText(roleNames(g.members.self)||"待分配岗位")}</small>
+      ${permits(g)?"":`<small>需要${allowed.map(job=>teamRoles[job].label).join("或")}岗位</small>`}</div>
+      <a class="text-button" data-route href="#studio/crews/${g.id}">${crewOwner(g)?"管理":"详情"}</a></label>`).join("")||"<p>暂无可用剧组</p>"}</div>
+    ${selected?"":'<p>暂无符合岗位要求的剧组。请联系创建人分配岗位，或管理自己的剧组。</p>'}
+    <div class="sf-foot"><a class="text-button" ${routeLink("crew-list")}>我的剧组</a>
+      ${early?"":'<button class="text-button" id="make-crew">创建剧组</button>'}
+      <button class="button primary" id="use-crew" ${selected?"":"disabled"}>使用此剧组</button></div>
+  </div>`);
+  sheet.scrollTop=0;
+  const make=sheet.querySelector("#make-crew");
+  if(make)make.onclick=createCrewDialog;
+  sheet.querySelector("#use-crew").onclick=()=>{
+    const group=groups.find(g=>g.id===sheet.querySelector('[name="crew"]:checked')?.value);
+    if(!group||!permits(group)||!crewCanEnter(state,group))return;
+    if(!applicant&&!activateCrew(state,group,target))return;
+    sheet.close();
+    done(group);
+  };
 }
 const exampleShares=[
   ["Alex","导演、制片人",30],["Alice","编剧 · 甲剧组",20],["David","制作",25],["Bob","制作",15],["Lily","监制",10]
@@ -111,12 +85,12 @@ function splitEditor(state,id,index,done){
   const {team,film}=state, data=state.production[id], v=data?.versions[index], g=currentCrew(team);
   if(!v||!projectEditAccess(film).canEdit)return;
   if(!state.draft[id]?.title.trim())return notify("请先命名节点并保存");
-  if(!covered(g.members))return showCrewRoles(state,{reason:"请补齐四个必填岗位。",done:()=>splitEditor(state,id,index,done)});
-  if(!activeCrewRole(state))return showCrewRoles(state,{done:()=>splitEditor(state,id,index,done)});
-  if(v.owner!=null&&v.owner!==team.data.active)return notify("请切回生成这部作品的剧组");
+  if(!covered(g.members))return showMissingJobs(g);
+  if(!activeCrewRole(state))return showCrewRoles(state,{allowed:["video"],done:()=>splitEditor(state,id,index,done)});
+  if(crewForVersion(state,v)&&crewForVersion(state,v)!==g.id)return notify("请切回生成这部作品的剧组");
   v.owner=team.data.active;
   v.crewId=g.id;
-  const rows=v.split??=Object.entries(g.members).map(([key,jobs])=>({key,name:accountName(key),role:roleNames(jobs),pct:Object.keys(g.members).length===1?100:0,floor:0,ok:false}));
+  const rows=v.split??=Object.entries(g.members).filter(([,jobs])=>jobs.length).map(([key,jobs],i,assigned)=>({key,name:accountName(key),role:roleNames(jobs),pct:assigned.length===1?100:0,floor:0,ok:false}));
   const save=()=>writeLocal(state.storage.production,state.production);
   function draw(){
     openSheet("确认作品分配",`<div class="sf-stack"><h3>${htmlText(g.name)} · ${htmlText(state.draft[id].title)}</h3>

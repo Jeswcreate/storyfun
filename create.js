@@ -57,6 +57,12 @@ function renderCreateProject(root,edition){
     <aside class="sf-stack"><h3>我的申请</h3>${records.map(r=>`<div class="sf-box sf-stack"><span class="sf-mark">${r.status}</span><strong>${htmlText(r.title||"未命名")}</strong><p>${htmlText(r.synopsis)}</p></div>`).join("")||"<p>暂无申请</p>"}
     <a class="text-button" href="${edition?"#create":"#edition"}" data-route>${edition?"提报新叙事":"为已有叙事申请新版本"} ${icon("right")}</a></aside></div></div>`;
   const form=root.querySelector("form"),fields=form.elements;
+  const applicants=new Map();
+  if(edition&&pending?.crewId)applicants.set(pending.film,pending.crewId);
+  function applicantFor(s){
+    const id=applicants.get(s.film.id)||currentCrew(s.team).id;
+    return collectCrews().find(({group})=>group.id===id&&crewCanEnter(s,group))?.group;
+  }
   function refresh(){
     if(!edition)return;
     const s=filmStates.get(fields.film.value), f=s.film;
@@ -65,10 +71,11 @@ function renderCreateProject(root,edition){
     form.querySelector("#fork").hidden=!fork;
     fields.rights.required=fork;fields.episode.disabled=!fork;
     fields.source.innerHTML=editionNames(f).map(name=>`<option>${name}</option>`).join("");
-    form.querySelector("#applicant").innerHTML=access.canEdit?`<p>申请剧组 · ${activeCrewRole(s)?htmlText(currentCrew(s.team).name):unassignedCrewLabel}</p>
-      <button class="text-button" type="button" id="choose">选择剧组与导演岗位</button>`:
+    const group=applicantFor(s);
+    form.querySelector("#applicant").innerHTML=access.canEdit?`<p>申请剧组 · ${group?htmlText(group.name):"尚未选择"}</p>
+      <button class="text-button" type="button" id="choose">选择我担任导演的剧组</button>`:
       walletIsConnected()?buyTokenLink(f):'<button type="button" class="text-button" id="login">连接钱包</button>';
-    const b=form.querySelector("#choose");if(b)b.onclick=()=>showCrewRoles(s,{allowed:["lead"],done:refresh});
+    const b=form.querySelector("#choose");if(b)b.onclick=()=>showCrewRoles(s,{allowed:["lead"],applicant:group||{},done:g=>{applicants.set(f.id,g.id);refresh();}});
     const l=form.querySelector("#login");if(l)l.onclick=()=>showWalletConnect(refresh);
   }
   if(edition){fields.film.onchange=refresh;fields.type.onchange=refresh;}
@@ -83,10 +90,12 @@ function renderCreateProject(root,edition){
   function save(submit){
     const data=Object.fromEntries(new FormData(form));
     if(submit&&!walletIsConnected())return showWalletConnect(()=>save(true));
-    if(submit&&edition){
+    if(edition){
       const s=filmStates.get(data.film);
-      if(!teamPermission(s.film,s.team,"lead")||!covered(currentCrew(s.team).members)){msg.textContent="请确认本人持仓达标，以导演身份绑定剧组并补齐四个必填岗位。";return;}
-      data.group=currentCrew(s.team).name;
+      const group=applicantFor(s);
+      if(submit&&!group?.members.self.includes("lead")){msg.textContent="请确认本人持仓达标，并选择你担任导演的剧组。";return;}
+      if(submit&&!covered(group.members))return showMissingJobs(group);
+      if(group){data.group=group.name;data.crewId=group.id;}
     }
     if(pending)book.requests.splice(book.requests.indexOf(pending),1);
     book.requests.unshift({...data,edition,cover,status:submit?"待平台审核":"草稿"});

@@ -201,6 +201,11 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     state.production[id] = data;
     return state.rehearsal || writeLocal(state.storage.production, state.production);
   }
+  function saveContribution(){
+    data.contributors??={};
+    data.contributors[currentCrew(team).id]=true;
+    return save();
+  }
 
   function updateRehearsalButton() { }
 
@@ -214,11 +219,9 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     else if (name === "seconds" && [4, 6, 8, 10].includes(Number(value))) data.seconds = Number(value);
     else if (["image", "video"].includes(name) && (!value || library[value]?.type === name)) data[name] = value;
     else return;
-    data.contributors??={};
-    data.contributors[currentCrew(team).id]=true;
     if (name === "script") data.writer = team.memberId;
     if (name === "image" || name === "video") markSource(data, name, team, library[value]);
-    if (!save() && event.type === "change") notify("制作设置已保留在当前会话");
+    if (!saveContribution() && event.type === "change") notify("制作设置已保留在当前会话");
     drawGraph();
   }
 
@@ -318,7 +321,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
           <label class="field"><span>比例</span><select name="ratio"${disabled}>${choices(["16:9", "9:16", "1:1"], data.ratio)}</select></label>
           <label class="field"><span>时长（秒）</span><select name="seconds"${disabled}>${choices([4, 6, 8, 10], data.seconds)}</select></label>
         </div>
-        <button class="button primary" type="button" id="production-generate"${browsing ? ' aria-haspopup="dialog"' : generateTimer ? " disabled" : disabled}>${icon("spark")}${browsing ? "选择岗位制作视频" : generateTimer ? "正在准备演示版本…" : "生成演示版本"}</button>
+        <button class="button primary" type="button" id="production-generate"${browsing ? ' aria-haspopup="dialog"' : generateTimer ? " disabled" : disabled}>${icon("spark")}${browsing ? "选择剧组制作视频" : generateTimer ? "正在准备演示版本…" : "生成演示版本"}</button>
         <div class="production-version">
           <label class="field"><span>视频版本</span><select name="version"><option value="-1"${versionIndex < 0 ? " selected" : ""}>${node.asset ? publishedLabel() : "暂无当前分支视频"}</option>${data.versions.map((version, index) =>
             index === currentVersion() ? "" : `<option value="${index}"${versionIndex === index ? " selected" : ""}>${branchVersionLabel(index)} · ${branchVersionStatus(branchElection(state, id), index).label} · ${version.ratio} · ${version.seconds} 秒设定</option>`).join("")}</select></label>
@@ -327,7 +330,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
         </div>`;
     }
     const join = browsing && selected !== "output"
-      ? `<button id="join-production" class="button outline" type="button" aria-haspopup="dialog">${selected === "script" ? "选择岗位编辑剧本" : "选择岗位编辑素材"}</button>` : "";
+      ? `<button id="join-production" class="button outline" type="button" aria-haspopup="dialog">${selected === "script" ? "选择剧组编辑剧本" : "选择剧组编辑素材"}</button>` : "";
     inspector.innerHTML = `<h2>${icon(type.icon)}${type.label}</h2>${content}${join}`;
     main.querySelector("#production-current-label").innerHTML = node.asset ? `<span class="current-branch-label">${publishedLabel()}</span>` : "暂无当前分支视频";
     uploadButton.hidden = Boolean(state.rehearsal);
@@ -386,14 +389,14 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     const key = button.dataset.workMedia;
     const { type } = library[key];
     const editable = canSupply();
-    if (editable) { data[type] = key; markSource(data, type, team, library[key]); save(); }
+    if (editable) { data[type] = key; markSource(data, type, team, library[key]); saveContribution(); }
     select(type, editable ? undefined : key);
     changePane("settings");
   };
   uploadButton.onclick = () => {
     if (browsing) {
       showCrewRoles(state, {
-        allowed: ["art", "video"], reason: "选择素材编辑或 制作即可导入图片和视频。",
+        allowed: ["art", "video"], reason: "以素材编辑或制作身份导入图片和视频。",
         done: () => {
           renderPage(activePage);
           main.querySelector("#production-upload-button").click();
@@ -420,7 +423,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
     }
     selected = last.type;
     previewMedia = undefined;
-    save();
+    saveContribution();
     showFiles(next, true);
     changePane("settings");
     try {
@@ -452,7 +455,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
       const output = selected === "output";
       showCrewRoles(state, {
         allowed: script ? ["script"] : output ? ["video"] : ["art", "video"],
-        reason: script ? "选择编剧即可编辑剧本。" : output ? "选择 制作即可设置参数、生成视频。" : "选择素材编辑或 制作即可调整参考素材。",
+        reason: script ? "以编剧身份编辑剧本。" : output ? "以制作身份设置参数、生成视频。" : "以素材编辑或制作身份调整参考素材。",
         done: () => {
           renderPage(activePage);
           main.querySelector(`#production-tools [data-work-tool="${selected}"]`)?.click();
@@ -508,7 +511,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   if (!state.rehearsal && (canProduce() || browsing)) main.querySelector("#borrow-video").onclick = () => {
     if (browsing) {
       showCrewRoles(state, {
-        allowed: ["video"], reason: "选择 制作即可引用落选视频。",
+        allowed: ["video"], reason: "以制作身份引用落选视频。",
         done: () => {
           renderPage(activePage);
           main.querySelector("#borrow-video").click();

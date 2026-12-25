@@ -20,14 +20,21 @@ function identifyCrews(state){
   });
 }
 function rememberCrew(group){
-  book.crewProfiles??={};
-  book.crewProfiles[group.id]=group;
+  // The wallet owns the directory. Project arrays retain their original order for legacy video owners.
+  const crewProfiles={...book.crewProfiles,[group.id]:group};
+  if(!writeLocal(modelKey,{...book,crewProfiles})){
+    const status=sheet.open&&sheet.querySelector("[role=status]");
+    if(status)status.textContent="保存失败，请检查浏览器存储空间";
+    else notify("保存失败，请检查浏览器存储空间");
+    return false;
+  }
+  book.crewProfiles=crewProfiles;
   for(const list of editions.values())for(const s of list){
     const groups=s.team.data.groups;
     const i=groups.findIndex(g=>g.id===group.id);
     if(i>=0)groups[i]=group;
   }
-  persistModel();
+  return true;
 }
 function studioSectionTabs(mine){
   return `<header class="hub-header"><h1>故事中心</h1>
@@ -57,6 +64,9 @@ function earlyExampleNode(state,id){
 }
 function collectCrews(){
   const entries=new Map();
+  for(const group of Object.values(book.crewProfiles||{}).reverse()){
+    if(group.members.self)entries.set(group.id,{group,projects:new Map()});
+  }
   function project(group,state,index){
     if(!entries.has(group.id))entries.set(group.id,{group:book.crewProfiles?.[group.id]||group,projects:new Map()});
     const entry=entries.get(group.id);
@@ -67,14 +77,14 @@ function collectCrews(){
     const {team,draft,production,elections}=state;
     const mine=new Map();
     team.data.groups.forEach((group,index)=>{
-      if(group.members.self?.length)mine.set(group.id,project(group,state,index));
+      if(group.members.self)mine.set(group.id,project(group,state,index));
     });
     for(const [id,node] of Object.entries(draft)){
       const receipt=crewReceipt(state,id);
       if(receipt)project(receipt.group,state).nodes.set(id,{id,receipt,versions:[]});
       const data=production[id];
       const proposal=elections[id]?.proposal;
-      const participants=new Set([node.crewId,node.writerCrewId,proposal?.crewId,...Object.keys(data?.contributors??{})]);
+      const participants=new Set([node.crewId,node.writerCrewId,proposal?.crewId,...Object.keys(data?.contributors??{}),...(team.data.participation?.[id]||[])]);
       if(!node.writerCrewId&&node.writer==="self"&&state.film.id==="paper-moon")participants.add(team.data.groups[0].id);
       if(team.data.nodes?.[id]?.crewId)participants.add(team.data.nodes[id].crewId);
       if(earlyExampleNode(state,id))participants.add(team.data.groups[0].id);
@@ -103,8 +113,8 @@ function crewTotals(nodes){
 }
 function crewAmount(value){return value==null?"待统计":money(value);}
 function crewMembers(group){
-  return Object.entries(group.members).filter(([,roles])=>roles.length).map(([id,roles])=>({
-    id,name:group.names?.[id]||teamMembers[id]?.name||id,role:roleNames(roles),
+  return Object.entries(group.members).map(([id,roles])=>({
+    id,name:group.names?.[id]||teamMembers[id]?.name||id,role:roleNames(roles)||"待分配岗位",
     color:teamMembers[id]?.color||({alex:"#efc07c",david:"#74cacf",bob:"#80abed",lily:"#dca1ff"})[id]||"var(--secondary)"
   })).sort((a,b)=>Number(b.id==="self")-Number(a.id==="self"));
 }
@@ -112,36 +122,216 @@ function memberAvatar(person){
   return `<span class="hub-avatar" aria-hidden="true" style="--avatar:${person.color}">${htmlText(person.name[0])}</span>`;
 }
 function crewArt(entry){
+  if(!entry.works.length)return '<div class="hub-blank-art" aria-hidden="true">'+icon("film")+'</div>';
   const first=entry.works[0].state;
-  return first.film.id===trainId&&first.edition?first.film.assets[first.saved.opening.asset].poster:first.film.cover;
+  const src=first.film.id===trainId&&first.edition?first.film.assets[first.saved.opening.asset].poster:first.film.cover;
+  return `<img src="${htmlText(src)}" alt="">`;
 }
 function crewCard(entry){
   const {group,works,stories,nodes,created}=entry;
   const people=crewMembers(group);
   const {own,total}=crewTotals(nodes);
   return `<a class="hub-card" href="#studio/crews/${group.id}" data-route data-crew="${group.id}">
-    <div class="hub-art"><img src="${htmlText(crewArt(entry))}" alt="">
+    <div class="hub-art">${crewArt(entry)}
       <div class="hub-chips"><span>${created?"我创建的":"我加入的"}</span>${icon("right")}</div>
       <h3>${htmlText(group.name)}</h3></div>
     <div class="hub-card-body">
       <div class="hub-line"><div class="hub-faces">${people.slice(0,5).map(memberAvatar).join("")}<span>${people.length} 人</span></div>
-        <span>我的岗位 · ${htmlText(roleNames(group.members.self))}</span></div>
-      <p>${stories} 个故事　·　${nodes.length} 个节点</p>
+        <span>我的岗位 · ${htmlText(roleNames(group.members.self)||"待分配")}</span></div>
+      <p>${stories?stories+" 个故事　·　"+nodes.length+" 个节点":"尚未参与故事"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
     </div></a>`;
 }
 
 function createCrewDialog(){
-  const states=[...editions.values()].flat().filter(({film})=>!isPresale(film)&&projectEditAccess(film).canEdit);
-  if(!states.length)return openSheet("创建剧组",`<div class="sf-stack"><p>当前没有符合共创条件的已开盘项目。</p><a class="button primary" ${routeLink("studio-list")}>查看项目门槛</a></div>`);
-  openSheet("创建剧组",`<div class="sf-stack"><label>参与制作的故事与版本<select class="sf-input" id="hub-project">
-    ${states.map((s,i)=>`<option value="${i}">${htmlText(s.film.title)} · ${editionName(s)}</option>`).join("")}</select></label>
-    <p>可从已达标的项目中选择。单人建组时，由你的账户兼任导演、编剧、制作和监制。</p>
-    <div class="sf-actions"><button class="button outline" data-start="solo">单人建组</button><button class="button primary" data-start="multi">多人建组</button></div></div>`);
-  sheet.querySelectorAll("[data-start]").forEach(b=>b.onclick=()=>{
-    const state=states[+sheet.querySelector("#hub-project").value];
-    showCrewRoles(state,{create:b.dataset.start,done:()=>navigate(resolveRoute("#studio/crews/"+currentCrew(state.team).id))});
-  });
+  if(!walletIsConnected())return showWalletConnect(createCrewDialog);
+  openSheet("创建剧组",`<form class="sf-stack" id="new-crew">
+    <label>剧组名称<input class="sf-input" maxlength="16" id="group-name" placeholder="给你的剧组起个名字" required autocomplete="off"></label>
+    <div class="hub-types">
+      <label><input type="radio" name="kind" value="multi" checked><span><b>多人剧组</b><small>建组后邀请成员，再分配岗位。</small></span></label>
+      <label><input type="radio" name="kind" value="solo"><span><b>单人剧组</b><small>我兼任导演、编剧、制作和监制，也可以稍后邀请成员。</small></span></label>
+    </div>
+    <p role="status">建组无需持币，参与制作时核验共创资格。</p>
+    <button id="save-group" class="button primary">创建剧组</button>
+  </form>`);
+  sheet.scrollTop=0;
+  const form=sheet.querySelector("#new-crew");
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const name=form.querySelector("#group-name").value.trim();
+    if(!name){form.querySelector("[role=status]").textContent="请填写剧组名称";return;}
+    const id="g-"+(globalThis.crypto?.randomUUID?.()??Date.now().toString(36));
+    const solo=form.elements.kind.value==="solo";
+    const group={id,name,createdBy:"self",members:{self:solo?[...requiredJobs]:[]}};
+    if(rememberCrew(group))navigate(resolveRoute("#studio/crews/"+id));
+  };
+}
+
+function crewOwner(group){
+  return walletIsConnected()&&group.createdBy==="self";
+}
+function updateRoster(group,changes){
+  if(!crewOwner(group))return false;
+  return rememberCrew({...group,...changes});
+}
+function crewVacancies(members){
+  return requiredJobs.filter(job=>!Object.values(members).some(jobs=>jobs.includes(job)));
+}
+function rosterHint(members){
+  const vacant=crewVacancies(members);
+  return vacant.length?"待补齐 · "+roleNames(vacant):"四个必填岗位已配齐";
+}
+function crewRosterDialog(group,done=()=>renderPage(activePage,false)){
+  if(!crewOwner(group))return;
+  const roles=[...requiredJobs,"art","manager"];
+  openSheet("分配岗位",`<form class="sf-stack hub-roster" id="edit-roster">
+    <label>剧组名称<input class="sf-input" id="group-name" maxlength="16" required value="${htmlText(group.name)}"></label>
+    <div class="sf-head"><b>成员与岗位</b><button type="button" class="text-button" id="take-four">${icon("people")}我兼任四岗</button></div>
+    <p>同一岗位可以安排多人。岗位未齐也能参与制作，正式提交时需配齐导演、编剧、制作和监制。</p>
+    <div class="sf-members">${crewMembers(group).map(m=>`<div>
+      <div class="hub-identity">${memberAvatar(m)}<div><b>${htmlText(m.name)}</b><small>${m.id==="self"?"创建人 · "+accountName("self"):htmlText(crewHandle(m.id))}</small></div></div>
+      <div class="sf-roles" role="group" aria-label="${htmlText(m.name)}的岗位">${roles.map(job=>`<label><input type="checkbox" data-member="${htmlText(m.id)}" value="${job}" ${group.members[m.id].includes(job)?"checked":""}>${teamRoles[job].label}</label>`).join("")}</div>
+    </div>`).join("")}</div>
+    <div class="sf-foot"><p role="status"></p><button class="button primary" id="save-roster">保存分工</button></div>
+  </form>`);
+  sheet.scrollTop=0;
+  const form=sheet.querySelector("#edit-roster");
+  const status=form.querySelector("[role=status]");
+  function read(){
+    const members=Object.fromEntries(Object.keys(group.members).map(id=>[id,[]]));
+    for(const box of form.querySelectorAll("[data-member]:checked"))members[box.dataset.member].push(box.value);
+    status.textContent=rosterHint(members);
+    return members;
+  }
+  form.onchange=read;
+  form.querySelector("#take-four").onclick=()=>{
+    for(const box of form.querySelectorAll('[data-member="self"]'))if(requiredJobs.includes(box.value))box.checked=true;
+    read();
+  };
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const name=form.querySelector("#group-name").value.trim();
+    if(!name){status.textContent="请填写剧组名称";return;}
+    if(!updateRoster(group,{name,members:read()}))return;
+    sheet.close();done();
+    notify("分工已更新，已确认的作品分账保持不变");
+  };
+  read();
+}
+function crewHandle(id){
+  return walletAddressPattern.test(id)?id:"@"+id;
+}
+function inviteMembers(group){
+  if(!crewOwner(group))return;
+  const invites=[...(group.invites||[])];
+  const chosen=new Set();
+  openSheet("邀请成员",`<div class="sf-stack hub-roster">
+    <label>邀请至 ${htmlText(group.name)}<input class="sf-input" type="search" id="find-member" placeholder="搜索昵称、账号或输入钱包地址" autocapitalize="off" autocomplete="off"></label>
+    <p>邀请只在本地演示。成员接受后，即可在剧组详情分配岗位。</p>
+    <div class="hub-contacts"></div>
+    <div class="sf-foot"><p role="status">请选择成员</p><button class="button primary" id="send-invite" disabled>发送邀请</button></div>
+  </div>`);
+  sheet.scrollTop=0;
+  const search=sheet.querySelector("#find-member"), list=sheet.querySelector(".hub-contacts");
+  const send=sheet.querySelector("#send-invite"), status=sheet.querySelector("[role=status]");
+  function draw(){
+    const q=search.value.trim().toLowerCase().replace(/^@/,"");
+    const ids=walletAddressPattern.test(q)?[q===demoWallet.address.toLowerCase()?"self":q]:
+      Object.keys(teamMembers).filter(id=>id!=="self"&&(id.includes(q)||teamMembers[id].name.toLowerCase().includes(q)));
+    list.innerHTML=ids.map(id=>{
+      const person=teamMembers[id]||{name:id.slice(0,6)+"…"+id.slice(-4),color:"var(--accent)"};
+      const locked=group.members[id]?"已加入":invites.includes(id)?"待接受":"";
+      return `<label class="hub-identity">${memberAvatar(person)}<div><b>${htmlText(person.name)}</b><small>${htmlText(crewHandle(id))}</small></div>
+        ${locked?`<small>${locked}</small>`:`<input type="checkbox" value="${id}" ${chosen.has(id)?"checked":""}>`}</label>`;
+    }).join("")||"<p>没有匹配的账户，也可以输入完整的 0x 钱包地址。</p>";
+  }
+  search.oninput=draw;
+  list.onchange=e=>{
+    const item=e.target;
+    if(item.checked)chosen.add(item.value);else chosen.delete(item.value);
+    status.textContent=chosen.size?"已选择 "+chosen.size+" 人":"请选择成员";
+    send.disabled=!chosen.size;
+  };
+  send.onclick=()=>{
+    if(!chosen.size||!updateRoster(group,{invites:invites.concat([...chosen])}))return;
+    renderPage(activePage,false);
+    main.querySelector(".hub-pending")?.scrollIntoView({block:"nearest"});
+    notify("已创建本地邀请，可模拟成员接受");
+  };
+  draw();
+}
+function pendingMembers(group){
+  if(!crewOwner(group)||!group.invites?.length)return "";
+  return `<div class="hub-pending"><b>待接受邀请 · ${group.invites.length}</b>
+    ${group.invites.map(id=>`<div class="sf-head"><div><b>${htmlText(teamMembers[id]?.name||"钱包账户")}</b><small>${htmlText(crewHandle(id))}</small></div>
+      <div class="sf-actions"><button class="text-button" data-accept="${htmlText(id)}">模拟接受</button><button class="text-button" data-revoke="${htmlText(id)}">撤销</button></div></div>`).join("")}
+  </div>`;
+}
+
+function crewCanEnter(state,group){
+  if(!group?.members.self||!projectEditAccess(state.film).canEdit)return false;
+  return !isPresale(state.film)||group.id===state.team.data.groups[0].id;
+}
+// Selecting a crew for an edition records participation, never a payout or a change in authorship.
+function activateCrew(state,group,node){
+  if(!crewCanEnter(state,group)||node&&!Object.hasOwn(state.draft,node))return false;
+  const data=state.team.data,groups=data.groups.slice();
+  let active=groups.findIndex(g=>g.id===group.id);
+  if(active<0)active=groups.length;
+  groups[active]=group;
+  const participation={...data.participation};
+  if(node)participation[node]=[...new Set([...(participation[node]||[]),group.id])];
+  return teamCommit(state,{groups,active,participation,grants:{...data.grants,self:group.members.self[0]||null}});
+}
+function enterCrewWork(group,state,node){
+  if(crewCanEnter(state,group)){
+    if(!activateCrew(state,group,node))return;
+    selectEdition(state.film,state.edition);
+    navigate(resolveRoute(node?productionHash(state.film,node):routeHash("studio-detail",state.film)));
+  }else if(!projectEditAccess(state.film).canEdit){
+    navigate(resolveRoute(routeHash("studio-detail",state.film)));
+  }else notify("预售期仅限已获批的首期剧组参与");
+}
+function participateDialog(group){
+  if(!walletIsConnected()||!group.members.self)return;
+  const first=projectFilms.find(f=>crewCanEnter(filmStates.get(f.id),group))||projectFilms[0];
+  openSheet("参与制作",`<div class="sf-stack hub-join">
+    <div><h3>${htmlText(group.name)}</h3><p>我的岗位 · ${htmlText(roleNames(group.members.self)||"待分配")}</p></div>
+    <label>选择故事<select class="sf-input" id="hub-project">${projectFilms.map(f=>`<option value="${f.id}" ${f.id===first.id?"selected":""}>${htmlText(f.title)} · $${projectEditAccess(f).symbol}</option>`).join("")}</select></label>
+    <div class="sf-stack" id="hub-target"></div>
+  </div>`);
+  sheet.scrollTop=0;
+  const project=sheet.querySelector("#hub-project");
+  const target=sheet.querySelector("#hub-target");
+  function refresh(){
+    const state=filmStates.get(project.value), f=state.film;
+    const {early,editMinimum,balance,symbol}=projectEditAccess(f);
+    if(!crewCanEnter(state,group)){
+      target.innerHTML=early?`<p>${phaseNames[saleFor(f).status]} · 仅获批的首期剧组可以在开盘前制作。</p>
+        <a class="button outline" ${routeLink("watch-detail",f)}>查看故事详情</a>`:
+        `<p>当前账户还差 ${tokenNumber(editMinimum-balance)} $${symbol} 达到共创门槛。每位成员需单独达标。</p>
+        <a class="button primary" ${storySectionLink(f,"trade")}>前往交易区</a>`;
+      return;
+    }
+    target.innerHTML=`<div class="hub-identity"><img src="${htmlText(f.cover)}" alt=""><div><b>${htmlText(f.title)}</b>
+      <small>${early?"首期剧组已获批":`我的持仓 ${tokenNumber(balance)} $${symbol}<br>共创门槛 ${tokenNumber(editMinimum)} $${symbol}`}</small></div></div>
+      <label>剧集版本<select class="sf-input" id="hub-edition">${editionNames(f).map((name,i)=>`<option value="${i}" ${i===state.edition?"selected":""}>${htmlText(name)}</option>`).join("")}</select></label>
+      <label>参与范围<select class="sf-input" id="hub-node"></select></label>
+      <p>${group.members.self.length?"进入画布后按你的岗位权限创作，其他成员需各自满足共创条件。":"可以先参与并浏览画布。编辑前请由创建人分配相应岗位。"}</p>
+      <button class="button primary" id="enter-work"></button>`;
+    const edition=target.querySelector("#hub-edition"),node=target.querySelector("#hub-node"),go=target.querySelector("#enter-work");
+    const current=()=>editions.get(f.id)[Number(edition.value)];
+    node.onchange=()=>{go.textContent=node.value?"参与节点制作":"参与故事制作";};
+    edition.onchange=()=>{
+      node.innerHTML='<option value="">整个故事版本</option>'+Object.entries(current().draft).map(([id,item])=>
+        `<option value="${htmlText(id)}">${storyNodeMeta(id).type} · ${htmlText(item.title||"未命名节点")}</option>`).join("");
+      node.onchange();
+    };
+    go.onclick=()=>enterCrewWork(group,current(),node.value);
+    edition.onchange();
+  }
+  project.onchange=refresh;
+  refresh();
 }
 
 function renderCrewHub(root,id){
@@ -215,33 +405,53 @@ function renderCrewDetail(host,entry){
   const {group,works,nodes,stories,created}=entry;
   const members=crewMembers(group);
   const {own,total}=crewTotals(nodes);
-  const me=members.find(m=>m.id==="self");
   host.innerHTML=`${detailBar("crew-list","返回我的剧组","剧组详情")}
-    <section class="hub-hero"><img src="${htmlText(crewArt(entry))}" alt="">
+    <section class="hub-hero">${crewArt(entry)}
       <div><span class="hub-label">${created?"我创建的":"我加入的"}</span><h2>${htmlText(group.name)}</h2>
-      <p>我的岗位 · ${htmlText(me.role)}</p></div>
+      <p>我的岗位 · ${htmlText(roleNames(group.members.self)||"待分配")}</p></div>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
     </section>
+    <div class="hub-tools">
+      ${crewOwner(group)?`<button class="button outline" id="invite-members">${icon("people")}邀请成员</button>
+        <button class="button outline" id="assign-jobs">${icon("sliders")}分配岗位</button>`:""}
+      <button class="button primary" id="join-work">${icon("plus")}参与制作</button>
+    </div>
+    ${!covered(group.members)?`<div class="hub-setup"><p>${rosterHint(group.members)}，可先参与制作。</p>
+      ${crewOwner(group)?'<button class="text-button" id="fill-four">我兼任四岗</button>':""}</div>`:""}
     <div class="hub-columns">
       <section class="hub-team"><h2>剧组成员 <small>${members.length}</small></h2>
         <ul>${members.map(m=>`<li>${memberAvatar(m)}<div><b>${htmlText(m.name)}${m.id==="self"&&m.name!=="我"?"（我）":""}</b>
           ${m.id===group.createdBy?'<span class="hub-label">创建人</span>':""}
           <p>${htmlText(m.role)}</p></div></li>`).join("")}</ul>
+        ${pendingMembers(group)}
       </section>
       <section class="hub-stories"><h2>参与制作 <small>${stories} 个故事 · ${nodes.length} 个节点</small></h2>
-        ${works.map(crewWork).join("")}
-        <p class="sf-note">收益按已结算作品汇总。暂无整片结算数据的作品标为待统计。</p>
+        ${works.length?works.map(crewWork).join("")+'<p class="sf-note">收益按已结算作品汇总。暂无整片结算数据的作品标为待统计。</p>':
+          `<div class="hub-blank hub-no-work">${icon("film")}<h3>尚未参与故事</h3><p>点击「参与制作」，选择故事版本或具体节点。</p></div>`}
       </section>
     </div>`;
+  host.querySelector("#join-work").onclick=()=>participateDialog(group);
+  if(crewOwner(group)){
+    host.querySelector("#invite-members").onclick=()=>inviteMembers(group);
+    host.querySelector("#assign-jobs").onclick=()=>crewRosterDialog(group);
+    const take=host.querySelector("#fill-four");
+    if(take)take.onclick=()=>{
+      const self=[...new Set([...group.members.self,...requiredJobs])];
+      if(updateRoster(group,{members:{...group.members,self}}))renderPage(activePage,false);
+    };
+    host.querySelectorAll("[data-accept],[data-revoke]").forEach(button=>button.onclick=()=>{
+      const id=button.dataset.accept||button.dataset.revoke;
+      if(!group.invites?.includes(id))return;
+      const changes={invites:group.invites.filter(value=>value!==id)};
+      if(button.dataset.accept)changes.members={...group.members,[id]:[]};
+      if(updateRoster(group,changes)){
+        renderPage(activePage,false);
+        main.querySelector(".hub-pending")?.scrollIntoView({block:"nearest"});
+        notify(button.dataset.accept?"成员已加入，可分配岗位":"已撤销邀请");
+      }
+    });
+  }
   host.querySelectorAll("[data-work]").forEach(b=>b.onclick=()=>{
-    const {state,index}=works[+b.dataset.work];
-    const {film,team}=state;
-    const canEdit=projectEditAccess(film).canEdit;
-    if(canEdit&&index!=null&&index!==team.data.active){
-      if(!teamCommit(state,{active:index,grants:{...team.data.grants,self:group.members.self[0]}}))return;
-    }
-    selectEdition(film,state.edition);
-    const node=b.dataset.openNode;
-    navigate(resolveRoute(node&&canEdit?productionHash(film,node):routeHash("studio-detail",film)));
+    enterCrewWork(group,works[+b.dataset.work].state,b.dataset.openNode);
   });
 }

@@ -42,7 +42,79 @@
 .hub-numbers>div:last-child b {color:var(--accent)}
 .hub-hero {padding:clamp(20px,3vw,38px);border-radius:var(--radius);min-height:196px;flex-wrap:wrap;gap:24px}
 .hub-hero::after {background:linear-gradient(90deg,#111416ef, #11141668 56%,#101314ef),linear-gradient(0deg,#151718bb,transparent)}
-.hub-hero>div:first-of-type {flex:1;min-width:min(260px,100%)}
+.hub-hero>div:not(.hub-blank-art,.hub-numbers) {flex:1;min-width:min(260px,100%)}
+.hub-blank-art {position:absolute;inset:0;z-index:-2;overflow:hidden;background:radial-gradient(ellipse at 75% 65%,#475945,transparent 68%),linear-gradient(118deg,#263337,#1e2b24)}
+.hub-blank-art .icon {height:156%;width:auto;position:absolute;top:-20%;right:7%;transform:rotate(21deg);color:#c5ef633d;stroke-width:.85}
+.hub-types {display:grid;gap:10px}
+.hub-types label {background:var(--raised);display:flex;align-items:flex-start;gap:12px;border-radius:12px;padding:13px 16px;cursor:pointer}
+.hub-types label:has(:checked) {background:var(--accent-wash);box-shadow:inset 0 0 0 1px #c5ef6366}
+.hub-types input {accent-color:var(--accent);width:18px;height:18px;flex:none;margin:3px 0}
+.hub-types small {display:block;line-height:1.5;margin-top:3px}
+.hub-types label:has(:checked) b {color:var(--accent)}
+.hub-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+.hub-tools button {padding-inline:17px}
+.hub-tools .primary {margin-left:auto}
+.hub-setup {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:14px 0 0;gap:4px 15px;font-size:14px}
+.hub-setup .text-button,.hub-join .text-button {color:var(--accent);min-height:44px}
+.hub-join,.hub-roster {min-width:0}
+.hub-join .button,.hub-roster .button {min-height:44px}
+.hub-join .sf-actions {gap:8px}
+.hub-join .sf-actions a {flex:auto}
+.hub-join .sf-actions .button {padding:10px 12px}
+.hub-identity {display:flex;align-items:center;gap:12px}
+.hub-identity>div {min-width:0;flex:1}
+.hub-identity small {display:block;line-height:1.5}
+.hub-identity button {flex:none}
+.hub-roster .sf-roles {display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.hub-roster .sf-roles label {cursor:pointer;min-height:44px;gap:7px}
+.hub-roster .sf-roles input {flex:none;margin:0}
+.hub-roster .sf-roles label:has(:checked) {color:var(--accent)}
+.hub-roster .sf-members>div {padding:12px 15px}
+.hub-roster .text-button {min-height:44px;color:var(--accent)}
+.hub-roster .sf-foot {gap:6px 12px}
+.hub-roster .sf-foot p {line-height:1.45}
+.hub-pending {padding:16px 0 0;display:grid;gap:10px}
+.hub-pending small {display:block;color:var(--secondary)}
+.hub-pending .text-button {min-height:44px;color:var(--accent);font-size:14px}
+.hub-pending .text-button:last-child {color:var(--secondary)}
+.hub-pending .sf-actions {flex:none}
+.hub-pending .sf-head>div:first-child {flex:1 1 100px}
+.hub-pending .text-button {white-space:nowrap}
+.hub-contacts {display:grid;gap:2px;max-height:clamp(192px,44dvh,375px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.hub-contacts .hub-identity {padding:9px 12px;border-radius:10px;cursor:pointer}
+.hub-contacts .hub-identity:hover {background:var(--raised)}
+.hub-contacts .hub-identity:has(:checked) {background:var(--accent-wash)}
+.hub-contacts input {flex:none}
+.hub-contacts small {overflow-wrap:anywhere;font-size:13px}
+.hub-no-work {padding-block:40px;gap:8px}
+.hub-no-work p {font-size:14px}
+.hub-roster .hub-identity small,.hub-team li>div {overflow-wrap:anywhere;min-width:0}
+.hub-join .hub-identity:has(input:checked) {background:var(--accent-wash)}
+.hub-options {display:grid;gap:7px}
+.hub-options label {cursor:pointer}
+.hub-options input {margin:0;accent-color:var(--accent);flex:none;width:17px;height:17px}
+.hub-options label:has(:disabled) {cursor:default}
+.hub-options .text-button {color:var(--accent);min-height:44px}
+.hub-options .hub-identity {padding:12px}
+.hub-options .hub-identity b {display:block}
+.hub-options small {font-size:13px}
+.hub-join select {text-overflow:ellipsis}
+.hub-join .sf-mark {color:var(--accent)}
+.hub-join .hub-identity {background:var(--raised);padding:12px 14px;border-radius:12px}
+.hub-join .hub-identity img {width:88px;aspect-ratio:16/10;border-radius:7px;object-fit:cover}
+.hub-join .hub-identity img+div small {font-variant-numeric:tabular-nums;font-size:13px}
+@media(max-width:620px){
+  .hub-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+  .hub-tools .primary {grid-column:1/-1;margin:0;grid-row:1}
+  .hub-tools .button {font-size:14px;padding:8px 6px}
+  .hub-setup {margin-top:10px}
+  .hub-roster .sf-members>div {padding:11px 12px}
+  .hub-roster .sf-roles label {font-size:14px;gap:5px}
+}
+@media(max-width:380px){
+  .hub-roster .sf-roles {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hub-roster .hub-identity .button {font-size:14px;padding:8px}
+}
 .hub-hero h2 {font-size:clamp(26px,3vw,36px);letter-spacing:-.025em;line-height:1.3;margin:10px 0 6px}
 .hub-hero .hub-numbers {gap:36px;min-width:min(330px,100%);color:#dedede}
 .hub-hero .hub-numbers b {font-size:clamp(22px,2.2vw,31px)}

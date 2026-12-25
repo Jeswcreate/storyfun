@@ -104,7 +104,7 @@ function renderStudio(main, state) {
             <button class="icon-button" type="button" id="zoom-in" aria-label="放大画布">${icon("plus")}</button>
           </div>
           <span class="canvas-summary">${choices.length} 个选择 · ${endings.length} 个结局</span>
-          ${showBranchCreate ? `<span class="branch-cost-tooltip" id="branch-create-cost" role="tooltip" hidden>消费 100,000 $${access.symbol} 创建一个剧情分支</span>` : ""}
+          ${showBranchCreate ? `<span class="branch-cost-tooltip" id="branch-create-cost" role="tooltip" hidden>免费创建剧情分支草稿</span>` : ""}
           <aside class="inspector" id="inspector" aria-labelledby="inspector-title" hidden>
             <div class="panel-heading">
               <h2 id="inspector-title" tabindex="-1">${icon(browsing ? "lock" : "sliders")}${browsing ? "节点详情 · 只读" : "节点设置"}</h2>
@@ -169,7 +169,7 @@ function renderStudio(main, state) {
       if (!teamPermission(film, state.team, "script", "video")) {
         branchCost.hidden = true;
         showCrewRoles(state, {
-          allowed: ["script", "video"], reason: "选择编剧或 制作即可继续创建分支。",
+          allowed: ["script", "video"], reason: "以编剧或制作身份创建分支。",
           done: () => {
             if (teamPermission(film, state.team, "script", "video")) {
               renderPage(activePage, true, appendStoryNode(draft, "a",currentCrew(state.team).id));
@@ -392,7 +392,7 @@ function renderStudio(main, state) {
       </button>` : "";
     form.innerHTML = `
       <a class="button outline" href="${productionHash(film, selected)}" data-route>${icon("film")}打开视频制作画布</a>
-      ${browsing ? '<button type="button" class="button outline" id="join-node" aria-haspopup="dialog">选择岗位参与创作</button>' : ""}
+      ${browsing ? '<button type="button" class="button outline" id="join-node" aria-haspopup="dialog">选择剧组参与创作</button>' : ""}
       <div class="node-type"><span>节点类型</span><span class="type-value">${icon(meta.icon)}${meta.type}</span></div>
       ${added?proposalControl(state,selected):""}
       ${renderTeamWorkflow(state, selected)}
@@ -413,7 +413,7 @@ function renderStudio(main, state) {
       ` : ""}
       ${node.summary !== undefined ? `<label class="field"><span>结局简介</span><textarea name="summary" required rows="3" maxlength="120"${readOnly}>${htmlText(node.summary)}</textarea></label>` : ""}`;
     if(added)bindProposal(form,state,selected);
-    if (browsing) form.querySelector("#join-node").onclick = () => showCrewRoles(state, { done: refreshRole });
+    if (browsing) form.querySelector("#join-node").onclick = () => showCrewRoles(state, { node:selected,done:refreshRole });
     const assetButton = form.querySelector("#asset-preview");
     if (assetButton) assetButton.onclick = () => state.onAsset(draft[selected].asset);
     const suggestButton = form.querySelector("#suggest");

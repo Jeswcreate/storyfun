@@ -320,7 +320,7 @@ function showCreateStoryNode() {
       navigate(routes.get(routeHash("studio-detail", state.film)), false, id);
     };
     if (teamPermission(state.film, state.team, "script", "video")) createNode();
-    else showCrewRoles(state, { allowed: ["script", "video"], reason: "选择编剧或制作即可继续创建节点。", done: createNode });
+    else showCrewRoles(state, { allowed: ["script", "video"], reason: "以编剧或制作身份创建节点。", done: createNode });
   };
 }
 
@@ -416,13 +416,14 @@ function showCollaboration(state, node) {
   const story = canEdit ? draft : saved;
   const actor = projectMember(team);
   const joined = activeCrewRole(state);
-  const canGrant = teamPermission(film, team, "lead");
+  const group=currentCrew(team);
   openSheet("项目协作", `
     ${crewDirectory(state)}
-    <button class="button outline" id="edit-crew">管理剧组与岗位</button>
+    ${group.members.self?`<a class="button outline" href="#studio/crews/${group.id}" data-route>${crewOwner(group)?"管理剧组与岗位":"查看剧组详情"}</a>`:""}
+    <button class="button outline" id="edit-crew">选择剧组</button>
     <h3 class="comment-heading">节点批注</h3>
     <div id="comments" class="comments" aria-live="polite"></div>
-    ${canEdit && story[node] && !joined ? '<button class="button outline" type="button" id="join-comment">选择岗位后批注</button>' : ""}
+    ${canEdit && story[node] && !joined ? '<button class="button outline" type="button" id="join-comment">选择剧组后批注</button>' : ""}
     ${joined && story[node] ? `<form class="comment-form" id="comment-form">
       <label class="field"><span>批注到 ${htmlText(story[node]?.title || storyNodeMeta(node).type)}</span>
       <textarea name="comment" rows="2" maxlength="160" required placeholder="写下对这个节点的修改意见…"></textarea></label>
@@ -439,7 +440,7 @@ function showCollaboration(state, node) {
   if (!canEdit || !story[node]) return;
   if (!joined) {
     sheet.querySelector("#join-comment").onclick = () => showCrewRoles(state, {
-      reason: "选择岗位后即可添加节点批注。",
+      reason: "在剧组中有岗位的成员可以添加节点批注。",allowed:Object.keys(teamRoles),node,
       done: () => {
         renderPage(activePage, true, activePage.view === "studio-detail" ? node : undefined);
         showCollaboration(state, node);
