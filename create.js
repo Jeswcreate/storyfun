@@ -14,7 +14,7 @@ function localProjectFilm(project) {
     genre: project.genre || "未分类",
     synopsis: project.synopsis,
     cover: project.cover || project.token.image || "assets/storyfun-logo.png",
-    story: {}, assets: { sample: { ...trainAssets.opening, title: "示例片段 · 零点来电" } }, comments: [], localProject: true
+    story: {}, assets: { sample: { ...trainAssets.opening, title: "示例片段 · 老板的转账" } }, comments: [], localProject: true
   };
 }
 
@@ -48,7 +48,7 @@ function renderCreateProject(root,edition,topicId){
       <div id="fork" class="sf-stack" hidden><p id="only-source" hidden></p><label>来源剧集<select class="sf-input" name="source"></select></label>
       <label>从第几集结尾开始<input class="sf-input" name="episode" type="number" min="1" value="1"></label>
       <label>沿用原片、时长与授权依据<textarea class="sf-input" name="rights" rows="3" placeholder="若只用剧本重拍，请将原编剧列入分配表"></textarea></label></div>`:""}
-    <label>${edition?"剧集名称":"命题标题"}<input name="title" class="sf-input" maxlength="36" required placeholder="${edition?"例如，午夜失物招领":"例如，消失的第十三层"}"></label>
+    <label>${edition?"剧集名称":"命题标题"}<input name="title" class="sf-input" maxlength="36" required placeholder="${edition?"例如，最后一笔提现":"例如，交易所暂停提现"}"></label>
     <label>${edition?"剧集简介":"命题说明与创作规则"}<textarea class="sf-input" rows="3" name="synopsis" required maxlength="800" placeholder="${edition?"写下你们对命题的演绎、主角和关键选择":"写下故事起点、关键选择、结局要求，以及剧组可自由发挥的部分"}"></textarea></label>
     <details class="request-more" ${pending?.difference||cover?"open":""}>
       <summary>${edition?"差异说明与":""}封面（选填）</summary>
@@ -79,7 +79,7 @@ function renderCreateProject(root,edition,topicId){
     fields.source.disabled=fields.rights.disabled=!fork;
     if(fields.source.dataset.film!==f.id){
       fields.source.dataset.film=f.id;
-      form.querySelector("#request-topic").innerHTML=topicRules(f,true);
+      form.querySelector("#request-topic").innerHTML=topicRules(f,{application:true});
       fields.source.innerHTML=editionNames(f).map(name=>`<option>${htmlText(name)}</option>`).join("");
       fields.source.closest("label").hidden=fields.source.length===1;
       form.querySelector("#only-source").textContent=fields.source.length===1?"来源剧集 · "+editionNames(f)[0]:"";

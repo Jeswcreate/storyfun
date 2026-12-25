@@ -79,13 +79,13 @@ function renderWalletStoryNodes(){
     const assigned=state.team.data.groups.find(g=>g.id===key);
     const pct=v?.sheet.rows.find(r=>r[0]===accountName("self"))?.[2];
     return `<details class="sf-box">
-      <summary>${htmlText(sample?"车窗倒影":row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
+      <summary>${htmlText(row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
       <p>${htmlText(film.title)} · ${editionName(state)} · 第 1 集 · ${htmlText(assigned?.name||v?.sheet.name||"剧组待确认")}</p>
       ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",row.receipt?row.receipt.percent+"%":pct!==undefined?pct+"%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
-      ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。失踪乘客簿按 30% 获得 $72,000。</p>
+      ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。提现白名单按 30% 获得 $72,000。</p>
         <details><summary>查看收入来源和各剧集分配</summary>
           <p>历史算例中，预售本金 $500,000 进入回购储备，本期假设共创池全部释放，期间支持度不变。</p>
-          ${detailRows([["创作费 · 20%","$100,000"],["普通买卖成交额","$20,000,000"],["手续费 · 1%","$200,000"],["平台 · 手续费的 30%","$60,000"],["创作者 · 手续费的 70%","$140,000"],["末班之后 · 50%","$120,000"],["失踪乘客簿 · 30%","$72,000"],["请别挂断 · 20%","$48,000"]])}
+          ${detailRows([["创作费 · 20%","$100,000"],["普通买卖成交额","$20,000,000"],["手续费 · 1%","$200,000"],["平台 · 手续费的 30%","$60,000"],["创作者 · 手续费的 70%","$140,000"],["最后一笔提现 · 50%","$120,000"],["提现白名单 · 30%","$72,000"],["假客服来电 · 20%","$48,000"]])}
         </details>
         ${detailRows([["沿用 10 / 30 分钟","−$24,000"],["新片可分","$48,000"],["本片有效播放","500 / 2,000"],["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
         ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}

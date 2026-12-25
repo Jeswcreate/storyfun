@@ -40,7 +40,7 @@ function initialTeamData(film) {
   if (film.id === "snow-beyond-the-hill") return {
     grants: { self: "review" }, approvedRoles: ["review"],
     nodes: { choice: { stage: "review", submittedBy: "writer", notes: [
-      { name: "许宁", action: "提交剧本复核", note: "请核对两个选项是否都能接上食谱这条线索。" }
+      { name: "许宁", action: "提交剧本复核", note: "请核对两个选项是否都能接上基金对账单这条线索。" }
     ] } }
   };
   const nodes = film.id === "after-last-train" ? {

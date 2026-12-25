@@ -53,15 +53,28 @@ function catalogShortcut(film,featured=false) {
   return `<button type="button" class="${featured?"button primary featured-link":"catalog-shortcut"}" data-quick-play="${film.id}" aria-label="${action}，${series}">${icon("play")}${action}${featured?" · "+series:""}</button>`;
 }
 
+function seriesLine(film) {
+  return `<div class="series-line"><span>剧集</span><div>${editionNames(film).map(name=>`<span>《${htmlText(name)}》</span>`).join("")}</div></div>`;
+}
+
+function newsContext({news,brief}) {
+  return `<div class="news-context">
+    <p><a href="${htmlText(news.url)}" target="_blank" rel="noopener noreferrer">新闻原型 · ${htmlText(news.publisher)} · <time datetime="${news.date}">${news.date}</time> ↗</a></p>
+    <p>${htmlText(news.fact)}</p>
+    <p class="fiction"><strong>虚构改编</strong>${htmlText(brief)}</p>
+  </div>`;
+}
+
 function renderFeaturedFilm(film) {
   return `
     <section class="feature featured-film" aria-labelledby="featured-title">
       <img class="feature-art" src="${film.cover}" alt="" fetchpriority="high">
       <div class="feature-copy">
-        <p class="featured-label">首推命题 · ${editionNames(film).length} 部剧集</p>
+        <p class="featured-label">首推命题 · 新闻改编</p>
         <h1 id="featured-title">${film.title}</h1>
+        <p class="featured-teaser">虚构剧情 · ${htmlText(film.topic.brief)}</p>
+        ${seriesLine(film)}
         ${renderTokenMarket(film)}
-        <p class="featured-teaser">${htmlText(film.topic.brief)}</p>
         <div class="featured-actions">
           ${catalogShortcut(film,true)}
           <a class="button outline featured-link" ${routeLink("watch-detail", film)}>命题详情</a>
@@ -73,7 +86,7 @@ function renderFeaturedFilm(film) {
 function renderFilmCard(film, state) {
   const title = htmlText(film.title);
   const local = film.localProject;
-  const teaser = local ? film.synopsis.slice(0, 60) + (film.synopsis.length > 60 ? "…" : "") : `《${film.seriesTitle}》${editionNames(film).length>1?"等 "+editionNames(film).length+" 部剧集":""}`;
+  const teaser = local ? film.synopsis.slice(0, 60) + (film.synopsis.length > 60 ? "…" : "") : "";
   const market = local ? `<span class="token-symbol">$${htmlText(demoMarkets[film.id].symbol)}</span>` : renderTokenMarket(film);
   let meta;
   if (saleStage(film)==="refund") meta="本金和创作费已退回";
@@ -98,12 +111,13 @@ function renderFilmCard(film, state) {
       </div>
       <div class="catalog-copy">
         <div class="film-heading">
+          ${local?"":'<span class="topic-key">命题</span>'}
           <h3><a class="card-open" ${routeLink("watch-detail", film)} aria-label="查看命题，${title}">${title}</a></h3>
-          <span>${htmlText(film.genre)}${local ? " · 社区共创" : ""}</span>
+          ${local?`<span>${htmlText(film.genre)} · 社区共创</span>`:""}
           ${icon("right")}
         </div>
+        ${local ? `<p>${htmlText(teaser)}</p>` : seriesLine(film)}
         ${market}
-        ${teaser ? `<p>${htmlText(teaser)}</p>` : ""}
         <div class="catalog-meta">${meta}${catalogShortcut(film)}</div>
       </div>
     </article>`;
@@ -118,7 +132,7 @@ function renderWatchList(main, films, filmStates) {
   </div>`;
   renderCatalog(main, {
     heading: "主题列表",
-    count: films.length + " 个主题",
+    count: films.length + " 个主题 · 剧情虚构",
     layout: "film-grid", filters,
     featured: featured ? renderFeaturedFilm(featured) : "",
     cards: films.map((film) => renderFilmCard(film, filmStates.get(film.id))),
@@ -180,7 +194,7 @@ function renderStudioList(main, films, filmStates) {
             <div class="project-title"><h2>${htmlText(film.title)}</h2>
               ${access.balance !== null ? `<span class="crew-badge" data-state="${status.group}">${status.label}</span>` : ""}
             </div>
-            ${film.topic ? `<p class="project-series">${htmlText(editionName(state))}${editionNames(film).length>1?" · 可切换同题剧集":""}</p>` : ""}
+            ${film.topic ? `<p class="project-series">剧集 ${editionNames(film).map(name=>`《${htmlText(name)}》`).join("")}</p>` : ""}
             ${renderProjectAccess(access, false)}
             <div class="catalog-meta">
               ${access.canEdit ? `<span>${icon("branch")}${Object.keys(state.draft).length} 个节点 · ${storyEndingIds(state.saved).length} 个结局</span>
@@ -221,7 +235,7 @@ function renderStudioList(main, films, filmStates) {
 function renderProjectEarnings(film, state, { balance, canEdit }) {
   if (balance === null) return "";
   const nodes=editions.get(film.id).flatMap(item=>walletStoryNodes(film.id,item).map(row=>({
-    ...row,edition:item.edition,title:(film.id===trainId?editionName(item)+" · ":"")+(item.edition===1&&row.id==="train-choice"?"车窗倒影":row.title)
+    ...row,edition:item.edition,title:(film.id===trainId?editionName(item)+" · ":"")+row.title
   })));
   if (!nodes.length) return "";
   const total = nodes.reduce((sum, { income }) => sum + income, 0);
@@ -282,17 +296,17 @@ function detailBar(listView, label, section) {
     </div>`;
 }
 
-function topicRules(film, application=false) {
+function topicRules(film, {application=false, includeNews=false}={}) {
   if(!film.topic)return "";
-  const {brief,rules}=film.topic;
-  const labels=["故事起点","关键选择","结局呼应"];
+  const {rules}=film.topic;
+  const labels=["开场","选择","结局"];
   const apply=!application&&!isPresale(film);
   return `<div class="topic-guide">
     <details class="topic-rules">
       <summary>命题规则 ${icon("right")}</summary>
-      ${application?`<p>${htmlText(brief)}</p>`:""}
+      ${application||includeNews?newsContext(film.topic):""}
       <dl>${rules.map((rule,i)=>`<div><dt>${labels[i]}</dt><dd>${htmlText(rule)}</dd></div>`).join("")}</dl>
-      <p>人物、视角和片名由剧组自定。同一命题下的剧集共用 $${demoMarkets[film.id].symbol}。</p>
+      <p>人物、交易和结局均为虚构。同题剧集共用 $${demoMarkets[film.id].symbol}。</p>
     </details>
     ${apply?`<a class="text-button" href="#edition/${film.id}" data-route>申请创作剧集 ${icon("right")}</a>`:""}
   </div>`;
@@ -303,10 +317,10 @@ function filmHero(film, actions = "", format = film.localProject ? "社区共创
     <section class="feature${film.story ? "" : " cover-feature"}" aria-labelledby="feature-title">
       <img class="feature-art" src="${htmlText(film.cover)}" alt="">
       <div class="feature-copy">
-        ${film.topic ? `<p class="featured-label">平台命题 · $${demoMarkets[film.id].symbol}</p>` : ""}
+        ${film.topic ? `<p class="featured-label">平台命题 · $${demoMarkets[film.id].symbol} · ${phaseNames[saleStage(film)]}</p>` : ""}
         <h1 id="feature-title">${htmlText(film.title)}</h1>
-        <p class="feature-genre">${htmlText(film.genre)} <span>·</span> ${film.topic?phaseNames[saleStage(film)]:format}</p>
-        <p class="feature-desc">${htmlText(film.topic?.brief||film.synopsis)}</p>
+        ${film.topic ? newsContext(film.topic) : `<p class="feature-genre">${htmlText(film.genre)} <span>·</span> ${format}</p>
+        <p class="feature-desc">${htmlText(film.synopsis)}</p>`}
         ${actions}
       </div>
     </section>`;

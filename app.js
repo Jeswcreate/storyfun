@@ -11,7 +11,7 @@ const createStoryButton = document.querySelector("#create-story");
 const createStoryOptions = document.querySelector("#create-story-options");
 const pages = {
   "watch-list": { title: "主题列表" },
-  "release-demo": { title: "发行演示 · 潮汐来信", hash: "#watch/release-demo" },
+  "release-demo": { title: "发行演示 · 货轮延期险", hash: "#watch/release-demo" },
   "watch-detail": { title: "命题详情" },
   "vote-list": { title: "分支视频投票", vote: true, hash: "#vote" },
   "vote-all": { title: "全部主题投票", vote: true, hash: "#vote/all" },
@@ -40,13 +40,16 @@ const routes = new Map(Object.entries(pages).flatMap(([view, page]) => {
 }));
 
 function buildFilmState(film,edition=0) {
+  film=seriesFilm(film,edition);
   const suffix = (film.id === trainId ? "" : ":" + film.id)+(edition?":edition-"+edition:"");
   const storage = Object.fromEntries(Object.entries(keys).map(([kind, key]) => [kind, key + suffix]));
   storage.route = storage.discovered + ":route-v1";
   storage.public=storage.story+":released";
   const oldDraft=readLocal(storage.story,null);
-  const saved=readLocal(storage.public,editionStory(film,edition));
+  const saved=readLocal(storage.public,film.story);
   const production = readLocal(storage.production, {});
+  const comments = readLocal(storage.comments, film.comments);
+  refreshSampleCopy(film,edition,{saved,oldDraft,production,comments});
   const elections = readLocal(storage.election, {});
   if (!edition && film.id===trainId && saved.choice) {
     seedTrainChoice(film, saved.choice, production, elections);
@@ -64,7 +67,7 @@ function buildFilmState(film,edition=0) {
   const state={
     film, edition, storage, saved, draft, draftBase:structuredClone(draft),
     progress, watched: progress.watched,
-    comments: readLocal(storage.comments, film.comments),
+    comments,
     team: { memberId: "self", data: readLocal(storage.team, initialTeamData(film)) },
     plays,
     production,
@@ -264,10 +267,10 @@ function renderPage(page, focus = true, initialNode) {
         return persisted;
       },
       onPreview: () => navigate(routes.get(routeHash("preview", film))),
-      onAsset: (id) => showAsset(film.assets[id]),
+      onAsset: (id) => showAsset(state.film.assets[id]),
       onCollab: (node) => showCollaboration(state, node),
       onSuggest: (apply) => {
-        if (teamPermission(film, state.team, "script")) showSuggestions(film.suggestions, apply);
+        if (teamPermission(film, state.team, "script")) showSuggestions(state.film.suggestions, apply);
       }
     });
   } else {
@@ -277,7 +280,7 @@ function renderPage(page, focus = true, initialNode) {
     const progress = preview ? { watched: [], preview: true } : state.progress;
     const detail = routes.get(routeHash(preview ? "studio-detail" : "watch-detail", film));
     viewCleanup = mountPlayer(main, {
-      state, film, story, preview, draftPreview, progress, initialNode,
+      state, film:state.film, story, preview, draftPreview, progress, initialNode,
       onBack: () => navigate(detail, true),
       onVisit: (id, phase, seconds = 0) => {
         if (preview) return;

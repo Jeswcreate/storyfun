@@ -2,7 +2,7 @@
 
 function renderReleaseDemo(main) {
   // All scenario state lives on this page. Replaying settlement starts from the same escrow.
-  const title = "潮汐来信", symbol = "TIDE", price = .01;
+  const title = "货轮延期险", symbol = "TIDE", price = .01;
   const initialCash = 1000, base = 84320, min = 100000, date = "1 月 18 日 20:00";
   let stage, order, funded, complete, market;
   const action = (key,label,style="primary") =>
@@ -15,7 +15,7 @@ function renderReleaseDemo(main) {
     </div>
     <header class="demo-banner">
       <img src="assets/harbor-opening.jpg" alt="">
-      <div><span>${icon("play")}发行演示</span>
+      <div><span>${icon("play")}发行演示 · 虚构案例</span>
         <h1>${title} <small>$${symbol}</small></h1>
         <p>初始余额 ${money(initialCash)}，与钱包和其他命题独立。</p>
       </div>

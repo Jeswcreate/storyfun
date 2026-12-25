@@ -125,7 +125,7 @@ function restoreReferences(film,production,elections){
     for (const version of data.versions) {
       if (!version.reference || !referenceAllowed(film, id, data, version)) continue;
       const source = projectFilms.find((item) => item.id === version.reference.filmId);
-      const clip = source?.assets[version.reference.asset];
+      const clip = source && seriesFilm(source, version.reference.sourceEdition).assets[version.reference.asset];
       if (clip && !clip.reference) film.assets[version.asset] = { ...clip, reference: true };
     }
   }
@@ -145,7 +145,7 @@ function availableVersions(state, id) {
   const list = [];
   for (const source of [...editions.values()].flat()) {
     for (const [nodeId, election] of Object.entries(source.elections)) {
-      if (!source.saved[nodeId] || (source.film === state.film && nodeId === id)) continue;
+      if (!source.saved[nodeId] || (source.film.id === state.film.id && nodeId === id)) continue;
       for (const [key, result] of Object.entries(election.archive ?? {})) {
         const index = Number(key);
         const version = source.production[nodeId]?.versions[index];
@@ -155,7 +155,7 @@ function availableVersions(state, id) {
         if (!teamMembers[author]) continue;
         list.push({
           key: source.film.id + (source.edition?"/ed-"+source.edition:"") + "/" + nodeId + "/" + index, index, result, author,
-          filmId: source.film.id, filmTitle: source.film.topic ? editionName(source) : source.film.title, nodeId, nodeTitle: source.saved[nodeId].title,
+          filmId: source.film.id, sourceEdition: source.edition, filmTitle: source.film.topic ? editionName(source) : source.film.title, nodeId, nodeTitle: source.saved[nodeId].title,
           asset: version.asset, clip: source.film.assets[version.asset], credits: version.credits ?? baseCredits(author)
         });
       }
@@ -177,7 +177,7 @@ function referenceAllowed(film, id, data, version) {
 function originLine(version) {
   const ref = version?.reference;
   if (!ref) return "";
-  return `<p class="borrow-attribution">${icon("branch")}引用自《${htmlText(ref.filmTitle)}》 · ${htmlText(ref.nodeTitle)} · ${branchVersionLabel(ref.index)}<br>原作者 ${htmlText(teamMembers[ref.author].name)} · ${ref.filmId === ref.targetFilm ? "直接引用" : "已获原作者授权"}</p>`;
+  return `<p class="borrow-attribution">${icon("branch")}引用自《${htmlText(seriesRecordName(ref.filmId,ref.filmTitle))}》 · ${htmlText(ref.nodeTitle)} · ${branchVersionLabel(ref.index)}<br>原作者 ${htmlText(teamMembers[ref.author].name)} · ${ref.filmId === ref.targetFilm ? "直接引用" : "已获原作者授权"}</p>`;
 }
 
 function showVideoLibrary(state, id, data, onAdded) {
@@ -353,7 +353,7 @@ function mountPublishedExtras(main, state) {
     <div class="crew-extras">${extras.map(({ item, id }) => {
       const node = item.saved[id];
       const title = (list.length > 1 ? editionName(item) + " · " : "") + node.title;
-      return `<button type="button" data-extra="${id}" data-extra-edition="${item.edition}"><img src="${htmlText(state.film.assets[node.asset].poster)}" alt=""><span>${htmlText(title)}</span>${icon("play")}</button>`;
+      return `<button type="button" data-extra="${id}" data-extra-edition="${item.edition}"><img src="${htmlText(item.film.assets[node.asset].poster)}" alt=""><span>${htmlText(title)}</span>${icon("play")}</button>`;
     }).join("")}</div></section>`;
   for (const button of host.querySelectorAll("[data-extra]")) {
     button.onclick = () => playExtra(list[button.dataset.extraEdition], button.dataset.extra);

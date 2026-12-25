@@ -78,7 +78,7 @@ function publishedSplits(state,work=false,nodeId){
     <p>每部节点片按公开比例单独结算。已提交的分配表不会随人员变动而改变。</p>
     ${versions.join("")}
     ${Object.keys(state.saved).filter(id=>state.saved[id].asset&&!(state.edition===1&&id==="train-choice")&&!state.production[id]?.versions[state.elections[id]?.current?.version]?.sheet).map(id=>`<details><summary>${htmlText(state.saved[id].title)} · 创作名单</summary>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}</details>`).join("")}
-    ${train&&state.edition===1?`<details open><summary>失踪乘客簿 ·《车窗倒影》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
+    ${train&&state.edition===1?`<details open><summary>${htmlText(editionName(state))} ·《${htmlText(state.saved["train-choice"].title)}》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
     ${work?`<a class="button outline" href="#wallet" data-route>查看我的收入</a>`:""}
   </div>`);
   for (const button of sheet.querySelectorAll("[data-credit-edition]")) {

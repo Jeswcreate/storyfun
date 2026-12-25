@@ -117,7 +117,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
       <div class="player-heading">
         <button class="text-button" id="player-back" type="button">${icon("left")}${preview ? "返回项目详情" : "返回命题详情"}</button>
         <h1>${htmlText(editionName(state))}</h1>
-        <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state))}</span>
+        <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state)) + (film.topic?" · 虚构剧情":"")}</span>
       </div>
       <section class="player-frame" aria-label="互动影片">
         <div id="scene" class="scene"></div>

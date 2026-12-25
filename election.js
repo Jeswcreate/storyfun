@@ -159,8 +159,11 @@ function hydrateBallots(state){
     }
   }
   if(state.film.id===trainId && !state.edition){
-    for(const [id,title] of [["idea-check","跟随检票员"],["idea-tunnel","走进地下通道"]]){
+    for(const [id,title,old] of [["idea-check","核对收款账户","跟随检票员"],["idea-tunnel","采访未收到退款的客户","走进地下通道"]]){
       state.elections[id]??={proposal:newProposal(state,title)};
+      const p=state.elections[id].proposal;
+      if(p?.title===old)p.title=title;
+      if(p?.candidates?.[0]?.title===old)p.candidates[0].title=title;
     }
   }
   closeExpiredRounds(state);

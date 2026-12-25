@@ -354,6 +354,47 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
   .featured-film .featured-actions .featured-link {margin-top:0}
 }
 /* 命题与同题剧集 */
+.film-heading .topic-key,.series-line>span {font-size:13px; font-weight:600; color:var(--accent); flex:none}
+.film-card .film-heading {gap:6px 12px;align-items:center}
+.film-card .film-heading h3 {flex:1;min-width:0}
+@media(min-width:761px) and (min-height:501px) {
+  .featured-film .feature-copy {max-width:620px}
+}
+.feature h1 {text-wrap:balance}
+.news-context {max-width:32em; margin-top:15px; font-size:15px; line-height:1.65; color:var(--secondary); text-wrap:pretty}
+.news-context a {display:inline-block; padding-block:5px; font-size:13px; color:inherit; text-decoration:underline; text-underline-offset:4px; text-decoration-color:#ffffff50}
+.news-context a:hover,.news-context a:focus-visible {color:var(--accent)}
+.news-context .fiction {margin-top:10px; color:var(--text)}
+.news-context .fiction strong {color:var(--accent); margin-right:10px; font-size:13px; font-weight:600}
+.topic-rules .news-context {margin:0 0 14px}
+.vote-story .series-line {margin:12px 14px 0}
+@media(max-width:760px), (max-height:500px) {
+  .news-context {font-size:14px; margin-top:8px}
+  .news-context a {font-size:12px; padding-block:8px}
+  .news-context .fiction {margin-top:6px}
+  .watch-page .feature::before {background:linear-gradient(0deg,#111213fa 10%,#111213e0 45%,#11121355 76%,#11121311)}
+}
+.series-line {display:flex; align-items:baseline; gap:5px; color:var(--secondary); line-height:1.6; font-size:14px}
+.series-line>span {color:var(--muted)}
+.series-line>div {display:flex; flex-wrap:wrap; gap:2px 0}
+.series-line>div>span {white-space:nowrap}
+.featured-film .series-line {margin-top:10px;color:var(--text)}
+.featured-film .featured-label,.watch-page .featured-label {color:var(--accent)}
+.featured-film .series-line>span {color:var(--secondary)}
+.film-card .series-line {margin-top:-4px; margin-bottom:4px}
+@media(max-width:480px) {
+  .route-top:not(:has(.route-picker)) .route-unlocked {display:none}
+  .route-top > strong {text-wrap:balance}
+  .series-line {font-size:13px}
+  .featured-film .feature-copy {padding-inline:14px}
+  .featured-film .series-line {margin-top:6px}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  .featured-film .token-market,.featured-film .featured-actions {grid-row:4}
+  .featured-film .series-line {grid-column:1/-1;grid-row:3;margin-top:6px;font-size:13px}
+  .featured-film .featured-teaser {grid-row:2}
+  .featured-film .featured-label {display:none}
+}
 .topic-guide {position:relative; margin-top:14px; font-size:15px}
 .topic-guide>.text-button {position:absolute; top:0; right:0; min-height:44px; color:var(--accent); text-decoration:none}
 .topic-rules>summary {display:flex; align-items:center; gap:6px; min-height:44px; width:fit-content; cursor:pointer; font-weight:600; list-style:none}

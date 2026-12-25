@@ -77,97 +77,141 @@ function storyChoiceIds(story) {
 
 const trainAssets = {
   opening: {
-    title: "零点来电", file: "assets/opening.mp4", poster: "assets/message.jpg", duration: 12,
+    title: "老板的转账", file: "assets/opening.mp4", poster: "assets/message.jpg", duration: 12,
     captions: [
-      [0.5, 3.8, "00:00，末班车早已离站。"],
-      [3.8, 6, "手机响了。来电显示是失踪三年的弟弟。"],
-      [6.1, 9.1, "「姐，车门只开这一次。」"],
-      [9.1, 12, "一列没有编号的地铁停在她面前。"]
+      [0.5, 3.8, "零点，交易所暂停提现。"],
+      [3.8, 6, "林澄的三万元卡住了。"],
+      [6.1, 9.1, "一张转账截图发到她手机上。"],
+      [9.1, 12, "老板刚转走了最后一笔钱。"]
     ]
   },
   train: {
-    title: "下一站，三年前", file: "assets/ending-a.mp4", poster: "assets/train.jpg", duration: 10,
+    title: "半张截图", file: "assets/ending-a.mp4", poster: "assets/train.jpg", duration: 10,
     captions: [
-      [0.4, 3.4, "林澄上了车。报站声念出了三年前的日期。"],
-      [3.4, 6.5, "车窗里，弟弟的倒影朝她伸出手。"],
-      [6.5, 10, "这一次，她赶在车门关闭前握住了他。"]
+      [0.4, 3.4, "林澄在车厢里追上了发图人。"],
+      [3.4, 6.5, "他把完整截图递过来。"],
+      [6.5, 10, "收款方是客户退款专户。她的钱到账了。"]
     ]
   },
   office: {
-    title: "第一班清晨", file: "assets/ending-b.mp4", poster: "assets/office.jpg", duration: 10,
+    title: "老板的录音", file: "assets/ending-b.mp4", poster: "assets/office.jpg", duration: 10,
     captions: [
-      [0.4, 3.4, "林澄走进值班室，从抽屉里找到一台录音机。"],
-      [3.4, 6.5, "三年前，弟弟在这里留下了同一句话。"],
-      [6.5, 10, "她把磁带翻到 B 面。那是一段她从未听过的告别。"]
+      [0.4, 3.4, "林澄在值班室听完了录音。"],
+      [3.4, 6.5, "「先把钱转给我，客户的事明天再说。」"],
+      [6.5, 10, "她交出了录音，三万元仍没到账。"]
     ]
   },
-  doors: sampleClip("关门倒计时", "choice-doors", 6, [
-    [0.2, 2.3, "车门开着，站台上却没有一个人。"],
-    [2.3, 6, "车窗里闪过一个人影。关门提示音响了。"]
+  doors: sampleClip("站台交接", "choice-doors", 6, [
+    [0.2, 2.3, "发图的人就在车里。"],
+    [2.3, 6, "值班室也来消息了，说有老板的录音。"]
   ]),
-  call: sampleClip("未挂断的来电", "choice-call", 6, [
-    [0.2, 2.5, "电话还没挂断。"],
-    [2.5, 6, "值班室和车厢里，同时响起了弟弟的声音。"]
+  call: sampleClip("匿名电话", "choice-call", 6, [
+    [0.2, 2.5, "「我在最后一节车厢。」"],
+    [2.5, 6, "「别信我？去值班室听老板的录音。」"]
   ]),
-  reflection: sampleClip("窗中幻影", "choice-reflection", 6, [
-    [0.2, 2.3, "一瞬间，她看见自己坐在车里。"],
-    [2.3, 6, "林澄眨了眨眼。她还站在车门外。"]
+  reflection: sampleClip("车窗里的证人", "choice-reflection", 6, [
+    [0.2, 2.3, "发图人朝她挥手。"],
+    [2.3, 6, "值班室发来一段录音。车门快关了。"]
   ]),
-  light: sampleClip("值班室的灯", "choice-light", 6, [
-    [0.2, 2.8, "站台另一头，值班室的灯突然亮了。"],
-    [2.8, 6, "电话那头只剩下列车关门的提示音。"]
+  light: sampleClip("两条消息", "choice-light", 6, [
+    [0.2, 2.8, "值班室亮了灯，录音送到了。"],
+    [2.8, 6, "发图人发来最后一句话。「我在车里。」"]
   ]),
-  carriage: sampleClip("车窗里的倒影", "train-carriage-choice", 7, [
-    [0.4, 3.3, "林澄踏进车厢。门在身后合上，列车却没有报站。"],
-    [3.3, 7, "车窗里的倒影向她伸出手。车头也亮起了一盏灯。"]
+  carriage: sampleClip("被裁掉的收款人", "train-carriage-choice", 7, [
+    [0.4, 3.3, "截图里，收款人那一栏被裁掉了。"],
+    [3.3, 7, "发图人就在前面。财务也发来了原始账单。"]
   ]),
-  platformCall: sampleClip("值班室门前", "train-platform-choice", 7, [
-    [0.4, 3.3, "林澄退后一步，目送列车消失在隧道里。"],
-    [3.3, 7, "值班室还亮着灯。手机上，刚才那个号码依然可以拨通。"]
+  platformCall: sampleClip("值班室的录音", "train-platform-choice", 7, [
+    [0.4, 3.3, "值班员递来一支录音笔。"],
+    [3.3, 7, "手机又响了，这次是交易所的财务。"]
   ]),
-  logbook: sampleClip("停运名单", "train-ending-c", 8, [
-    [0.4, 3.1, "驾驶室里空无一人。桌上摊着三年前的运行日志。"],
-    [3.1, 5.5, "最后一行写着：车门关闭前，有一名乘客未下车。"],
-    [5.5, 8, "林澄看清了乘客的姓名。那是她自己的名字。"]
+  logbook: sampleClip("老板的私人账户", "train-ending-c", 8, [
+    [0.4, 3.1, "林澄对上了账单编号。"],
+    [3.1, 5.5, "收款人是老板本人。"],
+    [5.5, 8, "账户被冻结，退款要等调查结果。"]
   ]),
-  callback: sampleClip("天亮前的回电", "train-ending-d", 8, [
-    [0.4, 3.2, "林澄拨回那个号码。铃声从出站楼梯上传来。"],
-    [3.2, 5.6, "她跑上去。晨光里，弟弟终于接起了电话。"],
-    [5.6, 8, "「姐，我在出口。你还记得回家的路吗？」"]
+  callback: sampleClip("三万元到账", "train-ending-d", 8, [
+    [0.4, 3.2, "财务报出了她的退款单号。"],
+    [3.2, 5.6, "转账是老板批的整批退款。"],
+    [5.6, 8, "林澄走出站台，三万元到账。"]
   ])
 };
 
 const trainStory = {
-  opening: { title: "零点来电", asset: "opening" },
-  choice: {
-    title: "候车台上的选择",
-    prompt: "车门即将关闭。林澄要怎么做？",
-    options: [
-      { label: "上车，去找弟弟", target: "train-choice" },
-      { label: "留在站台，去值班室", target: "office-choice" }
-    ]
-  },
-  "train-choice": {
-    title: "车窗里的倒影", asset: "carriage",
-    prompt: "倒影伸出了手，车头也亮起了灯。林澄要怎么做？",
-    options: [
-      { label: "握住倒影伸出的手", target: "a" },
-      { label: "去驾驶室查列车日志", target: "c" }
-    ]
-  },
-  "office-choice": {
-    title: "值班室门前", asset: "platformCall",
-    prompt: "值班室还亮着灯。林澄要进门，还是先回拨电话？",
-    options: [
-      { label: "进值班室找录音", target: "b" },
-      { label: "拨回刚才的号码", target: "d" }
-    ]
-  },
-  a: { title: "下一站，三年前", asset: "train", summary: "列车驶回三年前。林澄在车窗倒影里重新见到了弟弟。" },
-  b: { title: "第一班清晨", asset: "office", summary: "林澄在值班室找到一卷磁带，终于听到了弟弟留下的告别。" },
-  c: { title: "停运名单", asset: "logbook", summary: "林澄在驾驶室翻到三年前的日志。那晚没能下车的乘客，登记的是她自己的名字。" },
-  d: { title: "天亮前的回电", asset: "callback", summary: "电话铃声从出站口传来。天亮之前，林澄听见弟弟在楼梯上叫她。" }
+  "opening": { title: "老板的转账", asset: "opening" },
+  "choice": { title: "追谁的线索", asset: "doors",
+    prompt: "车门快关了，林澄先查什么？", options: [{ label: "上车找发图人", target: "train-choice" }, { label: "去值班室听录音", target: "office-choice" }] },
+  "train-choice": { title: "被裁掉的收款人", asset: "carriage",
+    prompt: "谁能说清钱去了哪？", options: [{ label: "要完整截图", target: "a" }, { label: "核对原始账单", target: "c" }] },
+  "office-choice": { title: "值班室的录音", asset: "platformCall",
+    prompt: "先听录音还是接电话？", options: [{ label: "听老板的录音", target: "b" }, { label: "接财务的电话", target: "d" }] },
+  "a": { title: "半张截图", asset: "train", summary: "截图裁掉了退款专户。林澄看完原图，等到了三万元退款。" },
+  "b": { title: "老板的录音", asset: "office", summary: "录音里，老板让人把钱转给自己。林澄交出录音，退款仍没到账。" },
+  "c": { title: "老板的私人账户", asset: "logbook", summary: "钱进了老板的私人账户。账户被冻结，退款要等调查结果。" },
+  "d": { title: "三万元到账", asset: "callback", summary: "财务核对了退款单。林澄出站时，三万元到账。" }
 };
+
+// 每部剧沿用原有视频素材与时间轴，字幕和剧情树按剧集独立。
+const trainSpinOffs = [
+  {
+    title: "提现白名单",
+    teaser: "林澄发现，平台停提后，还有一份员工名单能放行。",
+    story: {
+      "opening": { title: "深夜提现名单", asset: "logbook" },
+      "choice": { title: "白名单上的名字", asset: "light",
+        prompt: "林澄先查哪条线索？", options: [{ label: "去值班室查记录", target: "office-choice" }, { label: "上车找同事", target: "train-choice" }] },
+      "train-choice": { title: "同事的工号", asset: "carriage",
+        prompt: "同事说自己没提现。该信谁？", options: [{ label: "核对银行回单", target: "a" }, { label: "打给本人", target: "d" }] },
+      "office-choice": { title: "是谁改了名单", asset: "platformCall",
+        prompt: "怎么查清是谁加的名字？", options: [{ label: "听审批录音", target: "b" }, { label: "核对登录记录", target: "c" }] },
+      "a": { title: "提现失败", asset: "train", summary: "银行退回了员工的转账。名单里只有一笔钱真正转了出去。" },
+      "b": { title: "老板的特批", asset: "office", summary: "老板把亲属列作员工，先提走了钱。林澄把录音交给调查员。" },
+      "c": { title: "工号被冒用", asset: "login", summary: "同事休假那天，主管用他的工号放行了自己的提现。" },
+      "d": { title: "退款名单", asset: "callback", summary: "同事发来客户回单。员工先垫付了退款，名单上是报销款。" }
+    },
+    clips: {
+      logbook: ["深夜提现名单","交易所暂停了客户提现。","林澄却找到一张员工名单。","这几个人，今晚还能转钱。"],
+      light: ["白名单上的名字","同事的名字排在第一。","他刚上车，值班室里还有一份审批记录。"],
+      carriage: ["同事的工号","林澄上了车，同事却不在座位上。","他发来一张银行回单，说自己没提钱。"],
+      platformCall: ["是谁改了名单","值班室还保留着当晚的录音。","电脑上也存着名单的修改记录。"],
+      train: ["提现失败","林澄翻到银行回单的背面。","上面盖着「退回」两个字。","整张名单里只有一笔钱真的转走了。"],
+      office: ["老板的特批","录音里传来老板的声音。","「她是我妹妹，先把她加成员工。」","那笔钱提走了。林澄交出了录音。"],
+      callback: ["退款名单","林澄拨通了回单上的电话。","「我们垫付了客户的退款。」","同事发来凭证。那笔钱是报销款。"],
+      login: ["工号被冒用","提现那天，同事在休假。","登录的电脑却在主管家里。","主管盗用工号，提走了自己的钱。"]
+    }
+  },
+  {
+    title: "假客服来电",
+    teaser: "刚被拒绝提现，林澄就接到电话。客服说交两千元就能解冻。",
+    story: {
+      "opening": { title: "解冻要先交钱", asset: "call" },
+      "choice": { title: "来电是真的吗", asset: "reflection",
+        prompt: "对方说只剩十秒，林澄怎么做？", options: [{ label: "转两千元保证金", target: "a" }, { label: "挂断，找官方客服", target: "b" }] },
+      "a": { title: "又损失两千", asset: "train", summary: "两千元进了私人账户。对方拉黑了林澄，原来的提现还卡着。" },
+      "b": { title: "假客服露馅", asset: "office", summary: "官方客服确认没有解冻费。林澄保住了两千元，继续等退款。" }
+    },
+    clips: {
+      call: ["解冻要先交钱","林澄的提现失败了。","「我是客服，交两千元就能解冻。」"],
+      reflection: ["来电是真的吗","对方报出了她的余额。","「还有十秒。过时就提不出来了。」"],
+      train: ["又损失两千","她把两千元转到了对方的账户。","再拨回去，电话已经打不通了。","提现还卡着，她又损失了两千。"],
+      office: ["假客服露馅","林澄挂断电话，联系了平台客服。","「我们没打过电话，也没有解冻费。」","提现还得等，但两千元保住了。"]
+    }
+  }
+];
+
+function seriesFilm(film, edition) {
+  if (film.id !== "after-last-train" || !trainSpinOffs[edition-1]) return film;
+  const { title, teaser, story, clips } = trainSpinOffs[edition-1];
+  const assets = { ...film.assets };
+  for (const [key,[clipTitle,...lines]] of Object.entries(clips)) {
+    // 第二部的开场和结局 C 共用原镜头，字幕分别保存。
+    const original = film.assets[key==="login" ? "logbook" : key];
+    assets[key] = { ...original, title: clipTitle,
+      captions: original.captions.map(([from,to],i)=>[from,to,lines[i]]) };
+  }
+  return { ...film, seriesTitle:title, teaser, synopsis:teaser, story, assets,
+    comments:[], suggestions:[{label:"突出选择",prompt:story.choice.prompt,labels:story.choice.options.map(o=>o.label)}] };
+}
 
 function restoreStory(film, saved) {
   if (film.id !== "after-last-train" || saved["train-choice"]) return saved;
@@ -214,314 +258,245 @@ function sampleFilm({ assets, choiceTitle, prompt, options, endings, ...film }) 
 
 const seriesCatalog = [
   {
-    id: "after-last-train",
-    title: "末班之后",
-    genre: "都市悬疑",
+    id: "after-last-train", title: "最后一笔提现", genre: "加密交易",
     cover: "assets/platform.jpg",
-    synopsis: "末班地铁停运后，林澄收到了一条语音。发信人是三年前失踪的弟弟。她抬起头，一列没有编号的地铁正驶进站台。",
-    teaser: "一条来自失踪者的语音，把林澄引向一列没有编号的地铁。",
-    assets: trainAssets,
-    story: trainStory,
+    synopsis: "末班车上，林澄收到一张截图。老板真把钱转给了自己吗？",
+    assets: trainAssets, story: trainStory,
     suggestions: [
-      { label: "直接动作", prompt: "车门只开这一次。林澄要追进去吗？", labels: ["追上列车，寻找弟弟", "前往值班室，查清来电"] },
-      { label: "强调线索", prompt: "来电来自车厢，值班室却亮着灯。该去哪儿？", labels: ["跟着声音上车", "去亮灯的值班室"] }
+      { label: "追查资金", prompt: "先找提供截图的人，还是先听录音？", labels: ["上车查收款人", "去值班室听录音"] },
+      { label: "突出时间", prompt: "列车马上开了，林澄去哪儿？", labels: ["上车找证人", "留下查转账"] }
     ],
     comments: [
-      { author: "许宁", role: "编剧", node: "choice", text: "两个选项都用动作开头，让观众一眼看懂林澄要做什么。" },
-      { author: "陈遇", role: "视频制作", node: "opening", text: "列车出现前先切到手机，给那条语音留一点时间。" }
+      { author: "许宁", role: "编剧", node: "choice", text: "两条线分别追查收款人和批准转账的人。" },
+      { author: "陈遇", role: "视频制作", node: "opening", text: "手机先显示提现失败，再切到转账截图。" }
     ]
   },
   sampleFilm({
-    id: "fog-harbor",
-    title: "雾港信号",
-    genre: "海港谜案",
+    id: "fog-harbor", title: "迟到的货轮", genre: "航运",
     cover: "assets/harbor-cover.jpg",
-    synopsis: "凌晨三点，值守员唐澜接到一通来自停用灯塔的求救呼叫。她抬头看向窗外，雾里刚好亮起一盏红灯。",
-    teaser: "停用多年的灯塔忽然发出一段求救信号。",
-    choiceTitle: "雾里的红灯",
-    prompt: "红灯正在移动。唐澜先做什么？",
-    options: ["带搜救艇驶向红灯", "留在塔台核对录音"],
-    endings: [
-      "唐澜在礁石边救起一名落水者。他说，刚才灯塔里有人替他呼救。",
-      "唐澜听出录音里的声音属于失踪的父亲。天亮后，有人送来一只装着灯塔钥匙的漂流瓶。"
-    ],
+    synopsis: "唐澜的货船晚到十天。买家要退货，冷库只剩一个空位。",
+    choiceTitle: "靠港前的选择", prompt: "唐澜先保住什么？",
+    options: ["出海接货，抢冷库", "联系买家，保订单"],
+    endings: ["鱼保住了，原买家却退了单。唐澜承担了转卖的差价。","唐澜答应承担额外运费，买家按原价收货。"],
     assets: {
-      opening: sampleClip("停用频段", "harbor-opening", 10, [
-        [0.4, 3.1, "凌晨三点，雾港塔台收到一通求救。"],
-        [3.1, 6, "发信地址是那座停用多年的灯塔。"],
-        [6, 10, "唐澜拉开窗帘。雾里，一盏红灯忽明忽暗。"]
+      opening: sampleClip("绕行通知", "harbor-opening", 10, [
+        [0.4, 3.1, "货船绕道好望角，迟了十天。"],
+        [3.1, 6, "唐澜等的那船鱼快靠岸了。"],
+        [6, 10, "买家要退单，冷库也只剩一个空位。"]
       ]),
-      a: sampleClip("礁石边的人", "harbor-a", 9, [
-        [0.4, 3.2, "唐澜跟着红灯，把搜救艇开到礁石边。"],
-        [3.2, 5.9, "落水者抓住绳索，爬上甲板。"],
-        [5.9, 9, "「灯塔里那个人呢？」他回头望着雾里。"]
+      a: sampleClip("抢到冷库", "harbor-a", 9, [
+        [0.4, 3.2, "唐澜开艇迎上货轮。"],
+        [3.2, 5.9, "鱼及时送进冷库，保住了。"],
+        [5.9, 9, "买家已经退单，她只能降价转卖。"]
       ]),
-      b: sampleClip("寄回来的钥匙", "harbor-b", 8, [
-        [0.4, 2.9, "唐澜反复听录音，认出失踪父亲的声音。"],
-        [2.9, 5.4, "天亮后，一只漂流瓶被送到塔台。"],
-        [5.4, 8, "瓶里是一把钥匙。父亲曾带她用它打开灯塔。"]
+      b: sampleClip("保住订单", "harbor-b", 8, [
+        [0.4, 2.9, "唐澜翻出了买家的语音。"],
+        [2.9, 5.4, "「晚到也行，运费你出。」"],
+        [5.4, 8, "她认下运费，买家派车来接货。"]
       ])
     },
     suggestions: [
-      { label: "强调行动", prompt: "红灯快消失了。唐澜要追出去吗？", labels: ["马上出艇追灯", "留守核对求救录音"] },
-      { label: "突出谜面", prompt: "求救来自岸上，红灯却在海里。你相信哪条线索？", labels: ["跟着红灯出海", "追查灯塔录音"] }
+      {label:"强调行动",prompt:"船要靠岸了，先接货还是打电话？",labels:["上船保鲜","争取买家收货"]},
+      {label:"突出代价",prompt:"冷库只有一个空位，客户又要退单。先处理哪件事？", labels:["出海接货，抢冷库", "联系买家，保订单"]}
     ],
-    comments: [
-      { author: "许宁", role: "编剧", node: "choice", text: "出海和留守都要给观众足够理由，可以让红灯只闪两次。" }
-    ]
+    comments: [{author:"许宁",role:"编剧",node:"choice",text:"让观众听清货船延误的天数。"}]
   }),
   sampleFilm({
-    id: "sunday-lost-and-found",
-    title: "周日寄存处",
-    genre: "温情故事",
+    id: "sunday-lost-and-found", title: "妈妈的保单", genre: "银行",
     cover: "assets/sunday-cover.jpg",
-    synopsis: "旧车站的寄存处只在周日开门。沈禾来取一把遗失的伞，却收到一份多年前写给自己的录音和一封退回的信。",
-    teaser: "一盒写着自己名字的磁带，一封从未送达的信。",
-    choiceTitle: "柜台前的两件失物",
-    prompt: "寄存处就要关门了。沈禾想先做什么？",
-    options: ["坐下来，听完磁带", "先把退回的信交给柜员"],
-    endings: [
-      "磁带里，母亲把他十岁离家时的抱怨录了两遍，第二遍说她也会怕。沈禾留在候车厅，把那句话又听了一次。",
-      "柜员读完信，才知道当年没来道别的老朋友也等了她一整晚。两人约好下个周日重新写一封回信。"
-    ],
+    synopsis: "沈禾想取出妈妈的存款，却找到一份保单和一盒录音带。",
+    choiceTitle: "保单是谁办的", prompt: "沈禾先查什么？",
+    options: ["听当年的录音", "请老柜员认签名"],
+    endings: ["录音里，柜员把十年保险说成一年存款。沈禾提交了投诉，等银行答复。","父亲承认自己陪妈妈买了保险。他拿出积蓄，先补上了急用的钱。"],
     assets: {
-      opening: sampleClip("那把没找到的伞", "sunday-opening", 11, [
-        [0.4, 3.5, "周日傍晚，沈禾回旧车站找伞。"],
-        [3.5, 7, "柜员推来一盒磁带和一封退回的信。"],
-        [7, 11, "「伞还没找到。这两样东西等了你很久。」"]
+      opening: sampleClip("取不出的存款", "sunday-opening", 11, [
+        [0.4, 3.5, "妈妈急着用钱，存款却取不出。"],
+        [3.5, 7, "沈禾在车站取回妈妈寄存的包。"],
+        [7, 11, "里面有一份十年保单，还有一盒录音带。"]
       ]),
-      a: sampleClip("把这句再听一遍", "sunday-a", 9, [
-        [0.4, 3.2, "沈禾坐上长椅，按下播放键。"],
-        [3.2, 6.1, "母亲年轻时的声音响起来。"],
-        [6.1, 9, "「你怕一个人坐车吗？其实我第一次也怕。」"]
+      a: sampleClip("柜台录音", "sunday-a", 9, [
+        [0.4, 3.2, "沈禾按下播放键。"],
+        [3.2, 6.1, "「就存一年，对吧？」妈妈问。"],
+        [6.1, 9, "柜员说对。沈禾拿着录音去投诉。"]
       ]),
-      b: sampleClip("下个周日见", "sunday-b", 8, [
-        [0.4, 2.9, "沈禾把退回的信交给柜员。"],
-        [2.9, 5.5, "她读着读着笑了起来。「原来她也等到天亮。」"],
-        [5.5, 8, "门要关了，她从柜台下面取出一张新的信纸。"]
+      b: sampleClip("当年的签名", "sunday-b", 8, [
+        [0.4, 2.9, "沈禾把保单递给寄存处的阿姨。"],
+        [2.9, 5.5, "她曾在银行上班，认得那行签名。"],
+        [5.5, 8, "「当年陪你妈办保险的是你爸。」"]
       ])
     },
     suggestions: [
-      { label: "强调时间", prompt: "还来得及做一件事。沈禾要先听录音，还是把信递出去？", labels: ["戴上耳机，听录音", "把信递给柜员"] },
-      { label: "突出情感", prompt: "沈禾打开手心，里面有一盒磁带和一封旧信。先打开哪一个？", labels: ["听过去的声音", "让收信的人先读信"] }
+      {label:"强调行动",prompt:"保单和录音带都在手里，先查哪件？",labels:["听妈妈的录音","问当年的柜员"]},
+      {label:"突出代价",prompt:"妈妈急用这笔钱。先向谁确认当时的情况？", labels:["听当年的录音", "请老柜员认签名"]}
     ],
-    comments: [
-      { author: "陈遇", role: "视频制作", node: "opening", text: "在柜员的手推过磁带时切近景，先保留一秒安静。" }
-    ]
+    comments: [{author:"许宁",role:"编剧",node:"choice",text:"让观众看清保单上写的是十年。"}]
   }),
   {
-    id: "ninth-window",
-    title: "第九扇窗",
-    genre: "都市悬疑",
+    id: "ninth-window", title: "九楼的三个房主", genre: "楼市",
     cover: "assets/cover-ninth-window.jpg",
-    teaser: "一栋停电的旧公寓里，第九扇窗每天准时亮起。",
-    synopsis: "搬回旧公寓的第一晚，孟宜发现楼里整排窗户都熄了灯，唯有第九扇窗亮着。她去问楼管，才知道那间屋子已经封了十一年。"
+    synopsis: "孟宜拿到新房钥匙。门一开，屋里两个人也拿着购房合同。", teaser: "孟宜拿到新房钥匙。门一开，里面已经住了两位房主。"
   },
   {
-    id: "long-day-observatory",
-    title: "长昼观测站",
-    genre: "近未来科幻",
+    id: "long-day-observatory", title: "消失的电费", genre: "加密货币",
     cover: "assets/cover-long-day.jpg",
-    teaser: "极昼结束前，观测员收到一条署名为自己的未来日志。",
-    synopsis: "极地观测员许望独自留守太阳阵列。撤站前的最后一个晴天，记录仪打出一条明天的日志，署名是他本人，内容只有一句话：把最后一面镜子留在原位。"
+    synopsis: "许望守着停机的矿场，手里两张电费单相差一百万。"
   },
   {
-    id: "borrowed-wind",
-    title: "借风的人",
-    genre: "公路故事",
+    id: "borrowed-wind", title: "跑一趟亏三百", genre: "大宗商品",
     cover: "assets/cover-borrowed-wind.jpg",
-    teaser: "一辆旧面包车、一条红围巾，以及一处找不到的下车地点。",
-    synopsis: "宋原答应替邻居把一条红围巾送到草原上的最后一站。开了半天，他遇见一个也在找这处车站的人，两人手上的旧地图却指向不同的岔路。"
+    synopsis: "宋原接了固定运费的长途单。油价一涨，这一趟要倒贴三百。"
   },
   {
-    id: "paper-moon",
-    title: "纸月亮",
-    genre: "温情奇幻",
+    id: "paper-moon", title: "谁卖了我的画", genre: "数字藏品",
     cover: "assets/cover-paper-moon.jpg",
-    teaser: "纸灯匠每晚往屋顶挂一弯月亮，为在外的女儿照路。",
-    synopsis: "老灯匠在瓦屋顶挂了盏纸月亮，答应等女儿回家才摘下。镇里停电那晚，他发现河对岸也有人点起了一盏一模一样的月亮。"
+    synopsis: "买家找上门，老灯匠才知道自己的纸月亮被人做成了 NFT。"
   },
   {
-    id: "dune-post-office",
-    title: "沙海邮局",
-    genre: "荒漠冒险",
+    id: "dune-post-office", title: "少了一千美元", genre: "稳定币",
     cover: "assets/cover-dune-post.jpg",
-    teaser: "一封盖了今天邮戳的信，来自早已被沙丘掩埋的邮局。",
-    synopsis: "实习邮差阿禾在例行投递中收到一封返件。信上的邮局二十年前就被撤销了，但邮戳清楚地写着今天，回信地址指向一条即将被风沙掩埋的旧路。"
+    synopsis: "一万枚稳定币只值九千美元，驿站老板还肯交货吗？"
   },
   {
-    id: "silent-bronze-bell",
-    title: "铜铃未响",
-    genre: "年代谜案",
+    id: "silent-bronze-bell", title: "最后一箱银子", genre: "古装改编",
     cover: "assets/cover-bronze-bell.jpg",
-    teaser: "客栈约好响铃才开门，可在第一声铃响前，已经有人进来了。",
-    synopsis: "天刚亮，守夜人发现客栈的门闩从里面打开了。照例开门的铜铃却没有响，三名住客都说自己一整夜没出过房间。"
+    synopsis: "钱庄只剩一箱现银，掌柜的亲戚却要从后门取走。"
   },
   {
-    id: "snow-beyond-the-hill",
-    title: "山那边还在下雪",
-    genre: "家庭故事",
+    id: "snow-beyond-the-hill", title: "爸的养老钱", genre: "基金",
     cover: "assets/cover-snow-beyond.jpg",
-    teaser: "一场大雪封住下山路，父女俩终于坐下来吃了一顿饭。",
-    synopsis: "多年未归的陈霜回到山村，准备接父亲下山过冬。回程遇上封路，两人只好在老屋里做晚饭。父亲拿出母亲留下的食谱，问她还记不记得最后一页的那道菜。"
+    synopsis: "十万养老钱只剩七万。父亲把基金对账单塞进了食谱。"
   },
   {
-    id: "spring-repair-station",
-    title: "春日维修站",
-    genre: "轻科幻",
+    id: "spring-repair-station", title: "停机倒计时", genre: "股票",
     cover: "assets/cover-spring-repair.jpg",
-    teaser: "一台只会修理工具的机器人，偷偷学起了怎么种花。",
-    synopsis: "温室修理工苏岚发现，报废清单上的最后一台机器人在每天闭馆后给同一粒种子浇水。收运车即将到站，而花盆里刚冒出一株嫩芽。"
+    synopsis: "苏岚在旧机房接到电话。交易程序每秒都在下错单，只有她能停机。"
   }
 ];
 
-// The audience still sees each cover until the crew elects a playable version.
-// 发行、持仓以命题 ID 为单位。沿用原有 ID 和剧集序号，保留本地观看及创作记录。
+// 新闻摘要与剧组的虚构情节分开存放。日期是来源的发布日期。
 const topics = {
   "after-last-train": {
-    title: "失踪者的讯号",
-    brief: "末班车已经驶离，一条来自失踪者的消息却刚刚抵达。天亮前，你会跟着它走多远？",
-    rules: [
-      "从停运后的车站开始。让观众听见、看见或摸到一条只有主角认得的讯号。",
-      "给出两条都值得追的线索。追查其中一条，就有可能错过另一条。",
-      "在天亮前让开场的讯号再次出现。不同选择要改变观众对发信人的判断。"
-    ]
+    title: "交易所暂停提现", brief: "钱提不出来了，林澄该相信谁？",
+    rules: ["交易所突然暂停提现。","钱被卡住了，主角相信谁？","交代谁拿到了钱，谁还在等。"],
+    news: { publisher: "美国证监会起诉书第 108 段", date: "2022-12-21",
+      fact: "2022 年 11 月 8 日，FTX 暂停所有客户提现。",
+      url: "https://www.sec.gov/files/litigation/complaints/2022/comp-pr2022-234.pdf#page=33" }
   },
   "fog-harbor": {
-    title: "无人应答的求救",
-    brief: "浓雾切断了海岸的联系。一座早已停用的设施突然呼救，值守的人该相信仪器还是自己的眼睛？",
-    rules: [
-      "让求救信号来自一处按理说不该有人的地方。",
-      "安排一次声与光的矛盾，让观众决定先核实哪个信号。",
-      "雾散时，交代哪一个决定改变了救援的方向。"
-    ]
+    title: "红海危机，货船绕行", brief: "一船生鲜迟到十天，谁来赔？",
+    rules: ["货船临时改道。","救货，还是先保住订单？","交代损失由谁承担。"],
+    news: { publisher: "国际货币基金组织", date: "2024-03-07",
+      fact: "红海航运受阻，船只绕行好望角，平均交货时间延长至少 10 天。",
+      url: "https://www.imf.org/en/Blogs/Articles/2024/03/07/Red-Sea-Attacks-Disrupt-Global-Trade" }
   },
   "sunday-lost-and-found": {
-    title: "寄给未来的自己",
-    brief: "一件遗失多年的物品，带回了一段主人不记得说过的话。过去的自己想让今天的你做什么？",
-    rules: [
-      "从一次认领失物开始，给物件留下可辨认的私人印记。",
-      "让一段声音和一份手写记录指向两种选择。",
-      "用一次交还或保留的动作，回应当年的约定。"
-    ]
+    title: "存款变保险", brief: "说好存一年，怎么变成了十年保单？",
+    rules: ["家人急着取钱。","查当年录音，或找经办人。","说清是谁办的、钱怎么处理。"],
+    news: { publisher: "人民日报", date: "2017-04-17",
+      fact: "监管部门通报银行销售误导案例，储户去存钱，却被办成了保险。",
+      url: "https://finance.people.com.cn/n1/2017/0417/c1004-29214061.html" }
   },
   "ninth-window": {
-    title: "空屋亮灯时",
-    brief: "一间封存多年的空屋每夜亮灯。邻居们都看见了，为什么没有人愿意去敲门？",
-    rules: [
-      "从一幢居民楼的日常切入，用一处反常的灯光打破规律。",
-      "让观众选择亲自查证或询问知情人，两条路各有盲点。",
-      "回到同一扇窗前，用一处画面变化解释主角与这栋楼的关系。"
-    ]
+    title: "一房多卖", brief: "三家人买了同一套房，谁在收钱？",
+    rules: ["两位买家在门口相遇。","查合同，或找收款人。","说清几笔房款的去向。"],
+    news: { publisher: "检察日报", date: "2016-06-28",
+      fact: "海南澄迈一名房管官员失职，地产商一房多卖，造成上亿元损失。",
+      url: "https://www.spp.gov.cn/zdgz/201606/t20160628_120958.shtml" }
   },
   "long-day-observatory": {
-    title: "明日指令",
-    brief: "撤离在即，留守者收到一条自己明天才会发出的指令。它与眼前的任务正好相反。",
-    rules: [
-      "用一件能记录时间的设备，让主角确认指令出自自己。",
-      "安排一个无法撤销的操作，让观众决定听从哪一天的自己。",
-      "同一条指令在不同结局里，要有不同的来由。"
-    ]
+    title: "比特币矿场停机", brief: "矿场关门了，客户预付的电费还能退吗？",
+    rules: ["矿机一夜停摆。","查电表，或查账单。","找到最后一笔电费的收款人。"],
+    news: { publisher: "国家发展改革委", date: "2021-09-24",
+      fact: "多部门发文严禁新增虚拟货币挖矿项目，要求存量项目有序退出。",
+      url: "https://www.ndrc.gov.cn/xwdt/tzgg/202109/t20210924_1297475_ext.html" }
   },
   "borrowed-wind": {
-    title: "地图之外的终点",
-    brief: "两名陌生人要去同一个地方，手里的地图却指向相反的方向。",
-    rules: [
-      "让两人在途中相遇，其中一人替别人带着一件东西。",
-      "把分歧放在一个真实的岔路口，给两张地图各留一条可信的依据。",
-      "走到终点时，用那件随身物品揭开旅程的真正目的。"
-    ]
+    title: "油价上涨", brief: "油价涨了，运费没涨。这趟货还送吗？",
+    rules: ["司机接到一张亏本订单。","按原价送，或停车重谈。","算出最后谁补了油钱。"],
+    news: { publisher: "国家发展改革委", date: "2022-03-17",
+      fact: "国内汽油、柴油价格分别每吨上调 750 元和 720 元。",
+      url: "https://www.ndrc.gov.cn/xwdt/xwfb/202203/t20220317_1319438.html" }
   },
   "paper-moon": {
-    title: "隔岸的回音",
-    brief: "全城停电的夜里，河对岸有人用一盏灯，回应了一个多年前的约定。",
-    rules: [
-      "设计一套只有两个人懂的灯语，让观众有机会先猜出它的意思。",
-      "在渡河相见与留在原地回应之间，让观众作出选择。",
-      "最后一个镜头只用光影，交代约定是否兑现。"
-    ]
+    title: "NFT 项目方失联", brief: "头像卖完，项目方就失联了。谁来退款？",
+    rules: ["头像售罄，群主消失。","找画师，或查收款记录。","分清谁画了图、谁拿了钱。"],
+    news: { publisher: "美国司法部", date: "2022-03-24",
+      fact: "美国检方指控两名 Frosties 项目发起人卖出 NFT 后放弃项目并转走资金。",
+      url: "https://www.justice.gov/usao-sdny/pr/two-defendants-charged-non-fungible-token-nft-fraud-and-money-laundering-scheme-0" }
   },
   "dune-post-office": {
-    title: "不存在的寄件地",
-    brief: "一封刚刚寄出的信，来自地图上早已消失的地方。旧路就要封了，谁还在等回信？",
-    rules: [
-      "让信件上两个可核对的细节互相冲突。",
-      "给主角一次选择，赶在封路前去找旧址，或留下追查寄件记录。",
-      "让观众通过一个熟悉的笔迹或标记，认出这封信与谁有关。"
-    ]
+    title: "稳定币脱锚", brief: "稳定币跌到 0.9 美元，买家还按一美元付。差价谁补？",
+    rules: ["收款当天，币价大跌。","按约定的美元收款，或按币数收款。","算清买卖双方各付了多少。"],
+    news: { publisher: "美联储研究简报", date: "2024-02-23",
+      fact: "2023 年 3 月，硅谷银行被接管后，稳定币 USDC 一度偏离 1 美元。",
+      url: "https://www.federalreserve.gov/econres/notes/feds-notes/primary-and-secondary-markets-for-stablecoins-20240223.html" }
   },
   "silent-bronze-bell": {
-    title: "消失的声音",
-    brief: "一间封闭的客栈，一道打开的门。所有人都听见了风，却没有人听见本该响起的铃。",
-    rules: [
-      "先演示一次正常开门时的响声，再呈现异常。",
-      "安排三份看似一致的证词，让观众选一处物证来检验它们。",
-      "揭晓前，画面或声音里必须出现过能解释谜底的线索。"
-    ]
+    title: "银行挤兑", brief: "钱庄的银子只够兑一半，先给谁？",
+    rules: ["开门前，门口排起长队。","按先后兑付，或优先小额储户。","跟着最后一张银票看结果。"],
+    news: { publisher: "美联储监察长办公室", date: "2023-09-25",
+      fact: "硅谷银行在 2023 年 3 月遭遇约 400 亿美元的挤兑，随后被接管。",
+      url: "https://oig.federalreserve.gov/reports/board-material-loss-review-silicon-valley-bank-sep2023.htm" }
   },
   "snow-beyond-the-hill": {
-    title: "雪停之前的晚餐",
-    brief: "一场大雪让久未见面的家人困在老屋。今晚，谁先开口说出那句迟到多年的话？",
-    rules: [
-      "让两个人带着不同的离家计划走进同一间厨房。",
-      "借一道菜或一本旧食谱，让观众选择直接开口，还是先把饭做好。",
-      "用餐桌上一处细微变化，表现两个人对明天的打算。"
-    ]
+    title: "养老基金亏损", brief: "父亲的基金亏了三成，家里急需的住院费怎么办？",
+    rules: ["一张对账单被家人发现。","先问父亲，或先找当年的销售。","一家人怎么付眼前的账？"],
+    news: { publisher: "挪威央行投资管理局", date: "2023-01-31",
+      fact: "挪威政府全球养老基金公布的 2022 年收益率为 −14.1%。",
+      url: "https://www.nbim.no/en/news-and-insights/the-press/press-releases/2023/negative-returns-in-a-challenging-year" }
   },
   "spring-repair-station": {
-    title: "机器的最后一天",
-    brief: "即将被回收的机器，悄悄学会了一件从没人教过它的事。你会为它改变计划吗？",
-    rules: [
-      "用一个重复的小动作，展示机器在工作之外的秘密。",
-      "收运车抵达前，让观众决定保住机器，还是保住它照料的东西。",
-      "让那个小动作在新环境里再次出现，展示选择留下的影响。"
-    ]
+    title: "炒股程序失控", brief: "程序突然疯狂下单。关掉系统，还是让它自己纠错？",
+    rules: ["账户出现意外卖单。","立刻停机，或等待自动纠错。","找出错误指令，算清损失。"],
+    news: { publisher: "美国证监会", date: "2013-10-16",
+      fact: "2012 年，骑士资本的自动交易系统发出数百万笔错误订单，亏损超过 4.6 亿美元。",
+      url: "https://www.sec.gov/newsroom/press-releases/2013-222" }
   }
 };
 const films = seriesCatalog.map(({title: seriesTitle, ...film}) => ({
-  ...film, seriesTitle, topic: topics[film.id], title: topics[film.id].title
+  ...film, seriesTitle, teaser:film.synopsis, topic: topics[film.id], title: topics[film.id].title
 }));
 
 const studioOutlines = {
   "ninth-window": {
-    opening: "熄灯的公寓", choice: "窗后的灯光", prompt: "灯又亮了，孟宜要先去哪里？",
-    paths: [["去敲第九扇窗的门", "空屋的投影", "孟宜发现一台定时放映机，胶片拍的是小时候的自己。"],
-      ["查看楼管的值班簿", "第十一年", "十一年前的最后一行写着她今天搬回来的日期。"]]
+    opening: "新房撞上老业主", choice: "第三份合同", prompt: "孟宜先核对哪一份记录？",
+    paths: [["查物业登记簿","同一把钥匙","登记簿里有三名买家，每人都交过一笔首付。"],
+      ["核对收款账户","三份合同","三份合同指向同一个收款人，三家人决定一起报案。"]]
   },
   "long-day-observatory": {
-    opening: "明天的日志", choice: "最后一面镜子", prompt: "撤站倒计时开始，许望该听谁的指令？",
-    paths: [["按日志保留镜子", "穿过极夜的光", "最后一束反光指向冰原深处，许望找到了失联的前哨站。"],
-      ["按计划收起镜子", "昨日的署名", "阵列停机前，许望把那句警告发给了昨天的自己。"]]
+    opening: "矿场断电", choice: "两张电费单", prompt: "先核对电表还是查预付款？",
+    paths: [["核对电表","空转的账单","矿机早停了，账单却还在跑。许望拿着读数找回了多扣的费用。"],
+      ["追查预付款","钱没交到电站","公司拿预付款补了旧债，客户排队登记退款。"]]
   },
   "borrowed-wind": {
-    opening: "一条红围巾", choice: "地图上的岔路", prompt: "两张地图指向相反的方向，宋原听谁的？",
-    paths: [["沿旧地图继续走", "消失的站台", "废弃站台的长凳下，宋原找到一张写着邻居名字的车票。"],
-      ["跟着同行人转弯", "风里的路标", "两人把围巾系在新站牌上，等到了迟来多年的班车。"]]
+    opening: "半路涨价", choice: "还送不送", prompt: "货已经装车，宋原还送吗？",
+    paths: [["照原价跑完","倒贴三百","客户准时签收，宋原自己补了三百元油钱。"],
+      ["找货主重谈","拼车分摊","货主联系上另一批发货人，两单拼车补上了油费。"]]
   },
   "paper-moon": {
-    opening: "屋顶的月亮", choice: "对岸亮起的灯", prompt: "河对岸的纸灯闪了三次，老灯匠要怎么回应？",
-    paths: [["提灯过桥", "桥上的重逢", "桥中央，两弯纸月亮合成了一个圆。女儿提着灯，正朝他走来。"],
-      ["留在屋顶回信号", "回家的灯语", "老灯匠也闪了三次灯。沿河的屋顶一盏盏亮起，照出了回家的路。"]]
+    opening: "头像卖光了", choice: "谁收了钱", prompt: "买家该先找画师还是查收款记录？",
+    paths: [["去灯铺找画师","一张旧画稿","老灯匠拿出原稿。他只卖过一盏灯，从没卖过头像。"],
+      ["追查销售款","空掉的钱包","销售款全进了运营方的钱包，买家把转账记录交给了警方。"]]
   },
   "dune-post-office": {
-    opening: "今天的邮戳", choice: "风沙前的返件", prompt: "风沙即将封路，阿禾先去哪里？",
-    paths: [["沿旧路追查邮戳", "沙下的信箱", "邮局旧址只剩一个信箱，里面的回信都写给同一个人。"],
-      ["回分局查投递簿", "最后一班邮车", "阿禾认出老邮差的签名，赶在封路前拦下了那辆邮车。"]]
+    opening: "货款到账", choice: "少了一千", prompt: "这张订单怎么结？",
+    paths: [["要求补足美元","补上一千","买家又付了一千美元，驿站老板这才交货。"],
+      ["照原币数交货","卖家承担差价","老板按币数收款，兑换后少了一千美元，白跑了这趟。"]]
   },
   "silent-bronze-bell": {
-    opening: "未响的铜铃", choice: "清晨的门闩", prompt: "客栈还没开门，守夜人先查哪条线索？",
-    paths: [["检查铜铃里的棉絮", "消失的铃舌", "铜铃里藏着一张房契，落款的人就在三名住客当中。"],
-      ["沿脚印走到后院", "第四位住客", "后院柴房里摆着一碗热粥，守夜人终于见到了第四位住客。"]]
+    opening: "钱庄门前", choice: "最后一箱现银", prompt: "亲戚来敲后门，掌柜怎么分银子？",
+    paths: [["按队伍顺序兑","大户取空银箱","排头的大户拿走最后一箱银子，小储户只能等明天。"],
+      ["先兑小额银票","最小的银票","伙计们都领到了工钱，亲戚攥着大额银票坐到了天黑。"]]
   },
   "snow-beyond-the-hill": {
-    opening: "大雪封山", choice: "食谱的最后一页", prompt: "父亲把食谱推到陈霜面前，她会怎么做？",
-    paths: [["一起做那道菜", "两碗热汤", "父亲尝了一口汤，把空了很久的那把椅子挪到了女儿身旁。"],
-      ["读出页边的小字", "雪停以后", "母亲把父女俩爱吃的菜写在了一起。陈霜决定再留一个周末。"]]
+    opening: "食谱里的账单", choice: "住院费缺口", prompt: "陈霜发现亏损，先找谁谈？",
+    paths: [["和父亲算账","一家人的账本","父亲把账本交给陈霜，兄妹俩先凑齐了住院费。"],
+      ["找当年的销售","一段旧录音","销售承诺保本的录音还在。陈霜提交投诉，先用积蓄垫了医药费。"]]
   },
   "spring-repair-station": {
-    opening: "报废清单", choice: "收运车到了", prompt: "嫩芽刚钻出泥土，苏岚能为机器人做什么？",
-    paths: [["提交新的维修计划", "温室园丁", "机器人通过了养护测试，成了温室里的第一名机械园丁。"],
-      ["把花盆送上收运车", "下一站春天", "机器人把种子分给了同车的伙伴，旧仓库里开出了第一朵花。"]]
+    opening: "异常卖单", choice: "停机按钮", prompt: "卖单还在跳，苏岚要等程序自动纠错吗？",
+    paths: [["立刻停机","最后一笔错单","苏岚切断系统。旧程序重复下单，损失停在了两万元。"],
+      ["等自动纠错","翻倍的损失","修复指令又触发了旧程序。系统彻底停下时，已经亏了四万元。"]]
   }
 };
 
@@ -537,7 +512,7 @@ function studioProject(film) {
   };
   if (film.id === "paper-moon") story.choice.writer = "self";
   return {
-    ...film, preproduction: true, story, assets: {sample:{...trainAssets.opening,title:"演示素材 · 零点来电"}}, comments: [],
+    ...film, preproduction: true, story, assets: {sample:{...trainAssets.opening,title:"演示素材 · 老板的转账"}}, comments: [],
     suggestions: [{ label: "突出结局线索", prompt: `${choice}，你会选择哪条路？`, labels: paths.map(([label]) => label) }]
   };
 }

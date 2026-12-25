@@ -183,6 +183,7 @@ function renderVoting(root,view,state){
       const summary=[ideas&&ideas+" 个提案",clips&&clips+" 场选片"].filter(Boolean).join(" · ");
       return `<a class="vote-story" ${routeLink("vote-detail",film)}><div class="vote-art"><img src="${film.cover}" alt="">
         <div><h2>${film.title}</h2><span>$${demoMarkets[film.id].symbol}</span></div></div>
+        ${seriesLine(film)}
         <div class="vote-story-footer"><div><strong>${summary||"暂无投票"}</strong></div>
         <span>${walletIsConnected()&&voted?"已投 "+voted+"/"+items.length:""}${icon("right")}</span></div></a>`;
     }).join("")||"暂无投票"}</div>`;
@@ -233,8 +234,8 @@ function historyExamples(host,filter){
   if(!samples&&!supports.length)return;
   host.insertAdjacentHTML("beforeend",`<section class="sf-stack sf-voting">
     ${supports.length?`<h3>我的剧集支持</h3>${detailRows(supports.map(t=>[demoMarkets[t.id].symbol+" · "+htmlText(seriesRecordName(t.id,t.name)),tokenNumber(t.n)+" 枚"]))}`:""}
-    ${samples?`<details><summary>《末班之后》 · 分支与选片结果示例</summary>
-      ${detailRows([["跟随检票员 · 单候选","3 票 · 上线"],["走进地下通道","8 比 5 · 独立上线"],["车窗倒影 / 旧照片 / 车厢广播","42 / 35 / 23 · 车窗倒影当选"],["最高票并列","暂缓，保留原片"],["无人投票","暂缓"]])}</details>`:""}</section>`);
+    ${samples?`<details><summary>《最后一笔提现》 · 分支与选片结果示例</summary>
+      ${detailRows([["核对收款账户 · 单候选","3 票 · 上线"],["采访未收到退款的客户","8 比 5 · 独立上线"],["站台交接 / 匿名电话 / 车窗里的证人","42 / 35 / 23 · 站台交接当选"],["最高票并列","暂缓，保留原片"],["无人投票","暂缓"]])}</details>`:""}</section>`);
 }
 function renderVoteHistory(host, states, filter) {
   const connected = walletIsConnected();

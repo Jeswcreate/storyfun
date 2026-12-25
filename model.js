@@ -72,32 +72,31 @@ function watchGate(state,resume){
     <p>持有本命题剧币的购入本金满 5 美元，即可观看同一命题下的所有剧集。费用不计入，观看不扣币，市价涨跌不影响资格。</p>
     <a class="button primary" ${storySectionLink(f,"trade")}>${isPresale(f)?"查看预售":"前往交易区"}</a></div>`);
 }
-const editionTitles=["末班之后","失踪乘客簿","请别挂断"];
-const editionInfo=["林澄收到失踪弟弟的语音，一列没有编号的地铁正驶进站台。","检票员的值班簿里多了一名乘客，唯一的线索在车票背面。","电话那头的人说自己看见了一切，可站台上只有她的倒影。"];
+const editionTitles=[films[0].seriesTitle,...trainSpinOffs.map(s=>s.title)];
+const editionInfo=[films[0].teaser,...trainSpinOffs.map(s=>s.teaser)];
 function editionNames(film){return film.id===trainId?editionTitles:[film.seriesTitle||"原版"];}
-// 旧记录用展示名保存支持对象。仅在读取时转换，保留原订单与分配快照。
+// 旧记录用展示名保存支持对象。只更新界面上的片名，原订单和分配快照不变。
+const previousSeriesNames = {
+  "after-last-train": ["末班之后","失踪乘客簿","请别挂断"],
+  "fog-harbor": ["雾港信号"],
+  "sunday-lost-and-found": ["周日寄存处"],
+  "ninth-window": ["第九扇窗"],
+  "long-day-observatory": ["长昼观测站"],
+  "borrowed-wind": ["借风的人"],
+  "paper-moon": ["纸月亮"],
+  "dune-post-office": ["沙海邮局"],
+  "silent-bronze-bell": ["铜铃未响"],
+  "snow-beyond-the-hill": ["山那边还在下雪"],
+  "spring-repair-station": ["春日维修站"]
+};
 function seriesRecordName(id,name){
   const film=films.find(f=>f.id===id);
+  if(!film)return name;
   const old=id===trainId?["平行时空版","检票员版","悬疑原版"]:["原版"];
-  return film&&editionNames(film)[old.indexOf(name)]||name;
+  const slot=Math.max(old.indexOf(name),previousSeriesNames[id]?.indexOf(name)??-1);
+  return editionNames(film)[slot]||name;
 }
 function editionName(state){return editionNames(state.film)[state.edition||0];}
-function editionStory(film,i){
-  const story=structuredClone(film.story);
-  if(!i)return story;
-  if(i===1){
-    Object.assign(story.opening,{title:"检票员的日志",asset:"logbook"});
-    story["train-choice"].title="车窗倒影";
-    Object.assign(story.choice,{title:"遗失的车票",asset:"light",prompt:"检票员留下了两个线索，你决定先看哪里？",options:[{label:"查值班记录",target:"office-choice"},{label:"走进末班车",target:"train-choice"}]});
-    story["train-choice"].options[1]={label:"拨打车票背面的电话",target:"d"};
-    story["office-choice"].options[1]={label:"查看停运名单",target:"c"};
-  }else{
-    story.opening={title:"未挂断的电话",asset:"call"};
-    story.choice={title:"最后的目击者",asset:"reflection",prompt:"站台上只剩一盏灯。该相信谁？",options:[{label:"追上倒影",target:"a"},{label:"去值班室找证据",target:"b"}]};
-    for(const id of ["train-choice","office-choice","c","d"])delete story[id];
-  }
-  return story;
-}
 function selectEdition(film,index){
   const state=editions.get(film.id)[index];
   if(!state)return;
@@ -109,7 +108,7 @@ function editionPicker(state){
   const {film,edition}=state;
   if(!film.topic)return "";
   const tabs=film.id===trainId ? `<div class="sf-tabs" aria-label="选择同题剧集">${editionTitles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
-  return `${topicRules(film)}<section class="sf-editions">${tabs}<p>${htmlText(film.id===trainId?editionInfo[edition]:film.teaser)}</p></section>`;
+  return `${topicRules(film,{includeNews:true})}<section class="sf-editions">${tabs}<p>${htmlText(film.id===trainId?editionInfo[edition]:film.teaser)}</p></section>`;
 }
 function mountEdition(state){
   const el=main.querySelector(".crew-toolbar");
