@@ -39,6 +39,18 @@ function renderTokenMarket(film) {
     </div>`;
 }
 
+function catalogShortcut(film,featured=false) {
+  if (film.localProject) return "";
+  if (isPresale(film)) {
+    const label = {announced:"定档详情",presale:"参与预售",refund:"退款详情"}[saleStage(film)];
+    return `<a class="catalog-shortcut" ${storySectionLink(film,"trade")}>${label}${icon("right")}</a>`;
+  }
+  if (!routes.has(routeHash("player",film))) return "";
+  const resume = latestEpisode(film).progress.started;
+  const action = resume ? "继续观看" : "开始观看";
+  return `<button type="button" class="${featured?"button primary featured-link":"catalog-shortcut"}" data-quick-play="${film.id}" aria-label="${action}，${htmlText(film.title)}">${icon("play")}${action}</button>`;
+}
+
 function renderFeaturedFilm(film) {
   return `
     <section class="feature featured-film" aria-labelledby="featured-title">
@@ -49,7 +61,8 @@ function renderFeaturedFilm(film) {
         ${renderTokenMarket(film)}
         <p class="featured-teaser">${film.teaser}</p>
         <div class="featured-actions">
-          <a class="button primary featured-link" ${routeLink("watch-detail", film)}>查看剧集${icon("right")}</a>
+          ${catalogShortcut(film,true)}
+          <a class="button outline featured-link" ${routeLink("watch-detail", film)}>剧集详情</a>
         </div>
       </div>
     </section>`;
@@ -58,23 +71,29 @@ function renderFeaturedFilm(film) {
 function renderFilmCard(film, state) {
   const title = htmlText(film.title);
   const local = film.localProject;
-  const teaser = local ? film.synopsis.slice(0, 60) + (film.synopsis.length > 60 ? "…" : "") : film.teaser;
+  const teaser = local ? film.synopsis.slice(0, 60) + (film.synopsis.length > 60 ? "…" : "") : "";
   const market = local ? `<span class="token-symbol">$${htmlText(demoMarkets[film.id].symbol)}</span>` : renderTokenMarket(film);
   let meta;
-  if(isPresale(film))meta="统一预售价 · $0.01";
+  if (saleStage(film)==="refund") meta="本金和创作费已退回";
+  else if (isPresale(film)) meta="统一预售价 "+cashAmount(salePrice(film))+" / 枚";
   else if (local) {
     meta = `${publishedExtras(state).length} 个已发布节点`;
   } else if (film.id === "ninth-window") {
     meta = `剧情路线 · 已解锁 ${ninthWindowRoute.progress.watched.length} / ${storyEndingIds(ninthWindowRoute.story).length} 个结局`;
   } else if (state && !film.preproduction) {
-    meta = `<span>1 集 · ${mediaTime(episodeDuration(film, state.saved))}</span>
-      <span>已解锁 ${state.watched.length} / ${storyEndingIds(state.saved).length} 个结局</span>`;
+    const list = editions.get(film.id);
+    const format = list.length > 1 ? list.length + " 个版本" : "1 集 · " + mediaTime(episodeDuration(film, state.saved));
+    const watched = list.reduce((n, item) => n + item.watched.length, 0);
+    const total = list.reduce((n, item) => n + storyEndingIds(item.saved).length, 0);
+    meta = `<span>${format}</span><span>已解锁 ${watched} / ${total} 个结局</span>`;
   } else {
     meta = state && hasPublicNodes(state) ? "社区共创" : "封面预览";
   }
   return `
     <article class="catalog-card film-card">
-      <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="lazy" decoding="async"></div>
+      <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="lazy" decoding="async">
+        ${local?"":`<span class="market-badge" data-stage="${saleStage(film)}">${phaseNames[saleStage(film)]}</span>`}
+      </div>
       <div class="catalog-copy">
         <div class="film-heading">
           <h3><a class="card-open" ${routeLink("watch-detail", film)} aria-label="查看剧集，${title}">${title}</a></h3>
@@ -83,21 +102,45 @@ function renderFilmCard(film, state) {
         </div>
         ${market}
         ${teaser ? `<p>${htmlText(teaser)}</p>` : ""}
-        <div class="catalog-meta">${meta}</div>
+        <div class="catalog-meta">${meta}${catalogShortcut(film)}</div>
       </div>
     </article>`;
 }
 
 function renderWatchList(main, films, filmStates) {
-  const featured = films.find((film) => film.id === "after-last-train");
+  const featured = films.find((film) => film.id === trainId);
+  const stages = {all:"全部", announced:phaseNames.announced, presale:phaseNames.presale, open:phaseNames.open, refund:phaseNames.refund};
+  const filters = `<div class="release-filters" role="group" aria-label="按发行阶段筛选剧集">
+    ${Object.entries(stages).map(([key, name]) =>
+      `<button type="button" data-stage-filter="${key}" aria-pressed="${key==="all"}">${name}</button>`).join("")}
+  </div>`;
   renderCatalog(main, {
     heading: "剧集列表",
     count: films.length + " 部作品 · 模拟行情",
-    layout: "film-grid",
+    layout: "film-grid", filters,
     featured: featured ? renderFeaturedFilm(featured) : "",
     cards: films.map((film) => renderFilmCard(film, filmStates.get(film.id))),
     footer: "原创互动短片"
   });
+  for (const b of main.querySelectorAll("[data-quick-play]")) {
+    b.onclick=()=>playEpisode(latestEpisode(filmStates.get(b.dataset.quickPlay).film));
+  }
+  const buttons = main.querySelectorAll("[data-stage-filter]");
+  const rows = main.querySelectorAll(".film-grid > li");
+  function filterList(key) {
+    let count = 0;
+    for (const b of buttons) b.setAttribute("aria-pressed",String(key===b.dataset.stageFilter));
+    rows.forEach((row, index)=>{
+      row.hidden = key!=="all" && (films[index].localProject || saleStage(films[index])!==key);
+      if (!row.hidden) count++;
+    });
+    main.querySelector(".catalog-entries .section-meta").textContent = count + " 部作品 · 模拟行情";
+  }
+  if (history.state?.filmStage in stages) filterList(history.state.filmStage);
+  for (const b of buttons) b.onclick=()=>{
+    filterList(b.dataset.stageFilter);
+    history.replaceState({...history.state, filmStage:b.dataset.stageFilter},"");
+  };
 }
 
 function renderStudioList(main, films, filmStates) {
@@ -139,7 +182,7 @@ function renderStudioList(main, films, filmStates) {
             <div class="catalog-meta">
               ${access.canEdit ? `<span>${icon("branch")}${Object.keys(state.draft).length} 个节点 · ${storyEndingIds(state.saved).length} 个结局</span>
                 ${film.localProject || film.preproduction ? `<span>${stage}</span>` : ""}
-                ${edited ? `<span class="project-status pending">${icon("film")}有待保存的更改</span>` : ""}` : `<span>${htmlText(film.genre)}</span>`}
+                ${edited ? `<span class="project-status pending">${icon("film")}有待保存的更改</span>` : ""}` : ""}
               ${status.note ? `<span class="participation-note">${status.note}</span>` : ""}
             </div>
             ${renderProjectEarnings(film, state, access)}
@@ -162,37 +205,39 @@ function renderStudioList(main, films, filmStates) {
   const rows = main.querySelectorAll(".project-list > li");
   function applyFilter(key) {
     filter.value = key;
+    history.replaceState({...history.state, projectFilter:key},"");
     for (const tab of buttons) tab.setAttribute("aria-pressed", String(tab.dataset.projectFilter === key));
     rows.forEach((row, index) => { row.hidden = key !== "all" && projects[index].status.group !== key; });
     main.querySelector(".catalog-entries .section-meta").textContent = counts[key] + " 个项目";
   }
   for (const button of buttons) button.onclick = () => applyFilter(button.dataset.projectFilter);
   filter.onchange = () => applyFilter(filter.value);
+  if (counts[history.state?.projectFilter]) applyFilter(history.state.projectFilter);
 }
 
-function renderProjectEarnings(film, state, { symbol, balance }) {
+function renderProjectEarnings(film, state, { balance, canEdit }) {
   if (balance === null) return "";
   const nodes=editions.get(film.id).flatMap(item=>walletStoryNodes(film.id,item).map(row=>({
-    ...row,title:(film.id===trainId?editionName(item)+" · ":"")+(item.edition===1&&row.id==="train-choice"?"车窗倒影":row.title)
+    ...row,edition:item.edition,title:(film.id===trainId?editionName(item)+" · ":"")+(item.edition===1&&row.id==="train-choice"?"车窗倒影":row.title)
   })));
   if (!nodes.length) return "";
   const total = nodes.reduce((sum, { income }) => sum + income, 0);
   return `
-    <div class="project-earnings">
-      <div class="project-earnings-header">
-        <h3>我的节点</h3>
-        <span>累计收入 <strong>${money(total)}</strong></span>
-      </div>
-      <dl>${nodes.map(({ title, income, isDraft, plays }) => `
+    <details class="project-earnings">
+      <summary class="project-earnings-header">
+        <span>我的节点 · ${nodes.length} ${icon("right")}</span>
+        <span>累计收入 <strong>${total?money(total):"正在统计"}</strong></span>
+      </summary>
+      <dl>${nodes.map(({ id, edition, title, income, isDraft, plays }) => `
         <div>
-          <dt>${htmlText(title)}${isDraft ? '<span class="project-node-draft">草稿</span>' : ""}</dt>
+          <dt>${canEdit?workNodeButton(film,edition,id,title):htmlText(title)}${isDraft ? '<span class="project-node-draft">草稿</span>' : ""}</dt>
           <dd>${income?money(income):"正在统计"}${plays.length ? "<small>新增播放待结算</small>" : ""}</dd>
         </div>`).join("")}</dl>
-    </div>`;
+    </details>`;
 }
 
-function renderProjectAccess({ symbol, balance, editMinimum, canEdit, early }, showStatus = true) {
-  if(early)return `<div class="project-access"><span class="project-token">$${symbol}</span><span>${canEdit?"首期剧组已获批":"开盘前仅获批首期剧组可制作"}</span></div>`;
+function renderProjectAccess({ symbol, balance, editMinimum, canEdit, early, stage }, showStatus = true) {
+  if(early)return `<div class="project-access"><span class="project-token">$${symbol}</span><span>${stage==="refund"?"未开盘，预售款已退回":stage==="announced"?"定档公示中":canEdit?"首期剧组已获批":"预售期仅获批首期剧组可制作"}</span></div>`;
   const status = balance === null ? "待连接钱包" : canEdit ? "持仓达标" : balance === 0 ? "未持仓" : "持仓不足";
   return `
     <div class="project-access">
@@ -213,8 +258,10 @@ function renderCatalog(main, { heading, count, layout, featured = "", filters = 
       ${studio?studioSectionTabs(false):featured}
       <section class="catalog-entries" aria-labelledby="catalog-heading">
         <div class="section-line">
-          <${headingTag} id="catalog-heading">${heading}</${headingTag}>
-          <span class="section-meta${selector ? " visually-hidden" : ""}" aria-live="polite">${count}</span>
+          <${headingTag} id="catalog-heading"${studio?' class="visually-hidden"':""}>${heading}</${headingTag}>
+          ${selector?'<label for="project-filter" class="project-filter-label">按参与状态筛选</label>':""}
+          <span class="section-meta${studio ? " visually-hidden" : ""}" aria-live="polite">${count}</span>
+          ${layout==="film-grid" ? `<a class="demo-entry" ${routeLink("release-demo")}>${icon("play")}发行演示</a>` : ""}
           ${selector}
         </div>
         ${filters}
@@ -228,7 +275,7 @@ function detailBar(listView, label, section) {
   return `
     <div class="detail-bar">
       <a class="text-button" ${routeLink(listView, null, true)}>${icon("left")}${label}</a>
-      <span class="section-meta">${section}</span>
+      <span class="visually-hidden">${section}</span>
     </div>`;
 }
 
@@ -251,7 +298,7 @@ function renderCoverDetail(main, film, studio) {
     <div class="actions">
       <button class="button primary" id="story-routes" type="button" aria-haspopup="dialog">${icon("branch")}剧情路线</button>
       <span class="section-meta">当前路线 · 7 个节点</span>
-    </div>` : "";
+    </div>${releaseLink(film)}` : releaseLink(film);
   main.innerHTML = `
     <div class="watch-page page">
       ${studio ? detailBar("studio-list", "返回项目列表", "项目详情") : detailBar("watch-list", "返回剧集列表", "剧集详情")}

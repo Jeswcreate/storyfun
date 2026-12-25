@@ -459,5 +459,5 @@ function projectEditAccess(film) {
   const connected = walletIsConnected();
   const early = isPresale(film);
   const canEdit = connected && (early ? saleFor(film)?.approved && saleFor(film).status === "presale" : balance >= editMinimum);
-  return { symbol, balance: connected ? balance : null, editMinimum, canEdit: !!canEdit, early };
+  return { symbol, balance: connected ? balance : null, editMinimum, canEdit: !!canEdit, early, stage:saleStage(film) };
 }

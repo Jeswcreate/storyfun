@@ -24,14 +24,14 @@ function showMissingJobs(group){
     <p>${crewOwner(group)?"你可以兼任四个岗位，也可以邀请其他成员分工。":"请联系剧组创建人安排分工。"}</p>
     <a class="button primary" href="#studio/crews/${group.id}" data-route>${crewOwner(group)?"管理剧组":"查看剧组"}</a></div>`);
 }
-function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePage),applicant,node}={}){
+function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePage),applicant,node,preferred}={}){
   if(!projectEditAccess(state.film).canEdit)return;
   const early=isPresale(state.film);
   const groups=collectCrews().map(entry=>entry.group).filter(g=>crewCanEnter(state,g));
-  const current=applicant?.id||currentCrew(state.team).id;
+  const current=preferred||applicant?.id||currentCrew(state.team).id;
   const permits=g=>!allowed.length||g.members.self.some(job=>allowed.includes(job));
   const selected=groups.find(g=>g.id===current&&permits(g))||groups.find(permits);
-  const target=node??(activePage.view==="production"?activePage.node:undefined);
+  const target=node??(activePage.view==="production"&&filmStates.get(activePage.film.id)===state?activePage.node:undefined);
   openSheet("选择剧组",`<div class="sf-stack hub-join">
     <div><h3>${htmlText(state.film.title)} · ${applicant?"申请新版本":editionName(state)}</h3>
       <p>${early?"预售期仅获批的首期剧组可以制作。":htmlText(reason)||"选择本次参与制作的剧组。可随时切换，原作品归属和分账不变。"}</p></div>
@@ -47,7 +47,10 @@ function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePag
   </div>`);
   sheet.scrollTop=0;
   const make=sheet.querySelector("#make-crew");
-  if(make)make.onclick=createCrewDialog;
+  if(make)make.onclick=()=>createCrewDialog(group=>{
+    showCrewRoles(state,{reason,allowed,done,applicant,node,preferred:group.id});
+    notify("剧组已创建");
+  });
   sheet.querySelector("#use-crew").onclick=()=>{
     const group=groups.find(g=>g.id===sheet.querySelector('[name="crew"]:checked')?.value);
     if(!group||!permits(group)||!crewCanEnter(state,group))return;
@@ -70,6 +73,7 @@ function publishedSplits(state,work=false,nodeId){
   });
   const film=state.film;
   openSheet(work?"作品与分账":"本集署名与分配表",`<div class="sf-stack">
+    ${train&&!work ? `<div class="sf-tabs" aria-label="选择署名版本">${editionTitles.map((title,i)=>`<button data-credit-edition="${i}" aria-pressed="${state.edition===i}">${title}</button>`).join("")}</div>` : ""}
     <h3>${htmlText(film.title)} · ${editionName(state)} · 第 1 集</h3>
     <p>每部节点片按公开比例单独结算。已提交的分配表不会随人员变动而改变。</p>
     ${versions.join("")}
@@ -77,6 +81,12 @@ function publishedSplits(state,work=false,nodeId){
     ${train&&state.edition===1?`<details open><summary>检票员版 ·《车窗倒影》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
     ${work?`<a class="button outline" href="#wallet" data-route>查看我的收入</a>`:""}
   </div>`);
+  for (const button of sheet.querySelectorAll("[data-credit-edition]")) {
+    button.onclick = () => {
+      publishedSplits(editions.get(film.id)[button.dataset.creditEdition]);
+      sheet.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+    };
+  }
 }
 function submissionNote(early){
   return early?"首期制作免提交费、保证金和锁仓投票，完整版本仍需平台审核。":"提交费永久销毁，保证金另行质押。由当前账户支付，金额待定，本次不扣币。同稿退修不重复收费，正常结束原额退还保证金，仅确认恶意才没收。";
@@ -158,7 +168,7 @@ function firstEditionReview(state){
     send.onclick=()=>{
       book.sales[film.id]={...sale,complete:true};
       persistModel();renderPage(activePage,false);
-      notify("完整版本已通过审核，开盘仍需票房达标");
+      notify("完整版本已通过审核并上架，等待到期核验");
     };
   };
 }

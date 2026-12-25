@@ -30,7 +30,7 @@ function showCrewGate(main, state) {
         ${renderProjectAccess(access)}
       </div>
     </section>
-    <section class="crew-blocked"><p>${balance === null ? "连接钱包，查看共创资格。" : access.early?"仅已获批首期剧组可在预售期进入制作。": `还差 ${tokenNumber(editMinimum - balance)} $${symbol} 即可参与共创。`}
+    <section class="crew-blocked"><p>${balance === null ? "连接钱包，查看共创资格。" : access.stage==="refund"?"本次发行已结束，暂未开放共创。":access.stage==="announced"?"预售尚未开始。":access.early?"预购订单暂不计入共创持仓。": `还差 ${tokenNumber(editMinimum - balance)} $${symbol} 即可参与共创。`}
       ${publicStory ? `观影看购入本金，选片看 ve 票权。两者均无需共创资格。` : ""}</p>
       <div class="actions">${balance === null ? '<button type="button" class="button primary" id="join-connect">连接钱包</button>' : buyTokenLink(film)}
       ${voteLink(state)}
@@ -345,12 +345,17 @@ function playExtra(state, id, preview = false) {
 
 function mountPublishedExtras(main, state) {
   const host = main.querySelector("[data-extras]");
-  const ids = publishedExtras(state);
-  if (!ids.length||!host||isPresale(state.film)) return;
+  if (!host || isPresale(state.film)) return;
+  const list = editions.get(state.film.id);
+  const extras = list.flatMap(item => publishedExtras(item).map(id => ({ item, id })));
+  if (!extras.length) return;
   host.innerHTML = `<section class="episodes"><div class="section-line compact"><h2>${state.film.localProject || state.film.preproduction ? "当选成片" : "共创番外"}</h2></div>
-    <div class="crew-extras">${ids.map((id) => {
-      const node = state.saved[id];
-      return `<button type="button" data-extra="${id}"><img src="${htmlText(state.film.assets[node.asset].poster)}" alt=""><span>${htmlText(node.title)}</span>${icon("play")}</button>`;
+    <div class="crew-extras">${extras.map(({ item, id }) => {
+      const node = item.saved[id];
+      const title = (list.length > 1 ? editionName(item) + " · " : "") + node.title;
+      return `<button type="button" data-extra="${id}" data-extra-edition="${item.edition}"><img src="${htmlText(state.film.assets[node.asset].poster)}" alt=""><span>${htmlText(title)}</span>${icon("play")}</button>`;
     }).join("")}</div></section>`;
-  for (const button of host.querySelectorAll("[data-extra]")) button.onclick = () => playExtra(state, button.dataset.extra);
+  for (const button of host.querySelectorAll("[data-extra]")) {
+    button.onclick = () => playExtra(list[button.dataset.extraEdition], button.dataset.extra);
+  }
 }

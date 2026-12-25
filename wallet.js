@@ -89,26 +89,48 @@ function renderWalletStoryNodes(){
         </details>
         ${detailRows([["沿用 10 / 30 分钟","−$24,000"],["新片可分","$48,000"],["本片有效播放","500 / 2,000"],["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
         ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}
+      <div class="node-actions">
+      ${projectEditAccess(film).canEdit?workNodeButton(film,state.edition,row.id,"进入节点画布"):""}
       ${assigned?.members.self?`<a class="text-button" data-route href="#studio/crews/${assigned.id}">查看所属剧组 ${icon("right")}</a>`:""}
-      <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属项目 ${icon("right")}</a>
+      <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属项目 ${icon("right")}</a></div>
     </details>`;
   }));
   return `<div class="sf-stack"><p>现金收入来自共创池已释放的创作费和交易手续费的 70%。点击作品查看结算。</p>${rows.join("")||"暂无参与的节点"}</div>`;
 }
+function walletOrder(o) {
+  const f = films.find(item=>item.id===o.id);
+  if (!f) return "";
+  const sell = o.side==="sell";
+  const status = o.side ? (sell?"卖出":"买入") : {held:"托管中",refund:"已退款",issued:"已交付"}[o.status];
+  const total = cashAmount(roundTo(o.amount+(sell?-o.fee:o.fee)));
+  const amountLabel = o.side ? (sell?"实收":"实付") : {held:"合计托管",refund:"原路退回",issued:"实付"}[o.status];
+  const unitsLabel = o.side ? status+"数量" : {held:"开盘后交付",refund:"未交付",issued:"已交付"}[o.status];
+  return `<details class="sf-box">
+    <summary>${htmlText(f.title)} · ${status} · ${total}</summary>
+    <p>${new Date(o.time).toLocaleString("zh-CN")}</p>
+    ${detailRows([[o.side?"成交额":"购币本金",cashAmount(o.amount)],[o.side?"手续费 · 1%":"创作费 · 20%",cashAmount(o.fee)],
+      [amountLabel,total],[unitsLabel,tokenNumber(o.quantity,10)+" $"+demoMarkets[f.id].symbol]])}
+    ${o.status==="held"?"<p>款项已托管，暂未计入持仓。到期未能开盘，本金和创作费全额原路退回。</p>":""}
+    ${releaseLink(f)}
+  </details>`;
+}
+
 function walletOrders(){
-  return `<div class="sf-stack"><h3>订单与资金记录</h3>${[...book.orders].reverse().map(o=>{
-    const f=films.find(x=>x.id===o.id);
-    return `<details class="sf-box"><summary>${htmlText(f.title)} · ${o.side?o.side==="buy"?"买入":"卖出":({held:"预售托管",refund:"已退款",issued:"已交付"})[o.status]} · ${money(o.amount)}</summary>
-      ${detailRows([["剧币数量",tokenNumber(o.quantity)],[o.side?"手续费 · 1%":"创作费 · 20%","$"+tokenNumber(o.fee,10)],[o.side==="sell"?"实收":o.status==="refund"?"原路退回":"合计支付","$"+tokenNumber(o.side==="sell"?o.amount-o.fee:o.amount+o.fee,10)]])}</details>`;
-  }).join("")||"<p>暂无订单</p>"}
-  <h3>版本分配记录</h3><p>逐笔记录创作者的手续费份额。共创池释放节奏待定，未释放的创作费不计入应收。</p>${[...book.receipts].reverse().map(row=>`<details class="sf-box"><summary>${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
-    ${detailRows(row.versions.map(x=>[x.name,x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · $"+tokenNumber(x.pct*row.amount,10)]))}</details>`).join("")||"<p>暂无新分配</p>"}
-  <p>已领取 AI 制作额度 ${book.credits.length} 次 · 仅用于制作，不可提现。</p></div>`;
+  const orders=[...book.orders].reverse(),pre=orders.filter(o=>!o.side),open=orders.filter(o=>o.side);
+  const receipts=[...book.receipts].reverse();
+  const activity=[
+    pre.length?`<h3>预售订单</h3>${pre.map(walletOrder).join("")}`:"",
+    open.length?`<h3>开盘交易</h3>${open.map(walletOrder).join("")}`:"",
+    receipts.length?`<h3>版本分配记录</h3><p>按成交记录创作者手续费份额，未释放的创作费不计入应收。</p>${receipts.map(row=>`<details class="sf-box"><summary>${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
+    ${detailRows(row.versions.map(x=>[x.name,x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · $"+tokenNumber(x.pct*row.amount,10)]))}</details>`).join("")}`:"",
+    book.credits.length?`<p>已领取 AI 制作额度 ${book.credits.length} 次 · 仅用于制作，不可提现。</p>`:""
+  ].join("");
+  return `<div class="sf-stack">${activity||`<p>暂无订单与分配记录</p><a class="text-button" ${routeLink("watch-list")}>浏览剧集 ${icon("right")}</a>`}</div>`;
 }
 function assetDetail(f){
   const a=account(f);
   openSheet(f.title+" · 持仓",`<div class="sf-stack">
-    ${detailRows([["可用",tokenNumber(available(f))],["ve 锁仓",tokenNumber(a.locked)],["提交保证金",tokenNumber(a.bond)],["共创持仓",tokenNumber(a.units)],["剩余本金",a.cost===null?"待核对":money(a.cost)]])}
+    ${detailRows([["持仓",tokenNumber(a.units)],available(f)!==a.units&&["可用",tokenNumber(available(f))],a.locked&&["ve 锁仓",tokenNumber(a.locked)],a.bond&&["提交保证金",tokenNumber(a.bond)]].filter(Boolean))}
     <p>${gateMessage(f)}</p>
     <details><summary>市价下跌会影响观影吗？</summary><p>单笔算例 · 以 $0.01 买入 500 枚，持仓本金为 $5。即使市价跌至 $0.005，市值变为 $2.50，观影资格仍然有效。卖出 100 枚后本金剩 $4，下次核验时需补足。</p></details>
     ${!isPresale(f)&&!f.localProject?'<button class="button outline" id="lock-ve">管理 ve 锁仓</button>':""}
@@ -133,6 +155,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
   }
 
   const { assets, totalUsd } = walletPortfolio();
+  const held = orderTotals(book.orders.filter(o=>o.status==="held"));
   main.innerHTML = `
     <div class="page wallet-page">
       ${heading}
@@ -140,6 +163,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
         <div>
           <h2>总资产折合</h2>
           <strong class="wallet-total">${usdFormatter.format(totalUsd)}</strong>
+          <p>可用余额 ${cashAmount(book.cash)}${held.amount ? ` · 另有 ${cashAmount(held.amount+held.fee)} 预售托管中` : ""}</p>
           <p>演示钱包 <span class="wallet-address" title="${demoWallet.address}">${demoWallet.address.slice(0, 6)}…${demoWallet.address.slice(-4)}</span></p>
         </div>
         <button class="button outline" id="wallet-disconnect" type="button">断开钱包</button>
@@ -179,6 +203,12 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
     panel: main.querySelector("#" + id)
   }));
   function showTab(index) {
+    const hash = index === 2 ? "#wallet/orders" : "#wallet";
+    if (hash !== activePage.hash) {
+      history.replaceState(history.state,"",hash);
+      activePage = resolveRoute(hash);
+    }
+    history.replaceState({...history.state,walletTab:index},"");
     tabs.forEach(({ button, panel }, tabIndex) => {
       const selected = tabIndex === index;
       button.setAttribute("aria-selected", String(selected));
@@ -186,6 +216,8 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
       panel.hidden = !selected;
     });
   }
+  if (activePage.orders) showTab(2);
+  else if(history.state?.walletTab===1)showTab(1);
   tabs.forEach(({ button }, index) => {
     button.onclick = () => showTab(index);
     button.onkeydown = (event) => {

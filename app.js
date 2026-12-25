@@ -11,6 +11,7 @@ const createStoryButton = document.querySelector("#create-story");
 const createStoryOptions = document.querySelector("#create-story-options");
 const pages = {
   "watch-list": { title: "剧集列表" },
+  "release-demo": { title: "发行演示 · 潮汐来信", hash: "#watch/release-demo" },
   "watch-detail": { title: "剧集详情" },
   "vote-list": { title: "分支视频投票", vote: true, hash: "#vote" },
   "vote-all": { title: "全部剧集投票", vote: true, hash: "#vote/all" },
@@ -59,7 +60,6 @@ function buildFilmState(film,edition=0) {
   }
   const plays = readLocal(storage.plays, {});
   const progress=restoreRouteProgress(edition ? {...film,id:"edition"+edition} : film,saved,storage,plays);
-  progress.started=!!readLocal(storage.route,null);
   const draft=oldDraft ? (edition ? oldDraft : restoreStory(film,oldDraft)) : structuredClone(saved);
   const state={
     film, edition, storage, saved, draft, draftBase:structuredClone(draft),
@@ -100,6 +100,7 @@ function storySectionLink(film, section) {
 }
 
 function resolveRoute(hash) {
+  if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
   if (routes.has(hash)) return routes.get(hash);
   const crew = /^#studio\/crews\/([a-z0-9-]+)$/.exec(hash);
   if(crew)return {view:"crew-detail",title:"剧组详情",studio:true,crewId:crew[1],hash};
@@ -145,12 +146,16 @@ function pageFromHash() {
   return page ?? routes.get(location.hash.startsWith("#studio/") ? "#studio" : "#watch");
 }
 
+function workNodeButton(film,edition,node,label) {
+  return `<button type="button" class="text-button work-node" data-work-film="${film.id}" data-work-edition="${edition}" data-work-node="${htmlText(node)}">${htmlText(label)}${icon("right")}</button>`;
+}
+
 function productionHash(film, node) {
   return routeHash("studio-detail", film) + "/node/" + node;
 }
 
 function focusStorySection(page) {
-  const target = page.section === "trade" && main.querySelector(".token-quote");
+  const target = page.section === "trade" && main.querySelector(".release, .token-quote");
   if (!target || target.hidden) return;
   target.tabIndex = -1;
   target.focus({ preventScroll: true });
@@ -160,7 +165,7 @@ function focusStorySection(page) {
 function navigate(page, back = false, initialNode) {
   if (page.hash === activePage.hash) {
     if(sheet.open)sheet.close();
-    if (initialNode) renderPage(page, true, initialNode);
+    if (initialNode || page.edition !== activePage.edition) renderPage(page, true, initialNode);
     else if (page.section) focusStorySection(page);
     else main.focus({ preventScroll: true });
     return;
@@ -187,7 +192,9 @@ function renderPage(page, focus = true, initialNode) {
   viewCleanup = undefined;
   const { view, film } = page;
   if(page.vote||film)for(const list of editions.values())for(const item of list)closeExpiredRounds(item);
-  const state = film && filmStates.get(film.id);
+  const state = film && (view === "player" || view === "watch-detail"
+    ? editions.get(film.id)?.[page.edition] ?? latestEpisode(film)
+    : filmStates.get(film.id));
   document.title = [film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
   homeNav.removeAttribute("aria-current");
   storiesNav.removeAttribute("aria-current");
@@ -204,6 +211,8 @@ function renderPage(page, focus = true, initialNode) {
   }
   if (state && page.studio && !projectEditAccess(film).canEdit) {
     showCrewGate(main, state);
+  } else if (view === "release-demo") {
+    renderReleaseDemo(main);
   } else if (view === "holdings") {
     renderHoldings(main, { filmStates, onConnect: showWalletConnect, onDisconnect: () => changeWallet(false) });
   } else if (view === "project-create" || view==="edition-create") {
@@ -217,12 +226,8 @@ function renderPage(page, focus = true, initialNode) {
   } else if (view === "watch-detail") {
     if (state.film.preproduction) renderCoverDetail(main, film, false);
     else if (film.localProject) renderCommunityDetail(main, state);
-    else renderWatchDetail(main, film, state.saved, state.watched,
-      () => navigate(routes.get(routeHash("player", film))),
-      () => showRoutes(film, state.saved, state.progress,
-        (id) => navigate(routes.get(routeHash("player", film)), false, id)));
+    else renderWatchDetail(main, state);
     mountPublishedExtras(main, state);
-    mountEdition(state,view);
   } else if (view === "crew-list" || view === "crew-detail") {
     renderCrewHub(main,page.crewId);
   } else if (view === "studio-list") {
@@ -266,12 +271,14 @@ function renderPage(page, focus = true, initialNode) {
     const progress = preview ? { watched: [], preview: true } : state.progress;
     const detail = routes.get(routeHash(preview ? "studio-detail" : "watch-detail", film));
     viewCleanup = mountPlayer(main, {
-      film, story, preview, draftPreview, progress, initialNode,
+      state, film, story, preview, draftPreview, progress, initialNode,
       onBack: () => navigate(detail, true),
-      onVisit: (id) => {
+      onVisit: (id, phase, seconds = 0) => {
         if (preview) return;
-        progress.current = id;
-        progress.started=true;
+        Object.assign(progress, {
+          started: true, current: id, phase, seconds,
+          asset: story[id].asset, updatedAt: Date.now()
+        });
         if (!progress.seen.includes(id)) progress.seen.push(id);
         writeLocal(state.storage.route, progress);
       },
@@ -280,7 +287,7 @@ function renderPage(page, focus = true, initialNode) {
     });
   }
 
-  if(view==="studio-detail" && projectEditAccess(film).canEdit)mountEdition(state,view);
+  if(view==="studio-detail" && projectEditAccess(film).canEdit)mountEdition(state);
   window.scrollTo({ top: 0, behavior: "instant" });
   if (focus && !initialNode && view !== "player" && view !== "preview") main.focus({ preventScroll: true });
   if (page.section) focusStorySection(page);
@@ -301,20 +308,28 @@ function showCreateStoryNode() {
     openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>提报叙事</a>`);
     return;
   }
+  const preferred=editable.find(f=>f.id===activePage.film?.id) || editable[0];
+  const selected=preferred.id===activePage.film?.id && (activePage.view==="player"||activePage.view==="watch-detail")
+    ? editions.get(preferred.id)[activePage.edition]||latestEpisode(preferred) : filmStates.get(preferred.id);
   openSheet("创建故事节点", `
     <form id="create-node-form" class="create-node-form">
-      <p class="dialog-intro">选择有共创资格的故事和当前版本。编剧或制作可免费建草稿。</p>
-      <label class="field"><span>所属故事</span><select name="project" required>
-        ${editable.map((film) => `<option value="${film.id}"${activePage.film === film ? " selected" : ""}>${htmlText(film.title)} · ${editionName(filmStates.get(film.id))} · $${projectEditAccess(film).symbol}</option>`).join("")}
+      <p class="dialog-intro">编剧或制作可免费创建草稿。</p>
+      <label class="field"><span>故事与版本</span><select name="project" required>
+        ${editable.flatMap(film => {
+          const states=editions.get(film.id);
+          return states.map(s=>`<option value="${film.id}" data-edition="${s.edition}"${s===selected ? " selected":""}>${htmlText(film.title)}${states.length>1?" · "+editionName(s):""}</option>`);
+        }).join("")}
       </select></label>
       <button class="button primary" type="submit">${icon("plus")}创建节点</button>
     </form>`);
   sheet.querySelector("#create-node-form").onsubmit = (event) => {
     event.preventDefault();
-    const state = filmStates.get(event.currentTarget.elements.project.value);
+    const option=event.currentTarget.elements.project.selectedOptions[0];
+    const state=editions.get(option.value)?.[option.dataset.edition];
     if (!state || !projectEditAccess(state.film).canEdit) return;
     const createNode = () => {
       if (!teamPermission(state.film, state.team, "script", "video")) return;
+      selectEdition(state.film,state.edition);
       const id = appendStoryNode(state.draft,null,currentCrew(state.team).id);
       saveDraft(state);
       navigate(routes.get(routeHash("studio-detail", state.film)), false, id);
@@ -345,14 +360,14 @@ function changeWallet(connected) {
   } else {
     renderHeaderWallet();
     main.querySelector("[data-token-detail]")?.dispatchEvent(new Event("walletchange"));
-    main.querySelector("#create-project-form")?.dispatchEvent(new Event("walletchange"));
+    main.querySelector("#request-form")?.dispatchEvent(new Event("walletchange"));
   }
   notify(connected ? "演示钱包已连接" : "钱包已断开");
 }
 
 function showWalletConnect(onConnected) {
   openSheet("连接钱包", `
-    <p class="dialog-intro">连接演示钱包后可查看资产，并按持币门槛解锁项目编辑。</p>
+    <p class="dialog-intro">使用本地演示账户，不涉及真实资金。</p>
     <button class="button primary" type="button" id="connect-demo-wallet">${icon("wallet")}连接演示钱包</button>`);
   sheet.querySelector("#connect-demo-wallet").onclick = () => {
     sheet.close();
@@ -486,6 +501,15 @@ document.querySelector(".header-create").onkeydown = (event) => {
 };
 document.addEventListener("click", (event) => {
   if (!event.target.closest(".header-create")) setCreateStoryMenu(false);
+  const jump=event.target.closest("button[data-work-node]");
+  if (jump) {
+    const {workFilm,workEdition,workNode}=jump.dataset;
+    const state=editions.get(workFilm)?.[workEdition];
+    if (!state || !projectEditAccess(state.film).canEdit || !Object.hasOwn(state.draft, workNode)) return;
+    selectEdition(state.film,state.edition);
+    navigate(resolveRoute(productionHash(state.film,workNode)));
+    return;
+  }
   const link = event.target.closest("a[data-route]");
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const page = resolveRoute(link.hash);

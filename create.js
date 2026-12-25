@@ -38,23 +38,28 @@ function renderCreateProject(root,edition){
   const records=book.requests.filter(r=>r.edition===edition);
   const pending=records.find(r=>r.status==="草稿");
   let cover=pending?.cover||"";
-  root.innerHTML=`<div class="page">${detailBar("studio-list","返回故事中心",title)}
+  root.innerHTML=`<div class="page request-page">${detailBar("studio-list","返回故事中心",title)}
     <div class="sf-create"><form id="request-form" class="sf-stack">
-    <h1>${title}</h1><p>${edition?"平台核验版本差异和授权，沿用原剧币。版本发起人为本版导演。":"平台审核选题、去重并定档，统一公示预售价、票房下限和开盘时间。"}</p>
+    <h1>${title}</h1><p>${edition?"由导演申请，沿用原剧币。平台审核版本差异和授权。":"平台审核通过后定档，公布预售价、票房下限和开盘时间。"}</p>
     ${edition?`<label>所属叙事<select class="sf-input" name="film">${frames.map(f=>`<option value="${f.id}">${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></label>
-      <div class="sf-box sf-stack" id="applicant"></div>
+      <div id="applicant" class="sf-head"></div>
       <label>创作方式<select name="type" class="sf-input"><option>独立创作新版本</option><option>从已有剧集分叉</option></select></label>
       <div id="fork" class="sf-stack" hidden><label>原版本<select class="sf-input" name="source"></select></label>
       <label>从第几集结尾开始<input class="sf-input" name="episode" type="number" min="1" value="1"></label>
       <label>沿用原片、时长与授权依据<textarea class="sf-input" name="rights" rows="3" placeholder="若只用剧本重拍，请将原编剧列入分配表"></textarea></label></div>`:""}
     <label>${edition?"版本":"故事"}名称<input name="title" class="sf-input" maxlength="36" required placeholder="${edition?"例如，检票员版":"给这个故事取个名字"}"></label>
-    <label>内容简介<textarea class="sf-input" rows="4" name="synopsis" required maxlength="800" placeholder="人物、背景与关键选择"></textarea></label>
+    <label>内容简介<textarea class="sf-input" rows="3" name="synopsis" required maxlength="800" placeholder="人物、背景与关键选择"></textarea></label>
+    <details class="request-more" ${pending?.difference||cover?"open":""}>
+      <summary>差异说明与封面（选填）</summary>
+      <div class="sf-stack">
     <label>差异说明<textarea class="sf-input" rows="2" name="difference" placeholder="这次创作有哪些不同？"></textarea></label>
-    <label>封面（选填）<input type="file" class="sf-input" id="image" accept="image/*"></label>
+    <label>封面<input type="file" class="sf-input" id="image" accept="image/*"></label>
     <img id="preview-cover" class="sf-cover" alt="封面预览" hidden>
+      </div>
+    </details>
     <p role="status" id="request-msg"></p><div class="sf-actions"><button class="button outline" type="button" id="keep">保存草稿</button>
     <button class="button primary">提交平台审核</button></div></form>
-    <aside class="sf-stack"><h3>我的申请</h3>${records.map(r=>`<div class="sf-box sf-stack"><span class="sf-mark">${r.status}</span><strong>${htmlText(r.title||"未命名")}</strong><p>${htmlText(r.synopsis)}</p></div>`).join("")||"<p>暂无申请</p>"}
+    <aside class="sf-stack">${records.length?"<h3>我的申请</h3>":""}${records.map(r=>`<details class="request-record"><summary>${htmlText(r.title||"未命名")} · ${r.status}</summary><p>${htmlText(r.synopsis)}</p></details>`).join("")}
     <a class="text-button" href="${edition?"#create":"#edition"}" data-route>${edition?"提报新叙事":"为已有叙事申请新版本"} ${icon("right")}</a></aside></div></div>`;
   const form=root.querySelector("form"),fields=form.elements;
   const applicants=new Map();
@@ -70,15 +75,21 @@ function renderCreateProject(root,edition){
     const fork=fields.type.selectedIndex===1;
     form.querySelector("#fork").hidden=!fork;
     fields.rights.required=fork;fields.episode.disabled=!fork;
-    fields.source.innerHTML=editionNames(f).map(name=>`<option>${name}</option>`).join("");
+    fields.source.disabled=fields.rights.disabled=!fork;
+    if(fields.source.dataset.film!==f.id){
+      fields.source.dataset.film=f.id;
+      fields.source.innerHTML=editionNames(f).map(name=>`<option>${name}</option>`).join("");
+      fields.source.closest("label").hidden=fields.source.length===1;
+    }
     const group=applicantFor(s);
-    form.querySelector("#applicant").innerHTML=access.canEdit?`<p>申请剧组 · ${group?htmlText(group.name):"尚未选择"}</p>
-      <button class="text-button" type="button" id="choose">选择我担任导演的剧组</button>`:
-      walletIsConnected()?buyTokenLink(f):'<button type="button" class="text-button" id="login">连接钱包</button>';
+    const director=group?.members.self.includes("lead");
+    form.querySelector("#applicant").innerHTML=access.canEdit?`<span>${director?htmlText(group.name):"申请剧组"}</span>
+      <button class="text-button" type="button" id="choose">${director?"切换剧组":"选择我担任导演的剧组"}${icon("right")}</button>`:
+      walletIsConnected()?buyTokenLink(f):'<button type="button" class="text-button" id="login">连接钱包选择剧组</button>';
     const b=form.querySelector("#choose");if(b)b.onclick=()=>showCrewRoles(s,{allowed:["lead"],applicant:group||{},done:g=>{applicants.set(f.id,g.id);refresh();}});
     const l=form.querySelector("#login");if(l)l.onclick=()=>showWalletConnect(refresh);
   }
-  if(edition){fields.film.onchange=refresh;fields.type.onchange=refresh;}
+  if(edition){fields.film.onchange=refresh;fields.type.onchange=refresh;form.addEventListener("walletchange",refresh);}
   function preview(){const img=form.querySelector("#preview-cover");if(cover)img.src=cover;img.hidden=!cover;}
   if(pending)for(const [k,v] of Object.entries(pending))if(fields.namedItem(k))fields.namedItem(k).value=v;
   refresh();preview();

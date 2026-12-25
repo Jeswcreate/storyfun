@@ -136,6 +136,18 @@ body { padding: var(--safe-top) var(--safe-side) var(--safe-bottom); }
   .choice-buttons { grid-template-columns: 1fr 1fr; gap: 10px; }
   .choice-button { min-height: 46px; padding: 8px 12px; }
   .player-below { margin: 0; padding: calc(12px + var(--safe-bottom)) 16px 12px; }
+  /* Keep episode navigation in reach while the landscape video fills the viewport. */
+  .player-page.audience-player { position: relative; padding-top: 0; }
+  .audience-player .player-heading { grid-template-columns: 1fr minmax(0, max-content) 1fr; }
+  .audience-player .player-heading h1 { font-size: 17px; }
+  .audience-player .player-type { margin-right: 100px; }
+  .audience-player #player-routes {
+    position: absolute; top: 0; right: 14px; min-height: 44px;
+    color: var(--accent); font-size: 13px; gap: 5px;
+  }
+  .audience-player .player-below { grid-template-columns: minmax(0, 1fr) auto; }
+  .audience-player .stepper { grid-area: 1 / 1; }
+  .audience-player .skip-choice { grid-area: 1 / 2; }
   .player-frame .caption { inset-block-end: 4%; font-size: 14px; }
   .asset-video { max-height: 54dvh; }
   #sheet:has(.watch-compare-player) .dialog-heading { padding-block: 0; }

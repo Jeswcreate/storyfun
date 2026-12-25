@@ -57,20 +57,18 @@ function openVoteIds(state) {
   });
 }
 
-function publicVoteLabel(state, ids) {
-  const voted = walletIsConnected() && ids.every((id) => Object.hasOwn(state.elections[id].round.votes, demoWallet.address));
-  return voted ? "已投票 · 查看" : "参与投票";
-}
-
 function voteLink(state) {
-  const ids = openVoteIds(state);
   if(isPresale(state.film)||state.film.localProject)return "";
+  const rounds=activeRounds(state.film);
+  if(!rounds.length)return "";
+  const voted=walletIsConnected() && rounds.every(({r})=>Object.hasOwn(r.votes,demoWallet.address));
   return `<a class="button outline public-vote-link" ${routeLink("vote-detail", state.film)}>
-    ${icon("branch")}<span>${publicVoteLabel(state, ids)}</span></a>`;
+    ${icon("branch")}<span>${voted?"查看投票":"参与投票"}</span></a>`;
 }
 
 function buyTokenLink(film) {
-  if(isPresale(film)||film.localProject)return "";
+  if(film.localProject)return "";
+  if(isPresale(film))return releaseLink(film);
   return `<a class="button primary buy-token-link" ${storySectionLink(film, "trade")} aria-label="购买 Token，${htmlText(film.title)}">${icon("plus")}购买 Token</a>`;
 }
 

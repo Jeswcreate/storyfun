@@ -14,9 +14,17 @@ function restoreRouteProgress(film, story, storage, plays) {
   const initial = saved ?? (legacy === null && !played.length ? routePresets[film.id] : null);
   const endings = storyEndingIds(story);
   const watched = (initial?.watched ?? legacy ?? []).filter((id) => endings.includes(id));
-  const current = initial?.current ?? played.at(-1) ?? watched.at(-1) ?? "opening";
+  const candidate = initial?.current ?? played.at(-1) ?? watched.at(-1);
+  const current = Object.hasOwn(story, candidate) ? candidate : "opening";
   const seen = [...new Set([...(saved?.seen ?? played), ...watched, current])];
-  return { current, seen, watched };
+  // Demo paths can be explored without making them a viewer's last playback.
+  const started = saved?.current === current;
+  const sameClip = started && saved.asset === story[current].asset;
+  return {
+    current, seen, watched, started, updatedAt: saved?.updatedAt ?? 0,
+    phase: sameClip ? saved.phase : undefined,
+    seconds: sameClip && Number.isFinite(saved.seconds) ? Math.max(0, saved.seconds) : 0
+  };
 }
 
 // Recover the paths from older saves which contain only ending IDs or individual plays.
@@ -97,7 +105,11 @@ function enableRoutePan(stage, nodes, buttons, centerFork) {
   syncViewport();
   const observer = new ResizeObserver(syncViewport);
   observer.observe(stage);
-  sheet.addEventListener("close", () => observer.disconnect(), { once: true });
+  function disconnect() {
+    observer.disconnect();
+    sheet.removeEventListener("close", disconnect);
+  }
+  sheet.addEventListener("close", disconnect);
 
   // Touch and trackpads scroll natively. Capture a mouse drag only after it leaves tap range.
   let drag;
@@ -125,10 +137,39 @@ function enableRoutePan(stage, nodes, buttons, centerFork) {
     drag = null;
     stage.classList.remove("panning");
   };
-  return centerSelection;
+  return { centerSelection, disconnect };
 }
 
-function showRoutes(film, story, progress, onJump) {
+// Changing the map's selection is a preview. Commit the new episode only on playback.
+function showEpisodeRoutes(origin, scene, jumpTo) {
+  const list = editions.get(origin.film.id);
+  function display(item) {
+    const progress = item === origin && scene ? { ...item.progress, current: scene } : item.progress;
+    const jump = id => item === origin && jumpTo ? jumpTo(id) : playEpisode(item, id);
+    showRoutes(item.film, item.saved, progress, jump, { list, item, origin, display });
+  }
+  display(origin);
+}
+
+function routeEpisodePicker({ list, item }) {
+  const multi = list.length > 1;
+  return `<details class="route-picker">
+    <summary aria-label="选集，${multi ? editionName(item) + "，" : ""}${htmlText(episodeLabel(item))}">
+      <span>选集</span>${multi ? editionName(item) + " · " : ""}第 1 集
+    </summary>
+    <div class="route-options">
+      ${list.map(episode => `<button type="button" data-route-edition="${episode.edition}" aria-pressed="${episode === item}">
+        <img src="${htmlText(episode.film.assets[episode.saved.opening.asset].poster)}" alt="">
+        <span><b>${htmlText(multi ? editionName(episode) : episode.film.title)}</b>
+          <small>${htmlText(episodeLabel(episode))}</small></span>
+        ${episode === item ? icon("check") : ""}
+      </button>`).join("")}
+    </div>
+  </details>
+  <strong>${htmlText(item.saved.opening.title)}</strong>`;
+}
+
+function showRoutes(film, story, progress, onJump, picker) {
   const { current, watched, preview } = progress;
   const exhibit = !onJump;
   const { nodes, leaves, columns } = storyRouteLayout(story, progress);
@@ -173,11 +214,11 @@ function showRoutes(film, story, progress, onJump) {
   }
   openSheet("剧情路线", `<div class="route-map">
     <img class="route-backdrop" src="${htmlText(film.cover)}" alt="">
-    <div class="route-top"><strong>${htmlText(film.title)}</strong>
+    <div class="route-top">${picker ? routeEpisodePicker(picker) : `<strong>${htmlText(film.title)}</strong>`}
       <small class="route-pan-hint" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M2 12h20m-20 0 3-3m-3 3 3 3m17-3-3-3m3 3-3 3M12 2v20m0-20-3 3m3-3 3 3m-3 17-3-3m3 3 3-3"/>
       </svg>滑动查看</small>
-      <span>已解锁结局 <b>${watched.length}</b> / ${storyEndingIds(story).length}</span>
+      <span><span class="route-unlocked">已解锁</span>结局 <b>${watched.length}</b> / ${storyEndingIds(story).length}</span>
       <button type="button" class="route-locate" aria-label="定位当前节点" title="定位当前节点">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
           <circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>
@@ -212,7 +253,8 @@ function showRoutes(film, story, progress, onJump) {
     }
     const clip = story[node.id];
     const unfinished = ending(node) && !preview && !watched.includes(node.id);
-    const detail = unfinished ? "看完这段视频后解锁结局。" : clip.summary ?? clip.prompt ?? film.teaser;
+    const intro = picker?.list.length > 1 ? editionInfo[picker.item.edition] : film.teaser;
+    const detail = unfinished ? "看完这段视频后解锁结局。" : clip.summary ?? clip.prompt ?? intro;
     const action = node.id === "opening" ? "从头观看" : ending(node) && !unfinished && !preview ? "重看结局" : "从这里观看";
     info.innerHTML = `<div><h3>${icon(ending(node) ? "flag" : "film")}${htmlText(clip.title)}</h3>
       ${steps.length ? `<div class="route-trail">${steps.map(htmlText).join(icon("right"))}</div>` : ""}
@@ -224,13 +266,36 @@ function showRoutes(film, story, progress, onJump) {
     };
   }
   select(active);
-  const centerSelection = enableRoutePan(sheet.querySelector(".route-stage"), visible, buttons, !exhibit);
+  const { centerSelection, disconnect } = enableRoutePan(sheet.querySelector(".route-stage"), visible, buttons, !exhibit);
+  function switchMap(item) {
+    disconnect();
+    picker.display(item);
+    sheet.querySelector(".route-picker summary").focus({ preventScroll: true });
+  }
+  if (picker) {
+    const menu = sheet.querySelector(".route-picker");
+    const map = sheet.querySelector(".route-map");
+    map.onpointerdown = event => {
+      if (!menu.contains(event.target)) menu.open = false;
+    };
+    map.onkeydown = event => {
+      if (menu.open && event.key === "Escape") {
+        event.preventDefault();
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      }
+    };
+    for (const button of menu.querySelectorAll("[data-route-edition]")) {
+      button.onclick = () => switchMap(picker.list[button.dataset.routeEdition]);
+    }
+  }
   function focusNode(node) {
     select(node);
     info.scrollTop = 0;
     centerSelection();
   }
   sheet.querySelector(".route-locate").onclick = () => {
+    if (picker && picker.item !== picker.origin) return switchMap(picker.origin);
     focusNode(active);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       buttons[visible.indexOf(active)].animate([

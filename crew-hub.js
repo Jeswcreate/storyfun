@@ -143,8 +143,8 @@ function crewCard(entry){
     </div></a>`;
 }
 
-function createCrewDialog(){
-  if(!walletIsConnected())return showWalletConnect(createCrewDialog);
+function createCrewDialog(onCreated){
+  if(!walletIsConnected())return showWalletConnect(()=>createCrewDialog(onCreated));
   openSheet("创建剧组",`<form class="sf-stack" id="new-crew">
     <label>剧组名称<input class="sf-input" maxlength="16" id="group-name" placeholder="给你的剧组起个名字" required autocomplete="off"></label>
     <div class="hub-types">
@@ -163,7 +163,9 @@ function createCrewDialog(){
     const id="g-"+(globalThis.crypto?.randomUUID?.()??Date.now().toString(36));
     const solo=form.elements.kind.value==="solo";
     const group={id,name,createdBy:"self",members:{self:solo?[...requiredJobs]:[]}};
-    if(rememberCrew(group))navigate(resolveRoute("#studio/crews/"+id));
+    if(!rememberCrew(group))return;
+    if(typeof onCreated==="function")onCreated(group);
+    else navigate(resolveRoute("#studio/crews/"+id));
   };
 }
 
@@ -313,11 +315,10 @@ function participateDialog(group){
         <a class="button primary" ${storySectionLink(f,"trade")}>前往交易区</a>`;
       return;
     }
-    target.innerHTML=`<div class="hub-identity"><img src="${htmlText(f.cover)}" alt=""><div><b>${htmlText(f.title)}</b>
-      <small>${early?"首期剧组已获批":`我的持仓 ${tokenNumber(balance)} $${symbol}<br>共创门槛 ${tokenNumber(editMinimum)} $${symbol}`}</small></div></div>
-      <label>剧集版本<select class="sf-input" id="hub-edition">${editionNames(f).map((name,i)=>`<option value="${i}" ${i===state.edition?"selected":""}>${htmlText(name)}</option>`).join("")}</select></label>
+    target.innerHTML=`${early?"<p>首期剧组已获批</p>":""}
+      <label ${editionNames(f).length===1?"hidden":""}>剧集版本<select class="sf-input" id="hub-edition">${editionNames(f).map((name,i)=>`<option value="${i}" ${i===state.edition?"selected":""}>${htmlText(name)}</option>`).join("")}</select></label>
       <label>参与范围<select class="sf-input" id="hub-node"></select></label>
-      <p>${group.members.self.length?"进入画布后按你的岗位权限创作，其他成员需各自满足共创条件。":"可以先参与并浏览画布。编辑前请由创建人分配相应岗位。"}</p>
+      ${group.members.self.length?"":"<p>可先浏览画布，编辑前请由创建人分配岗位。</p>"}
       <button class="button primary" id="enter-work"></button>`;
     const edition=target.querySelector("#hub-edition"),node=target.querySelector("#hub-node"),go=target.querySelector("#enter-work");
     const current=()=>editions.get(f.id)[Number(edition.value)];
@@ -360,9 +361,13 @@ function renderCrewHub(root,id){
     const list=filters[i][1];
     host.querySelector(".hub-grid").innerHTML=list.map(crewCard).join("")||'<p class="sf-note">暂无相关剧组</p>';
   }
-  buttons.forEach(b=>b.onclick=()=>filter(+b.dataset.kind));
+  buttons.forEach(b=>b.onclick=()=>{
+    const kind=+b.dataset.kind;
+    history.replaceState({...history.state,crewFilter:kind},"");
+    filter(kind);
+  });
   host.querySelector("#hub-create").onclick=createCrewDialog;
-  filter(0);
+  filter(history.state?.crewFilter||0);
 }
 
 function crewNode(part,row,workIndex){

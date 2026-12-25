@@ -125,17 +125,21 @@ function versionSupport(host,film=films[0]){
   const free=available(film)-Object.values(a.support).reduce((n,x)=>n+x,0);
   host.innerHTML=`<div class="sf-stack"><div class="sf-head"><h2>用剧币支持版本</h2>
     <select aria-label="选择叙事" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
-    <p>只计算实际投出的剧币。每笔创作收入按分配时的支持度记录，后续变化不改旧账。</p>
+    <p>按实际投入的剧币计算支持度，分配后不追溯。</p>
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
       <img class="sf-cover" src="${film.id===trainId?[trainAssets.carriage.poster,trainAssets.logbook.poster,trainAssets.call.poster][i]:film.cover}" alt="">
       <div class="sf-head"><h3>${name}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
       <progress max="1" value="${pct||0}"></progress>
-      <p>${tokenNumber(n)} 枚${connected?" · 我已支持 "+tokenNumber(a.support[i]||0)+" 枚":""}</p>
-      <button class="button outline" data-support="${i}">${connected?"支持这个版本":"连接钱包"}</button></article>`).join("")}</div>
+      <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
+      <button class="button outline" data-support="${i}">支持这个版本</button></article>`).join("")}</div>
     <p>本次仅使用可用余额。锁仓币能否同时支持、改投与卖出的生效时间待定。</p></div>`;
   host.querySelector("#support-film").onchange=e=>versionSupport(host,list.find(f=>f.id===e.target.value));
   host.querySelectorAll("[data-support]").forEach((b,i)=>b.onclick=()=>{
-    if(!connected)return showWalletConnect(()=>versionSupport(main.querySelector("#ballot-body"),film));
+    if(!connected)return showWalletConnect(()=>{
+      const body=main.querySelector("#ballot-body");
+      versionSupport(body,film);
+      body.querySelector(`[data-support="${i}"]`).click();
+    });
     openSheet("支持"+editionNames(film)[i],`<div class="sf-stack"><p>可追加支持 ${tokenNumber(free)} $${symbol} · 不按锁期放大</p>
       <input class="sf-input" aria-label="支持数量" id="support-qty" type="number" inputmode="decimal" placeholder="输入剧币数量">
       <button class="button primary" id="do-support">确认支持</button>
@@ -174,10 +178,12 @@ function renderVoting(root,view,state){
     <p class="sf-note">每周一轮 · 每轮 48 小时 · 按开票时 ve 票权计票，截止后揭票</p>
     <div class="vote-stories">${list.map(({film})=>{
       const items=activeRounds(film),voted=items.filter(x=>x.r.votes[demoWallet.address]!==undefined).length;
+      const ideas=items.filter(x=>x.idea).length,clips=items.length-ideas;
+      const summary=[ideas&&ideas+" 个提案",clips&&clips+" 场选片"].filter(Boolean).join(" · ");
       return `<a class="vote-story" ${routeLink("vote-detail",film)}><div class="vote-art"><img src="${film.cover}" alt="">
         <div><h2>${film.title}</h2><span>$${demoMarkets[film.id].symbol}</span></div></div>
-        <div class="vote-story-footer"><div><strong>${items.length?items.filter(x=>x.idea).length+" 个提案 · "+items.filter(x=>!x.idea).length+" 场选片":"暂无投票"}</strong></div>
-        <span>${walletIsConnected()&&voted?"已投 "+voted+"/"+items.length:"查看"}${icon("right")}</span></div></a>`;
+        <div class="vote-story-footer"><div><strong>${summary||"暂无投票"}</strong></div>
+        <span>${walletIsConnected()&&voted?"已投 "+voted+"/"+items.length:""}${icon("right")}</span></div></a>`;
     }).join("")||"暂无投票"}</div>`;
 }
 function renderVoteStory(host,state){
@@ -185,23 +191,24 @@ function renderVoteStory(host,state){
   host.innerHTML=`<div class="sf-stack">
     <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}剧集列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
     <div class="sf-head"><h2>${htmlText(film.title)}</h2>${!isPresale(film)?`<button class="button outline" id="ve">${connected?"管理 ve 锁仓":"连接钱包"}</button>`:""}</div>
-    <p>${items.length?"每周 48 小时 · 本轮票权已固定。正片保护 14 天，最后 48 小时同轮选片，到期才替换。":"暂无投票"}</p>
+    ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
     ${items.map(({id,state:s,r,idea},i)=>{
       const picked=connected?r.votes[demoWallet.address]:undefined;
       return `<section class="sf-voting sf-stack"><div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":"节点选片"} · 第 ${r.number} 轮</span></div>
-        <p>${editionName(s)} · ${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?"本轮 "+tokenNumber(r.snapshot)+" 票 · ":""}截止后揭票${r.outline?" · "+htmlText(r.outline):""}</p>
+        <p>${editionName(s)} · ${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}${r.outline?" · "+htmlText(r.outline):""}</p>
         <div class="${idea?"":"sf-grid"}">${branchEntries(r,true).map(([k,entry])=>{
           const v=s.production[id]?.versions[k],clip=idea?null:s.film.assets[v?.asset];
           const mine=picked===+k;
           return `<article class="${idea?"":"sf-box"} sf-stack">
             ${clip?`<video class="sf-cover" preload="none" controls playsinline src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}"></video>
             <div class="sf-head"><b>${htmlText(clip.title)}</b><small>${entry.incumbent?"当前分支视频":"候选片 "+(+k+1)}</small></div><p>${htmlText(v.sheet?.name||["光影剧组","星野剧组","拾帧剧组"][k%3])}</p>`:""}
-            <button class="button ${mine||idea?"primary":"outline"}" data-poll="${i}" data-item="${k}" ${picked!==undefined?"disabled":""}>${mine?"已投给当前"+(idea?"提案":"版本"):picked!==undefined?"本轮已投":!connected?"连接钱包":!r.snapshot?"本轮无票权 · 管理锁仓":idea?"支持此提案":"投票给当前版本"}</button></article>`;
+            ${mine?'<strong class="accent">'+icon("check")+' 已投给当前'+(idea?"提案":"版本")+'</strong>':
+              connected&&r.snapshot&&picked===undefined?`<button class="button ${idea?"primary":"outline"}" data-poll="${i}" data-item="${k}">${idea?"支持此提案":"投票给当前版本"}</button>`:""}</article>`;
         }).join("")}</div>
         <button class="text-button" data-finish="${i}">演示截止${idea?"":"与保护期到期"} ${icon("right")}</button>
       </section>`;
     }).join("")}</div>`;
-  if(host.querySelector("#ve"))host.querySelector("#ve").onclick=()=>lockDialog(film);
+  if(host.querySelector("#ve"))host.querySelector("#ve").onclick=()=>connected?lockDialog(film):showWalletConnect();
   host.querySelectorAll("[data-poll]").forEach(b=>b.onclick=()=>{
     const {state:s,id,r,idea}=items[b.dataset.poll];
     if(!connected)return showWalletConnect();
@@ -222,6 +229,7 @@ function renderVoteStory(host,state){
 function historyExamples(host,filter){
   const supports=walletIsConnected()?book.support.filter(t=>!filter||filter.film.id===t.id):[];
   const samples=!filter||filter.film.id===trainId;
+  if(!samples&&!supports.length)return;
   host.insertAdjacentHTML("beforeend",`<section class="sf-stack sf-voting">
     ${supports.length?`<h3>我的版本支持</h3>${detailRows(supports.map(t=>[demoMarkets[t.id].symbol+" · "+t.name,tokenNumber(t.n)+" 枚"]))}`:""}
     ${samples?`<details><summary>《末班之后》 · 分支与选片结果示例</summary>
