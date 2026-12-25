@@ -127,7 +127,7 @@ function versionSupport(host,film=films[0]){
     <select aria-label="选择命题" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
     <p>同题剧集按各自获得的剧币支持比例分配收益，分配后不追溯。</p>
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
-      <img class="sf-cover" src="${film.id===trainId?[trainAssets.carriage.poster,trainAssets.logbook.poster,trainAssets.call.poster][i]:film.cover}" alt="">
+      <img class="sf-cover" src="${editions.get(film.id)[i].film.seriesCover||film.cover}" alt="">
       <div class="sf-head"><h3>${name}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
       <p>${htmlText(film.id===trainId?editionInfo[i]:film.teaser)}</p>
       <progress max="1" value="${pct||0}"></progress>
@@ -174,8 +174,8 @@ function renderVoting(root,view,state){
     historyExamples(host,state);
     return;
   }
-  host.innerHTML=`<div class="sf-head"><h2>${all?"全部主题":"正在投票"}</h2>
-    <a class="text-button" ${routeLink(all?"vote-list":"vote-all")}>${all?"只看投票中":"全部主题"}${icon("right")}</a></div>
+  host.innerHTML=`<div class="sf-head"><h2>${all?"全部命题":"正在投票"}</h2>
+    <a class="text-button" ${routeLink(all?"vote-list":"vote-all")}>${all?"只看投票中":"全部命题"}${icon("right")}</a></div>
     <p class="sf-note">每周一轮 · 每轮 48 小时 · 按开票时 ve 票权计票，截止后揭票</p>
     <div class="vote-stories">${list.map(({film})=>{
       const items=activeRounds(film),voted=items.filter(x=>x.r.votes[demoWallet.address]!==undefined).length;
@@ -191,7 +191,7 @@ function renderVoting(root,view,state){
 function renderVoteStory(host,state){
   const film=state.film,items=activeRounds(film),connected=walletIsConnected();
   host.innerHTML=`<div class="sf-stack">
-    <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}主题列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
+    <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}命题列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
     <div class="sf-head"><h2>${htmlText(film.title)}</h2>${!isPresale(film)?`<button class="button outline" id="ve">${connected?"管理 ve 锁仓":"连接钱包"}</button>`:""}</div>
     ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
     ${items.map(({id,state:s,r,idea},i)=>{
@@ -234,16 +234,16 @@ function historyExamples(host,filter){
   if(!samples&&!supports.length)return;
   host.insertAdjacentHTML("beforeend",`<section class="sf-stack sf-voting">
     ${supports.length?`<h3>我的剧集支持</h3>${detailRows(supports.map(t=>[demoMarkets[t.id].symbol+" · "+htmlText(seriesRecordName(t.id,t.name)),tokenNumber(t.n)+" 枚"]))}`:""}
-    ${samples?`<details><summary>《最后一笔提现》 · 分支与选片结果示例</summary>
-      ${detailRows([["核对收款账户 · 单候选","3 票 · 上线"],["采访未收到退款的客户","8 比 5 · 独立上线"],["站台交接 / 匿名电话 / 车窗里的证人","42 / 35 / 23 · 站台交接当选"],["最高票并列","暂缓，保留原片"],["无人投票","暂缓"]])}</details>`:""}</section>`);
+    ${samples?`<details><summary>《快讯发出前》 · 分支与选片结果示例</summary>
+      ${detailRows([["核实平台赔付安排 · 单候选","3 票 · 上线"],["回访收到假电话的用户","8 比 5 · 独立上线"],["一分钟截稿 / 热线录音 / 两份证据","42 / 35 / 23 · 一分钟截稿当选"],["最高票并列","暂缓，保留原片"],["无人投票","暂缓"]])}</details>`:""}</section>`);
 }
 function renderVoteHistory(host, states, filter) {
   const connected = walletIsConnected();
   const entries = pastVotes([...editions.values()].flat());
   const included = states.filter((state) => state === filter || hasVotingHistory(state));
   host.innerHTML = `<div class="history-tools">
-    <select aria-label="筛选主题">
-      <option value="">全部主题</option>
+    <select aria-label="筛选命题">
+      <option value="">全部命题</option>
       ${included.map((state) => `<option value="${state.film.id}" ${state === filter ? "selected" : ""}>${htmlText(state.film.title)}</option>`).join("")}
     </select>
     ${connected ? `<label><input type="checkbox">只看我参与的</label>` :
@@ -261,7 +261,7 @@ function renderVoteHistory(host, states, filter) {
       (!filter || filter.film.id === state.film.id) && (!mine?.checked || Object.hasOwn(record.votes, demoWallet.address)));
     list.innerHTML = rows.map(({ state, record }) => historyRow(state, record, connected)).join("") ||
       `<div class="vote-empty"><h2>${mine?.checked ? "暂无我参与的历史投票" : "暂无历史投票"}</h2>
-        <a class="button outline" ${routeLink("vote-list")}>查看正在投票的主题${icon("right")}</a></div>`;
+        <a class="button outline" ${routeLink("vote-list")}>查看正在投票的命题${icon("right")}</a></div>`;
   }
   draw();
 }

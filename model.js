@@ -93,7 +93,8 @@ function seriesRecordName(id,name){
   const film=films.find(f=>f.id===id);
   if(!film)return name;
   const old=id===trainId?["平行时空版","检票员版","悬疑原版"]:["原版"];
-  const slot=Math.max(old.indexOf(name),previousSeriesNames[id]?.indexOf(name)??-1);
+  const prior=id===trainId?["最后一笔提现","提现白名单","假客服来电"]:[];
+  const slot=Math.max(old.indexOf(name),prior.indexOf(name),previousSeriesNames[id]?.indexOf(name)??-1);
   return editionNames(film)[slot]||name;
 }
 function editionName(state){return editionNames(state.film)[state.edition||0];}
@@ -213,7 +214,7 @@ function releaseSteps(status) {
 function saleCard(f) {
   const sale = saleFor(f);
   const live = sale.status === "presale";
-  return `<div class="sf-offer"><span class="token-symbol">$${demoMarkets[f.id].symbol}</span>
+  return `<div class="sf-offer"><span class="token-symbol">剧币 $${demoMarkets[f.id].symbol}</span>
     ${live ? `<div class="sale-meter"><span>预售票房 ${money(sale.base)}</span><b>${tokenNumber(100 * sale.base / sale.min, 2)}%</b></div>
     <progress aria-label="最低预售票房达成进度" value="${Math.min(sale.base, sale.min)}" max="${sale.min}"></progress>` :
     `<p>${sale.status === "refund" ? htmlText(sale.reason) : "预计开盘 · " + sale.date}</p>`}</div>`;

@@ -26,7 +26,7 @@ function renderTokenMarket(film) {
   const [endX, endY] = points[points.length - 1];
   return `
     <div class="token-market" data-direction="${direction}">
-      <span class="token-symbol">$${market.symbol}</span>
+      <span class="token-symbol">剧币 $${market.symbol}</span>
       <div class="token-market-values">
         <span><small>市值</small><strong>${formatMarketCap(last)}</strong></span>
         <span class="token-change"><small>24h</small><strong>${delta}%</strong></span>
@@ -54,14 +54,13 @@ function catalogShortcut(film,featured=false) {
 }
 
 function seriesLine(film) {
-  return `<div class="series-line"><span>剧集</span><div>${editionNames(film).map(name=>`<span>《${htmlText(name)}》</span>`).join("")}</div></div>`;
+  return `<div class="series-line"><span>同题剧集</span><div>${editionNames(film).map(name=>`<span>《${htmlText(name)}》</span>`).join("")}</div></div>`;
 }
 
-function newsContext({news,brief}) {
+function newsContext({news}) {
   return `<div class="news-context">
-    <p><a href="${htmlText(news.url)}" target="_blank" rel="noopener noreferrer">新闻原型 · ${htmlText(news.publisher)} · <time datetime="${news.date}">${news.date}</time> ↗</a></p>
     <p>${htmlText(news.fact)}</p>
-    <p class="fiction"><strong>虚构改编</strong>${htmlText(brief)}</p>
+    <a href="${htmlText(news.url)}" target="_blank" rel="noopener noreferrer">来源 · ${htmlText(news.publisher)} <time datetime="${news.date}">${news.date}</time> ↗</a>
   </div>`;
 }
 
@@ -70,9 +69,9 @@ function renderFeaturedFilm(film) {
     <section class="feature featured-film" aria-labelledby="featured-title">
       <img class="feature-art" src="${film.cover}" alt="" fetchpriority="high">
       <div class="feature-copy">
-        <p class="featured-label">首推命题 · 新闻改编</p>
+        <p class="featured-label">首推命题 · ${film.topic.news.date} 公告 · AI 配图</p>
         <h1 id="featured-title">${film.title}</h1>
-        <p class="featured-teaser">虚构剧情 · ${htmlText(film.topic.brief)}</p>
+        <p class="featured-teaser">${htmlText(film.topic.brief)}</p>
         ${seriesLine(film)}
         ${renderTokenMarket(film)}
         <div class="featured-actions">
@@ -123,16 +122,18 @@ function renderFilmCard(film, state) {
     </article>`;
 }
 
-function renderWatchList(main, films, filmStates) {
+function renderWatchList(main, catalog, filmStates) {
+  const rank = film => film.id === trainId ? 0 : film.id === "ftx-verdict" ? 1 : 2;
+  const films = [...catalog].sort((a,b) => rank(a)-rank(b));
   const featured = films.find((film) => film.id === trainId);
   const stages = {all:"全部", announced:phaseNames.announced, presale:phaseNames.presale, open:phaseNames.open, refund:phaseNames.refund};
-  const filters = `<div class="release-filters" role="group" aria-label="按发行阶段筛选主题">
+  const filters = `<div class="release-filters" role="group" aria-label="按发行阶段筛选命题">
     ${Object.entries(stages).map(([key, name]) =>
       `<button type="button" data-stage-filter="${key}" aria-pressed="${key==="all"}">${name}</button>`).join("")}
   </div>`;
   renderCatalog(main, {
-    heading: "主题列表",
-    count: films.length + " 个主题 · 剧情虚构",
+    heading: "新闻命题",
+    count: films.length + " 个命题 · 剧情虚构",
     layout: "film-grid", filters,
     featured: featured ? renderFeaturedFilm(featured) : "",
     cards: films.map((film) => renderFilmCard(film, filmStates.get(film.id))),
@@ -150,7 +151,7 @@ function renderWatchList(main, films, filmStates) {
       row.hidden = key!=="all" && (films[index].localProject || saleStage(films[index])!==key);
       if (!row.hidden) count++;
     });
-    main.querySelector(".catalog-entries .section-meta").textContent = count + " 个主题";
+    main.querySelector(".catalog-entries .section-meta").textContent = count + " 个命题 · 剧情虚构";
   }
   if (history.state?.filmStage in stages) filterList(history.state.filmStage);
   for (const b of buttons) b.onclick=()=>{
@@ -299,14 +300,14 @@ function detailBar(listView, label, section) {
 function topicRules(film, {application=false, includeNews=false}={}) {
   if(!film.topic)return "";
   const {rules}=film.topic;
-  const labels=["开场","选择","结局"];
+  const labels=["事件背景","创作角度","事实边界"];
   const apply=!application&&!isPresale(film);
   return `<div class="topic-guide">
     <details class="topic-rules">
       <summary>命题规则 ${icon("right")}</summary>
       ${application||includeNews?newsContext(film.topic):""}
       <dl>${rules.map((rule,i)=>`<div><dt>${labels[i]}</dt><dd>${htmlText(rule)}</dd></div>`).join("")}</dl>
-      <p>人物、交易和结局均为虚构。同题剧集共用 $${demoMarkets[film.id].symbol}。</p>
+      <p>剧集中的角色和情节由剧组创作。同题剧集共用 $${demoMarkets[film.id].symbol}。</p>
     </details>
     ${apply?`<a class="text-button" href="#edition/${film.id}" data-route>申请创作剧集 ${icon("right")}</a>`:""}
   </div>`;
@@ -317,7 +318,7 @@ function filmHero(film, actions = "", format = film.localProject ? "社区共创
     <section class="feature${film.story ? "" : " cover-feature"}" aria-labelledby="feature-title">
       <img class="feature-art" src="${htmlText(film.cover)}" alt="">
       <div class="feature-copy">
-        ${film.topic ? `<p class="featured-label">平台命题 · $${demoMarkets[film.id].symbol} · ${phaseNames[saleStage(film)]}</p>` : ""}
+        ${film.topic ? `<p class="featured-label">新闻命题 · ${htmlText(film.genre)} · AI 配图</p>` : ""}
         <h1 id="feature-title">${htmlText(film.title)}</h1>
         ${film.topic ? newsContext(film.topic) : `<p class="feature-genre">${htmlText(film.genre)} <span>·</span> ${format}</p>
         <p class="feature-desc">${htmlText(film.synopsis)}</p>`}
@@ -331,13 +332,13 @@ function renderCoverDetail(main, film, studio) {
   const actions = studio ? renderProjectAccess(projectEditAccess(film)) : releaseLink(film);
   main.innerHTML = `
     <div class="watch-page page">
-      ${studio ? detailBar("studio-list", "返回项目列表", "项目详情") : detailBar("watch-list", "返回主题列表", "命题详情")}
+      ${studio ? detailBar("studio-list", "返回项目列表", "项目详情") : detailBar("watch-list", "返回命题列表", "命题详情")}
       ${filmHero(film, actions)}
       ${topicRules(film)}
       <section class="episodes" aria-labelledby="episode-heading">
-        <div class="section-line compact episode-heading"><h2 id="episode-heading">同题剧集<small>1 部</small></h2></div>
+        <div class="section-line compact episode-heading"><h2 id="episode-heading">同题剧集<small>1 部 · 剧情虚构</small></h2></div>
         <article class="series-preview">
-          <img src="${htmlText(film.cover)}" alt="">
+          <img src="${htmlText(film.seriesCover)}" alt="">
           <div><h3>${htmlText(film.seriesTitle)}</h3><p>${htmlText(film.synopsis)}</p></div>
           ${exhibit ? `<button class="button outline" id="story-routes" type="button" aria-haspopup="dialog">${icon("branch")}剧情路线</button>` :
             `<span class="section-meta">封面预览</span>`}

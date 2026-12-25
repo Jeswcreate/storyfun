@@ -318,7 +318,7 @@ function renderCommunityDetail(main, state) {
   const { film } = state;
   const { symbol } = projectEditAccess(film);
   main.innerHTML = `<div class="watch-page page">
-    ${detailBar("watch-list", "返回主题列表", "共创故事")}
+    ${detailBar("watch-list", "返回命题列表", "共创故事")}
     ${filmHero(film, `<span class="project-token">$${htmlText(symbol)}</span>`)}
     <div data-extras></div><div data-token-detail></div>
   </div>`;

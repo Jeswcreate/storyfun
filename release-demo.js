@@ -10,11 +10,11 @@ function renderReleaseDemo(main) {
 
   main.innerHTML = `<div class="page watch-page demo-page">
     <div class="detail-bar">
-      <a class="text-button" ${routeLink("watch-list",null,true)}>${icon("left")}返回主题列表</a>
+      <a class="text-button" ${routeLink("watch-list",null,true)}>${icon("left")}返回命题列表</a>
       <button class="text-button" data-demo-action="reset">${icon("redo")}重新演示</button>
     </div>
     <header class="demo-banner">
-      <img src="assets/harbor-opening.jpg" alt="">
+      <img src="assets/n-harbor.webp" alt="">
       <div><span>${icon("play")}发行演示 · 虚构案例</span>
         <h1>${title} <small>$${symbol}</small></h1>
         <p>初始余额 ${money(initialCash)}，与钱包和其他命题独立。</p>

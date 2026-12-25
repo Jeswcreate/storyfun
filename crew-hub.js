@@ -124,7 +124,7 @@ function memberAvatar(person){
 function crewArt(entry){
   if(!entry.works.length)return '<div class="hub-blank-art" aria-hidden="true">'+icon("film")+'</div>';
   const first=entry.works[0].state;
-  const src=first.film.id===trainId&&first.edition?first.film.assets[first.saved.opening.asset].poster:first.film.cover;
+  const src=first.film.seriesCover||first.film.cover;
   return `<img src="${htmlText(src)}" alt="">`;
 }
 function crewCard(entry){
@@ -375,7 +375,7 @@ function crewNode(part,row,workIndex){
   const access=projectEditAccess(state.film).canEdit;
   const node=state.saved[id]||state.draft[id];
   const title=(access?state.draft[id]?.title:state.saved[id]?.title)||(access?"未命名节点":"未发布节点");
-  const poster=state.film.assets[state.saved[id]?.asset]?.poster||state.film.cover;
+  const poster=state.film.assets[state.saved[id]?.asset]?.poster||state.film.seriesCover||state.film.cover;
   const status=receipt?"已结算":versions.length?branchVersionStatus(state.elections[id]||{},versions.at(-1).index).label:
     proposal?.phase==="voting"?"提案投票中":proposal?.outcome==="winner"?"提案已通过":"制作中";
   const mine=receipt?money(receipt.own):"待统计";

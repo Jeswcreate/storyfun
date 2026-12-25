@@ -358,21 +358,42 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
 .film-card .film-heading {gap:6px 12px;align-items:center}
 .film-card .film-heading h3 {flex:1;min-width:0}
 @media(min-width:761px) and (min-height:501px) {
-  .featured-film .feature-copy {max-width:620px}
+  .featured-film .feature-copy {max-width:745px}
+  .watch-page .feature-copy {max-width:735px}
+  .watch-page .feature h1 {font-size:clamp(37px,4.2vw,56px)}
 }
 .feature h1 {text-wrap:balance}
+.watch-page .feature-copy,.featured-film .feature-copy {min-width:0}
+.featured-film .featured-teaser {line-height:1.65;text-wrap:pretty}
+.news-context time {font-variant-numeric:tabular-nums;margin-inline:6px}
+.news-context p {text-shadow:0 1px 6px #0008}
+.feature .news-context a {color:var(--secondary)}
+.feature .news-context a:hover {color:var(--accent)}
+@media(max-width:600px) and (orientation:portrait){
+  .feature h1 {font-size:clamp(26px,7.75vw,37px);line-height:1.2}
+  .featured-film .feature-art,.watch-page .feature-art {object-position:64% top;height:77%}
+  .watch-page .feature,.featured-film {min-height:460px}
+  .watch-page .feature-copy,.featured-film .feature-copy {padding-top:155px}
+  .featured-film .feature-copy .featured-teaser {margin-top:6px;font-size:14px}
+  .featured-film .series-line>div {column-gap:0}
+  .featured-film .series-line {font-size:12px}
+  .featured-film .series-line>span {font-size:12px}
+  .watch-page #episode-heading small {font-size:12px;margin-left:6px}
+}
+@media(max-width:365px) {
+  .watch-page #episode-heading small {display:block;margin:4px 0 0}
+}
 .news-context {max-width:32em; margin-top:15px; font-size:15px; line-height:1.65; color:var(--secondary); text-wrap:pretty}
 .news-context a {display:inline-block; padding-block:5px; font-size:13px; color:inherit; text-decoration:underline; text-underline-offset:4px; text-decoration-color:#ffffff50}
 .news-context a:hover,.news-context a:focus-visible {color:var(--accent)}
-.news-context .fiction {margin-top:10px; color:var(--text)}
-.news-context .fiction strong {color:var(--accent); margin-right:10px; font-size:13px; font-weight:600}
 .topic-rules .news-context {margin:0 0 14px}
 .vote-story .series-line {margin:12px 14px 0}
 @media(max-width:760px), (max-height:500px) {
   .news-context {font-size:14px; margin-top:8px}
   .news-context a {font-size:12px; padding-block:8px}
-  .news-context .fiction {margin-top:6px}
-  .watch-page .feature::before {background:linear-gradient(0deg,#111213fa 10%,#111213e0 45%,#11121355 76%,#11121311)}
+} 
+@media(max-width:760px) and (orientation:portrait) {
+  .watch-page .feature::before,.featured-film::before {background:linear-gradient(0deg,#111213 25%,#111213ed 43%,#111213b0 61%,#11121311 82%)}
 }
 .series-line {display:flex; align-items:baseline; gap:5px; color:var(--secondary); line-height:1.6; font-size:14px}
 .series-line>span {color:var(--muted)}

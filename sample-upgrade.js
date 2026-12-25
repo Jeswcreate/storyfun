@@ -127,39 +127,160 @@ const priorComments = {
   ]
 };
 
-function refreshSampleCopy(film,edition,{saved,oldDraft,production,comments}) {
-  const previous=previousSeriesNames[film.id]?.[edition];
-  const old=priorSampleCopy[previous];
-  if (!old) return;
-  for (const [key,[title,detail,...labels]] of Object.entries(old)) {
+// 财经题材 v29 的本地模板也按原文匹配。新写的台词和自定义分支不被回填覆盖。
+const priorFinanceTitles={
+  "after-last-train": [
+    "最后一笔提现",
+    "提现白名单",
+    "假客服来电"
+  ],
+  "ninth-window": [
+    "九楼的三个房主"
+  ],
+  "long-day-observatory": [
+    "消失的电费"
+  ],
+  "borrowed-wind": [
+    "跑一趟亏三百"
+  ],
+  "paper-moon": [
+    "谁卖了我的画"
+  ],
+  "dune-post-office": [
+    "少了一千美元"
+  ],
+  "silent-bronze-bell": [
+    "最后一箱银子"
+  ],
+  "snow-beyond-the-hill": [
+    "爸的养老钱"
+  ],
+  "spring-repair-station": [
+    "停机倒计时"
+  ]
+};
+const priorFinanceNodes={
+  "最后一笔提现": {
+    "opening": ["老板的转账",null],
+    "choice": ["追谁的线索","车门快关了，林澄先查什么？","上车找发图人","去值班室听录音"],
+    "train-choice": ["被裁掉的收款人","谁能说清钱去了哪？","要完整截图","核对原始账单"],
+    "office-choice": ["值班室的录音","先听录音还是接电话？","听老板的录音","接财务的电话"],
+    "a": ["半张截图","截图裁掉了退款专户。林澄看完原图，等到了三万元退款。"],
+    "b": ["老板的录音","录音里，老板让人把钱转给自己。林澄交出录音，退款仍没到账。"],
+    "c": ["老板的私人账户","钱进了老板的私人账户。账户被冻结，退款要等调查结果。"],
+    "d": ["三万元到账","财务核对了退款单。林澄出站时，三万元到账。"]
+  },
+  "提现白名单": {
+    "opening": ["深夜提现名单",null],
+    "choice": ["白名单上的名字","林澄先查哪条线索？","去值班室查记录","上车找同事"],
+    "train-choice": ["同事的工号","同事说自己没提现。该信谁？","核对银行回单","打给本人"],
+    "office-choice": ["是谁改了名单","怎么查清是谁加的名字？","听审批录音","核对登录记录"],
+    "a": ["提现失败","银行退回了员工的转账。名单里只有一笔钱真正转了出去。"],
+    "b": ["老板的特批","老板把亲属列作员工，先提走了钱。林澄把录音交给调查员。"],
+    "c": ["工号被冒用","同事休假那天，主管用他的工号放行了自己的提现。"],
+    "d": ["退款名单","同事发来客户回单。员工先垫付了退款，名单上是报销款。"]
+  },
+  "假客服来电": {
+    "opening": ["解冻要先交钱",null],
+    "choice": ["来电是真的吗","对方说只剩十秒，林澄怎么做？","转两千元保证金","挂断，找官方客服"],
+    "a": ["又损失两千","两千元进了私人账户。对方拉黑了林澄，原来的提现还卡着。"],
+    "b": ["假客服露馅","官方客服确认没有解冻费。林澄保住了两千元，继续等退款。"]
+  },
+  "九楼的三个房主": {
+    "opening": [null,"孟宜拿到新房钥匙。门一开，屋里两个人也拿着购房合同。"]
+  },
+  "消失的电费": {
+    "opening": [null,"许望守着停机的矿场，手里两张电费单相差一百万。"]
+  },
+  "跑一趟亏三百": {
+    "opening": [null,"宋原接了固定运费的长途单。油价一涨，这一趟要倒贴三百。"]
+  },
+  "谁卖了我的画": {
+    "opening": [null,"买家找上门，老灯匠才知道自己的纸月亮被人做成了 NFT。"]
+  },
+  "少了一千美元": {
+    "opening": [null,"一万枚稳定币只值九千美元，驿站老板还肯交货吗？"]
+  },
+  "最后一箱银子": {
+    "opening": [null,"钱庄只剩一箱现银，掌柜的亲戚却要从后门取走。"]
+  },
+  "爸的养老钱": {
+    "opening": [null,"十万养老钱只剩七万。父亲把基金对账单塞进了食谱。"]
+  },
+  "停机倒计时": {
+    "opening": [null,"苏岚在旧机房接到电话。交易程序每秒都在下错单，只有她能停机。"]
+  }
+};
+const priorFinanceScripts={
+  "最后一笔提现": {
+    "opening": "零点，交易所暂停提现。\n林澄的三万元卡住了。\n一张转账截图发到她手机上。\n老板刚转走了最后一笔钱。",
+    "train": "林澄在车厢里追上了发图人。\n他把完整截图递过来。\n收款方是客户退款专户。她的钱到账了。",
+    "office": "林澄在值班室听完了录音。\n「先把钱转给我，客户的事明天再说。」\n她交出了录音，三万元仍没到账。",
+    "doors": "发图的人就在车里。\n值班室也来消息了，说有老板的录音。",
+    "call": "「我在最后一节车厢。」\n「别信我？去值班室听老板的录音。」",
+    "reflection": "发图人朝她挥手。\n值班室发来一段录音。车门快关了。",
+    "light": "值班室亮了灯，录音送到了。\n发图人发来最后一句话。「我在车里。」",
+    "carriage": "截图里，收款人那一栏被裁掉了。\n发图人就在前面。财务也发来了原始账单。",
+    "platformCall": "值班员递来一支录音笔。\n手机又响了，这次是交易所的财务。",
+    "logbook": "林澄对上了账单编号。\n收款人是老板本人。\n账户被冻结，退款要等调查结果。",
+    "callback": "财务报出了她的退款单号。\n转账是老板批的整批退款。\n林澄走出站台，三万元到账。"
+  },
+  "提现白名单": {
+    "train": "林澄翻到银行回单的背面。\n上面盖着「退回」两个字。\n整张名单里只有一笔钱真的转走了。",
+    "office": "录音里传来老板的声音。\n「她是我妹妹，先把她加成员工。」\n那笔钱提走了。林澄交出了录音。",
+    "light": "同事的名字排在第一。\n他刚上车，值班室里还有一份审批记录。",
+    "carriage": "林澄上了车，同事却不在座位上。\n他发来一张银行回单，说自己没提钱。",
+    "platformCall": "值班室还保留着当晚的录音。\n电脑上也存着名单的修改记录。",
+    "logbook": "交易所暂停了客户提现。\n林澄却找到一张员工名单。\n这几个人，今晚还能转钱。",
+    "callback": "林澄拨通了回单上的电话。\n「我们垫付了客户的退款。」\n同事发来凭证。那笔钱是报销款。",
+    "login": "提现那天，同事在休假。\n登录的电脑却在主管家里。\n主管盗用工号，提走了自己的钱。"
+  },
+  "假客服来电": {
+    "train": "她把两千元转到了对方的账户。\n再拨回去，电话已经打不通了。\n提现还卡着，她又损失了两千。",
+    "office": "林澄挂断电话，联系了平台客服。\n「我们没打过电话，也没有解冻费。」\n提现还得等，但两千元保住了。",
+    "call": "林澄的提现失败了。\n「我是客服，交两千元就能解冻。」",
+    "reflection": "对方报出了她的余额。\n「还有十秒。过时就提不出来了。」"
+  }
+};
+
+function refreshSampleCopy(film,edition,records) {
+  const finance=priorFinanceTitles[film.id]?.[edition];
+  const earlier=previousSeriesNames[film.id]?.[edition];
+  // Use exact matches only, so edits to the demo scripts survive both upgrades.
+  if (finance) refreshSampleFields(film,records,priorFinanceNodes[finance],priorFinanceScripts[finance],
+    film.id===trainId ? ["两条线分别追查收款人和批准转账的人。","手机先显示提现失败，再切到转账截图。"] : []);
+  if (earlier) refreshSampleFields(film,records,priorSampleCopy[earlier],priorClipScripts[film.id],
+    priorComments[film.id],earlier==="失踪乘客簿");
+}
+
+function refreshSampleFields(film,{saved,oldDraft,production,comments},nodes,scripts,oldComments,remapLogin=false) {
+  for(const [key,[title,detail,...labels]] of Object.entries(nodes||{})){
     const sample=film.story[key];
     if(!sample) continue;
     for(const record of [saved,oldDraft]){
       const node=record?.[key];
       if(!node) continue;
-      if(node.title===title) node.title=sample.title;
-      for(const field of ["prompt","summary","script"]) {
+      if(title && node.title===title) node.title=sample.title;
+      for(const field of ["prompt","summary","script"]){
         if(detail && node[field]===detail && sample[field]) node[field]=sample[field];
       }
       for(const option of node.options||[]){
         const i=labels.indexOf(option.label);
         if(i>=0 && sample.options?.[i]?.target===option.target) option.label=sample.options[i].label;
       }
-      if(previous==="失踪乘客簿" && key==="c" && node.asset==="logbook") node.asset=sample.asset;
+      if(remapLogin && key==="c" && node.asset==="logbook") node.asset=sample.asset;
     }
   }
-  const scripts=priorClipScripts[film.id];
-  if(!scripts) return;
-  for(const [id,settings] of Object.entries(production)){
+  if(scripts) for(const [id,settings] of Object.entries(production)){
     for(const item of [settings,...(settings.versions||[])]){
       const key=item.asset||item.video?.split(":")[1];
       if(!item.script || item.script!==scripts[key]) continue;
-      const clip=film.assets[previous==="失踪乘客簿" && id==="c" && key==="logbook" ? "login" : key];
+      const clip=film.assets[remapLogin && id==="c" && key==="logbook" ? "login" : key];
       if(clip) item.script=clip.captions.map(cue=>cue[2]).join("\n");
     }
   }
   for(const comment of comments){
-    const i=priorComments[film.id]?.indexOf(comment.text);
+    const i=oldComments?.indexOf(comment.text);
     if(i>=0 && film.comments[i]?.author===comment.author) comment.text=film.comments[i].text;
   }
 }

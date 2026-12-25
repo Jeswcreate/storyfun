@@ -6,10 +6,10 @@ function seedTrainChoice(film, node, production, elections) {
   if (!elections.choice && node.asset && node.asset !== "doors") return;
   const data = production.choice ??= defaultProduction(film, { ...node, asset: "doors" });
   const examples = [
-    ["doors", "从站台全景切到车窗里的身影，最后拉回车门，暖色雨夜。"],
-    ["call", "从手机特写切到值班室的灯，电话里的声音延续到车门前。"],
-    ["reflection", "先看车窗里的林澄，再切回站台，让她和倒影短暂重合。"],
-    ["light", "从值班室的门外开始，灯亮起后切到手机，最后回到列车。"]
+    ["doors", "从夜间编辑部切到读者来信，让截稿倒计时保持可见。"],
+    ["call", "切入财经热线的录音波形，衔接编辑部收到的截图。"],
+    ["reflection", "交叉展示公告和待核截图，使用不同颜色标注来源。"],
+    ["light", "深夜新闻编辑部，焦点从桌上的文件转到直播控制台。"]
   ];
   const [published, call, reflection, light] = examples.map(([asset, prompt]) => {
     const existing = data.versions.findIndex((version) => version.example && version.asset === asset);
@@ -159,11 +159,11 @@ function hydrateBallots(state){
     }
   }
   if(state.film.id===trainId && !state.edition){
-    for(const [id,title,old] of [["idea-check","核对收款账户","跟随检票员"],["idea-tunnel","采访未收到退款的客户","走进地下通道"]]){
+    for(const [id,title,...old] of [["idea-check","核实平台赔付安排","核对收款账户","跟随检票员"],["idea-tunnel","回访收到假电话的用户","采访未收到退款的客户","走进地下通道"]]){
       state.elections[id]??={proposal:newProposal(state,title)};
       const p=state.elections[id].proposal;
-      if(p?.title===old)p.title=title;
-      if(p?.candidates?.[0]?.title===old)p.candidates[0].title=title;
+      if(old.includes(p?.title))p.title=title;
+      if(old.includes(p?.candidates?.[0]?.title))p.candidates[0].title=title;
     }
   }
   closeExpiredRounds(state);

@@ -10,11 +10,11 @@ const headerWallet = document.querySelector("#header-wallet");
 const createStoryButton = document.querySelector("#create-story");
 const createStoryOptions = document.querySelector("#create-story-options");
 const pages = {
-  "watch-list": { title: "主题列表" },
+  "watch-list": { title: "命题列表" },
   "release-demo": { title: "发行演示 · 货轮延期险", hash: "#watch/release-demo" },
   "watch-detail": { title: "命题详情" },
   "vote-list": { title: "分支视频投票", vote: true, hash: "#vote" },
-  "vote-all": { title: "全部主题投票", vote: true, hash: "#vote/all" },
+  "vote-all": { title: "全部命题投票", vote: true, hash: "#vote/all" },
   "vote-history": { title: "历史投票", vote: true, hash: "#vote/history" },
   "vote-detail": { title: "分支视频投票", vote: true },
   player: { title: "播放短片", suffix: "/play" },

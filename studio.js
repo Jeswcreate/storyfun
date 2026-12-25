@@ -281,7 +281,7 @@ function renderStudio(main, state) {
     const node = draft[id];
     const meta = storyNodeMeta(id);
     const asset = mediaAssets[node.asset];
-    const poster = asset?.poster ?? film.cover;
+    const poster = asset?.poster ?? film.seriesCover ?? film.cover;
     const stage = state.team.data.nodes[id]?.stage;
     const versions = (state.production[id]?.versions.length ?? 0) + (asset && !state.elections[id]?.current ? 1 : 0);
     const versionLabel = versions > 1 ? `<span class="stage-label node-version-count">${versions} 个版本</span>` : "";

@@ -81,7 +81,7 @@ function renderProduction(main, state, id, { onSettings, onTeam, onRehearse }) {
   const mediaKey = film.id+(state.edition?"/edition-"+state.edition:"")+"/"+id;
   const hasExample=false;
   const library = {
-    cover: { type: "image", name: "项目封面", src: film.cover }
+    cover: { type: "image", name: "剧集封面", src: film.seriesCover||film.cover }
   };
   for (const [assetId, clip] of Object.entries(film.assets)) {
     if (clip.reference) continue;

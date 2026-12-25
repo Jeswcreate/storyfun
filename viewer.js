@@ -49,12 +49,12 @@ function episodeRow(state, latest, multiple) {
   return `<button class="episode" type="button" data-play-edition="${state.edition}"
       ${state === latest ? 'id="episode-link"' : ""} aria-label="${htmlText(label)}">
     <span class="episode-art">
-      <img src="${htmlText(film.assets[saved.opening.asset].poster)}" alt="">
+      <img src="${htmlText(film.seriesCover || film.assets[saved.opening.asset].poster)}" alt="">
       <span class="episode-time">${mediaTime(episodeDuration(film, saved))}</span>
     </span>
     <span class="episode-copy">
       <strong>${htmlText(name)}${state === latest && progress.started && multiple ? "<small>最近观看</small>" : ""}</strong>
-      <span class="episode-title">${crew ? htmlText(crew)+" · " : ""}${htmlText(title)}</span>
+      <span class="episode-title">${film.perspective ? htmlText(film.perspective)+"视角 · " : ""}${crew ? htmlText(crew) : htmlText(title)}</span>
       <span class="episode-description">${htmlText(description)}</span>
       ${resume ? `<span class="episode-resume">${htmlText(resume)}</span>`
         : ""}
@@ -71,7 +71,7 @@ function renderWatchDetail(main, state) {
   const action = (progress.started ? "继续观看" : "开始观看") + " · " + htmlText(editionName(state));
   main.innerHTML = `
     <div class="watch-page page">
-      ${detailBar("watch-list", "返回主题列表", "命题详情")}
+      ${detailBar("watch-list", "返回命题列表", "命题详情")}
       ${filmHero(film, `
         <div class="actions">
           <button class="button primary" id="start-film" type="button">${icon("play")}${action}</button>
@@ -81,7 +81,7 @@ function renderWatchDetail(main, state) {
       ${topicRules(film)}
       <section class="episodes" aria-labelledby="episode-heading">
         <div class="section-line compact episode-heading">
-          <h2 id="episode-heading">同题剧集<small>${list.length} 部</small></h2>
+          <h2 id="episode-heading">同题剧集<small>${list.length} 部 · 剧情虚构</small></h2>
           <button type="button" class="text-button" id="public-share" aria-haspopup="dialog">${icon("people")}署名与分配</button>
         </div>
         ${list.map(item => episodeRow(item, state, multiple)).join("")}
@@ -207,7 +207,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     const node = story[id];
     const asset = mediaAssets[node.asset ?? story.opening.asset];
     area.innerHTML = `
-      <img class="scene-art" src="${node.asset ? asset.poster : film.cover}" alt="">
+      <img class="scene-art" src="${node.asset ? asset.poster : film.seriesCover||film.cover}" alt="">
       <div class="decision scene-overlay">
         <div class="scene-label">${icon("branch")}${layered ? (id === "choice" ? "第一次选择" : "第二次选择") : "剧情选择"}</div>
         <h2 id="choice-title" tabindex="-1">${htmlText(node.prompt)}</h2>

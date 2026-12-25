@@ -158,7 +158,7 @@ function routeEpisodePicker({ list, item }) {
     </summary>
     <div class="route-options">
       ${list.map(episode => `<button type="button" data-route-edition="${episode.edition}" aria-pressed="${episode === item}">
-        <img src="${htmlText(episode.film.assets[episode.saved.opening.asset].poster)}" alt="">
+        <img src="${htmlText(episode.film.seriesCover || episode.film.assets[episode.saved.opening.asset].poster)}" alt="">
         <span><b>${htmlText(editionName(episode))}</b>
           <small>${htmlText(episodeLabel(episode))}</small></span>
         ${episode === item ? icon("check") : ""}
@@ -200,7 +200,7 @@ function showRoutes(film, story, progress, onJump, picker) {
   }
   function card(node) {
     const { id, x, y, state } = node;
-    const poster = film.assets?.[story[id].asset]?.poster ?? film.cover;
+    const poster = film.assets?.[story[id].asset]?.poster ?? film.seriesCover ?? film.cover;
     const still = story[id].still ? ninthWindowStill(story[id].still)
       : `<img alt="" draggable="false" src="${htmlText(poster)}">`;
     const hints = links.filter((edge) => edge.parent === node && !edge.id).length;
@@ -212,7 +212,7 @@ function showRoutes(film, story, progress, onJump, picker) {
     </button>`;
   }
   openSheet("剧情路线", `<div class="route-map">
-    <img class="route-backdrop" src="${htmlText(film.cover)}" alt="">
+    <img class="route-backdrop" src="${htmlText(film.seriesCover || film.cover)}" alt="">
     <div class="route-top">${picker ? routeEpisodePicker(picker) : `<strong>${htmlText(film.title)}</strong>`}
       <small class="route-pan-hint" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M2 12h20m-20 0 3-3m-3 3 3 3m17-3-3-3m3 3-3 3M12 2v20m0-20-3 3m3-3 3 3m-3 17-3-3m3 3 3-3"/>
