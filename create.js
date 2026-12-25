@@ -33,23 +33,23 @@ async function readProjectImage(file) {
 }
 
 function renderCreateProject(root,edition,topicId){
-  const title=edition?"申请创作剧集":"提报命题";
+  const title=edition?"申请创作剧集":"提报叙事";
   const frames=edition?films.filter(f=>!isPresale(f)):films;
   const records=book.requests.filter(r=>r.edition===edition);
   const pending=records.find(r=>r.status==="草稿"&&(!edition||frames.some(f=>f.id===r.film))&&(!topicId||topicId===r.film));
   let cover=pending?.cover||"";
   root.innerHTML=`<div class="page request-page">${detailBar("studio-list","返回故事中心",title)}
     <div class="sf-create"><form id="request-form" class="sf-stack">
-    <h1>${title}</h1><p>${edition?"导演代表剧组申请，平台审核创意差异与授权。同题剧集共用剧币。":"提出一个可由不同剧组演绎的主题。平台审核通过后发布命题，公布预售价、票房下限和开盘时间。"}</p>
-    ${edition?`<label>所属命题<select class="sf-input" name="film">${frames.map(f=>`<option value="${f.id}">${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></label>
+    <h1>${title}</h1><p>${edition?"导演代表剧组申请，平台审核创意差异与授权。剧集共用该叙事的剧币。":"审核通过后，平台将发布叙事，公布预售价、最低预售票房和开盘时间。"}</p>
+    ${edition?`<label>所属叙事<select class="sf-input" name="film">${frames.map(f=>`<option value="${f.id}">${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></label>
       <div id="request-topic"></div>
       <div id="applicant" class="sf-head"></div>
       <label>创作方式<select name="type" class="sf-input"><option>独立创作新剧集</option><option>从已有剧集分叉</option></select></label>
       <div id="fork" class="sf-stack" hidden><p id="only-source" hidden></p><label>来源剧集<select class="sf-input" name="source"></select></label>
       <label>从第几集结尾开始<input class="sf-input" name="episode" type="number" min="1" value="1"></label>
       <label>沿用原片、时长与授权依据<textarea class="sf-input" name="rights" rows="3" placeholder="若只用剧本重拍，请将原编剧列入分配表"></textarea></label></div>`:""}
-    <label>${edition?"剧集名称":"命题标题"}<input name="title" class="sf-input" maxlength="36" required placeholder="${edition?"例如，快讯发出前":"例如，币安热钱包被盗"}"></label>
-    <label>${edition?"剧集简介":"命题说明与创作规则"}<textarea class="sf-input" rows="3" name="synopsis" required maxlength="800" placeholder="${edition?"写下你们对命题的演绎、主角和关键选择":"写明事件、时间和新闻出处，以及剧组可以从哪些角度创作"}"></textarea></label>
+    <label>${edition?"剧集名称":"叙事标题"}<input name="title" class="sf-input" maxlength="36" required placeholder="${edition?"例如，快讯发出前":"例如，币安热钱包被盗"}"></label>
+    <label>${edition?"剧集简介":"叙事说明与创作规则"}<textarea class="sf-input" rows="3" name="synopsis" required maxlength="800" placeholder="${edition?"介绍主角、故事和关键选择":"简述背景、时间、来源和创作要求"}"></textarea></label>
     <details class="request-more" ${pending?.difference||cover?"open":""}>
       <summary>${edition?"差异说明与":""}封面（选填）</summary>
       <div class="sf-stack">
@@ -61,7 +61,7 @@ function renderCreateProject(root,edition,topicId){
     <p role="status" id="request-msg"></p><div class="sf-actions"><button class="button outline" type="button" id="keep">保存草稿</button>
     <button class="button primary">提交平台审核</button></div></form>
     <aside class="sf-stack">${records.length?"<h3>我的申请</h3>":""}${records.map(r=>`<details class="request-record"><summary>${htmlText(r.title||"未命名")} · ${r.status}</summary><p>${edition?`<p>${htmlText(frames.find(f=>f.id===r.film)?.title||"")} ${r.group?" · "+htmlText(r.group):""}</p>`:""}<p>${htmlText(r.synopsis)}</p>${r.status==="草稿"&&edition&&r!==pending?`<a href="#edition/${r.film}" data-route class="text-button">继续填写</a>`:""}</details>`).join("")}
-    <a class="text-button" href="${edition?"#create":"#edition"}" data-route>${edition?"提报新命题":"从已有命题申请创作剧集"} ${icon("right")}</a></aside></div></div>`;
+    <a class="text-button" href="${edition?"#create":"#edition"}" data-route>${edition?"提报叙事":"申请创作剧集"} ${icon("right")}</a></aside></div></div>`;
   const form=root.querySelector("form"),fields=form.elements;
   const applicants=new Map();
   if(edition&&pending?.crewId)applicants.set(pending.film,pending.crewId);

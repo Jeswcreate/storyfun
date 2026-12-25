@@ -10,18 +10,18 @@ const headerWallet = document.querySelector("#header-wallet");
 const createStoryButton = document.querySelector("#create-story");
 const createStoryOptions = document.querySelector("#create-story-options");
 const pages = {
-  "watch-list": { title: "命题列表" },
+  "watch-list": { title: "叙事列表" },
   "release-demo": { title: "发行演示 · 货轮延期险", hash: "#watch/release-demo" },
-  "watch-detail": { title: "命题详情" },
-  "vote-list": { title: "分支视频投票", vote: true, hash: "#vote" },
-  "vote-all": { title: "全部命题投票", vote: true, hash: "#vote/all" },
+  "watch-detail": { title: "叙事详情" },
+  "vote-list": { title: "投票", vote: true, hash: "#vote" },
+  "vote-all": { title: "全部叙事", vote: true, hash: "#vote/all" },
   "vote-history": { title: "历史投票", vote: true, hash: "#vote/history" },
-  "vote-detail": { title: "分支视频投票", vote: true },
+  "vote-detail": { title: "投票", vote: true },
   player: { title: "播放短片", suffix: "/play" },
   "studio-list": { title: "故事中心", studio: true },
   "crew-list": { title: "我的剧组", studio: true, hash:"#studio/crews" },
   "studio-detail": { title: "项目详情", studio: true },
-  "project-create": {title:"提报命题",hash:"#create"},
+  "project-create": {title:"提报叙事",hash:"#create"},
   "edition-create": {title:"申请创作剧集",hash:"#edition"},
   "support": {title:"支持剧集",vote:true,hash:"#vote/support"},
   preview: { title: "预览作品", studio: true, suffix: "/preview" },
@@ -315,7 +315,7 @@ function showCreateStoryNode() {
   }
   const editable = projectFilms.filter((film) => filmStates.has(film.id) && projectEditAccess(film).canEdit);
   if (!editable.length) {
-    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>提报命题</a>`);
+    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>提报叙事</a>`);
     return;
   }
   const preferred=editable.find(f=>f.id===activePage.film?.id) || editable[0];
@@ -324,7 +324,7 @@ function showCreateStoryNode() {
   openSheet("创建故事节点", `
     <form id="create-node-form" class="create-node-form">
       <p class="dialog-intro">编剧或制作可免费创建草稿。</p>
-      <label class="field"><span>命题与剧集</span><select name="project" required>
+      <label class="field"><span>叙事与剧集</span><select name="project" required>
         ${editable.flatMap(film => {
           const states=editions.get(film.id);
           return states.map(s=>`<option value="${film.id}" data-edition="${s.edition}"${s===selected ? " selected":""}>${htmlText(film.title)}${film.topic?" · "+htmlText(editionName(s)):""}</option>`);

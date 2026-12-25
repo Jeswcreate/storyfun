@@ -125,7 +125,7 @@ function walletOrders(){
     ${detailRows(row.versions.map(x=>[htmlText(seriesRecordName(row.id,x.name)),x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · $"+tokenNumber(x.pct*row.amount,10)]))}</details>`).join("")}`:"",
     book.credits.length?`<p>已领取 AI 制作额度 ${book.credits.length} 次 · 仅用于制作，不可提现。</p>`:""
   ].join("");
-  return `<div class="sf-stack">${activity||`<p>暂无订单与分配记录</p><a class="text-button" ${routeLink("watch-list")}>浏览命题 ${icon("right")}</a>`}</div>`;
+  return `<div class="sf-stack">${activity||`<p>暂无订单与分配记录</p><a class="text-button" ${routeLink("watch-list")}>浏览叙事 ${icon("right")}</a>`}</div>`;
 }
 function assetDetail(f){
   const a=account(f);
@@ -134,7 +134,7 @@ function assetDetail(f){
     <p>${gateMessage(f)}</p>
     <details><summary>市价下跌会影响观影吗？</summary><p>单笔算例 · 以 $0.01 买入 500 枚，持仓本金为 $5。即使市价跌至 $0.005，市值变为 $2.50，观影资格仍然有效。卖出 100 枚后本金剩 $4，下次核验时需补足。</p></details>
     ${!isPresale(f)&&!f.localProject?'<button class="button outline" id="lock-ve">管理 ve 锁仓</button>':""}
-    <a class="button primary" ${storySectionLink(f,"trade")}>前往命题交易区</a></div>`);
+    <a class="button primary" ${storySectionLink(f,"trade")}>前往交易区</a></div>`);
   const lock=sheet.querySelector("#lock-ve");
   if(lock)lock.onclick=()=>lockDialog(f);
 }

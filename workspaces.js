@@ -99,7 +99,7 @@ function newBoardDialog(group){
   if(!boardMember(group.id))return;
   openSheet("新建画布",`<form class="sf-stack" id="new-board"><p>${htmlText(group.name)} · 仅本组成员可见</p>
     <label class="field">画布名称<input name="title" maxlength="32" required placeholder="例如，雨夜里的第二通电话" autocomplete="off"></label>
-    <p role="status">可以先创作，导演投稿时再选命题和剧集。</p><button class="button primary">创建并打开</button></form>`);
+    <p role="status">导演投稿时再选叙事、剧集和节点。</p><button class="button primary">创建并打开</button></form>`);
   const form=sheet.querySelector("#new-board");
   form.onsubmit=e=>{
     e.preventDefault();
@@ -128,7 +128,7 @@ function mountBoards(host,group){
 function chooseBoard(state,borrowNode){
   const available=memberCrews().filter(g=>!borrowNode||g.members[crewActor].includes("video")&&crewCanEnter(state,g));
   if(!available.length){
-    openSheet("我的剧组",`<div class="sf-stack"><p>${borrowNode?"引用落选片需要本组的制作岗位和该命题的共创资格。":"创建或加入剧组后，即可使用剧组画布。"}</p><a class="button primary" href="#studio/crews" data-route>我的剧组</a></div>`);
+    openSheet("我的剧组",`<div class="sf-stack"><p>${borrowNode?"引用落选片需要本组制作岗位和该叙事的共创资格。":"创建或加入剧组后，即可使用剧组画布。"}</p><a class="button primary" href="#studio/crews" data-route>我的剧组</a></div>`);
     return;
   }
   const active=currentCrew(state.team).id;

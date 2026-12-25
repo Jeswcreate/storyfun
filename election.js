@@ -9,7 +9,7 @@ function seedTrainChoice(film, node, production, elections) {
     ["doors", "从夜间编辑部切到读者来信，让截稿倒计时保持可见。"],
     ["call", "切入财经热线的录音波形，衔接编辑部收到的截图。"],
     ["reflection", "交叉展示公告和待核截图，使用不同颜色标注来源。"],
-    ["light", "深夜新闻编辑部，焦点从桌上的文件转到直播控制台。"]
+    ["light", "深夜的编辑部，焦点从桌上的文件转到直播控制台。"]
   ];
   const [published, call, reflection, light] = examples.map(([asset, prompt]) => {
     const existing = data.versions.findIndex((version) => version.example && version.asset === asset);

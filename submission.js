@@ -102,7 +102,7 @@ function chooseTarget(group,board,v,refresh){
   const topics=projectFilms.filter(f=>!ref||ref.targetFilm===f.id);
   openSheet("选择投稿节点",`<form class="sf-stack" id="cut-target">
     <p>${htmlText(group.name)} · ${htmlText(v.clip.title)}</p>
-    <label class="field">命题<select name="topic" required><option value="">请选择命题</option>
+    <label class="field">叙事<select name="topic" required><option value="">请选择叙事</option>
       ${topics.map(f=>`<option value="${f.id}">${htmlText(f.title)}${isPresale(f)?" · "+(phaseNames[saleStage(f)]||"到期核验"):!projectEditAccess(f).canEdit?" · 持仓未达标":""}</option>`).join("")}</select></label>
     <label class="field">剧集<select name="series" required></select></label>
     <label class="field">分支节点<select name="node" required></select></label>
@@ -127,7 +127,7 @@ function chooseTarget(group,board,v,refresh){
     series.innerHTML='<option value="">请选择剧集</option>'+choices.map(s=>`<option value="${s.edition}">${htmlText(editionName(s))}</option>`).join("");
     series.disabled=!choices.length;
     if(choices.length===1)series.value=choices[0].edition;
-    tip.innerHTML=!film?"":isPresale(film)?(saleStage(film)==="presale"?"预售期由获批剧组提交完整首版，不开放分支选片。":"该命题未开盘，不开放分支选片。"):!choices.length?
+    tip.innerHTML=!film?"":isPresale(film)?(saleStage(film)==="presale"?"预售期由获批剧组提交完整首版，不开放分支选片。":"尚未开盘，暂不开放分支选片。"):!choices.length?
       `共创持仓未达标。${buyTokenLink(film)}`:"";
     updateNodes();
   }

@@ -71,7 +71,7 @@ function renderWatchDetail(main, state) {
   const action = (progress.started ? "继续观看" : "开始观看") + " · " + htmlText(editionName(state));
   main.innerHTML = `
     <div class="watch-page page">
-      ${detailBar("watch-list", "返回命题列表", "命题详情")}
+      ${detailBar("watch-list", "返回叙事列表", "叙事详情")}
       ${filmHero(film, `
         <div class="actions">
           <button class="button primary" id="start-film" type="button">${icon("play")}${action}</button>
@@ -81,7 +81,7 @@ function renderWatchDetail(main, state) {
       ${topicRules(film)}
       <section class="episodes" aria-labelledby="episode-heading">
         <div class="section-line compact episode-heading">
-          <h2 id="episode-heading">同题剧集<small>${list.length} 部 · 剧情虚构</small></h2>
+          <h2 id="episode-heading">剧集<small>${list.length} 部</small></h2>
           <button type="button" class="text-button" id="public-share" aria-haspopup="dialog">${icon("people")}署名与分配</button>
         </div>
         ${list.map(item => episodeRow(item, state, multiple)).join("")}
@@ -115,9 +115,9 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
   main.innerHTML = `
     <div class="player-page page${preview ? "" : " audience-player"}">
       <div class="player-heading">
-        <button class="text-button" id="player-back" type="button">${icon("left")}${preview ? "返回项目详情" : "返回命题详情"}</button>
+        <button class="text-button" id="player-back" type="button">${icon("left")}${preview ? "返回项目详情" : "返回叙事详情"}</button>
         <h1>${htmlText(editionName(state))}</h1>
-        <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state)) + (film.topic?" · 虚构剧情":"")}</span>
+        <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state))}</span>
       </div>
       <section class="player-frame" aria-label="互动影片">
         <div id="scene" class="scene"></div>

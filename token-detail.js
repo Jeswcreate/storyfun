@@ -111,7 +111,7 @@ function marketTotals(film){
     <p>预售票房达标且至少一部完整剧集审核上架后，按预售价交付剧币。本金全部进入回购储备，创作费全部归创作者，释放节奏待定。</p></details>
     <details><summary>票房与购币支持额</summary>
     ${detailRows([["预售票房",presale===null?"暂无数据":money(presale)],["本地新增买入本金",money(buys)],["购币支持额 · 已记录",money((presale||0)+buys)],["观影票房 · 本钱包",walletIsConnected()&&book.box[film.id]?"$5.00":"—"]])}
-    <p>购币支持额已包含预售本金，仅计入有记录的买入。观影票房按同一钱包首次完整观看同一命题下任一正片折算一次，不计入现金分账。</p></details>`;
+    <p>购币支持额已包含预售本金，仅计入有记录的买入。每个钱包首次完整观看该叙事下任一正片时，折算一次观影票房，不计入现金分账。</p></details>`;
 }
 
 function renderTokenDetailChart(caps, period) {

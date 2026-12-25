@@ -138,7 +138,7 @@ function crewCard(entry){
     <div class="hub-card-body">
       <div class="hub-line"><div class="hub-faces">${people.slice(0,5).map(memberAvatar).join("")}<span>${people.length} 人</span></div>
         <span>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</span></div>
-      <p>${stories?stories+" 个命题　·　"+nodes.length+" 个节点":"尚未参与制作"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
+      <p>${stories?stories+" 个叙事　·　"+nodes.length+" 个节点":"尚未参与制作"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
     </div></a>`;
 }
@@ -151,7 +151,7 @@ function createCrewDialog(onCreated){
       <label><input type="radio" name="kind" value="multi" checked><span><b>多人剧组</b><small>建组后邀请成员，再分配岗位。</small></span></label>
       <label><input type="radio" name="kind" value="solo"><span><b>单人剧组</b><small>我兼任导演、编剧、制作和监制，也可以稍后邀请成员。</small></span></label>
     </div>
-    <p role="status">剧组画布无需持币，参与命题时核验共创资格。</p>
+    <p role="status">使用画布无需持币，参与叙事创作时核验持仓。</p>
     <button id="save-group" class="button primary">创建剧组</button>
   </form>`);
   sheet.scrollTop=0;
@@ -299,7 +299,7 @@ function participateDialog(group){
   const first=projectFilms.find(f=>crewCanEnter(filmStates.get(f.id),group))||projectFilms[0];
   openSheet("参与制作",`<div class="sf-stack hub-join">
     <div><h3>${htmlText(group.name)}</h3><p>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</p></div>
-    <label>选择命题<select class="sf-input" id="hub-project">${projectFilms.map(f=>`<option value="${f.id}" ${f.id===first.id?"selected":""}>${htmlText(f.title)} · $${projectEditAccess(f).symbol}</option>`).join("")}</select></label>
+    <label>选择叙事<select class="sf-input" id="hub-project">${projectFilms.map(f=>`<option value="${f.id}" ${f.id===first.id?"selected":""}>${htmlText(f.title)} · $${projectEditAccess(f).symbol}</option>`).join("")}</select></label>
     <div class="sf-stack" id="hub-target"></div>
   </div>`);
   sheet.scrollTop=0;
@@ -310,7 +310,7 @@ function participateDialog(group){
     const {early,editMinimum,balance,symbol}=projectEditAccess(f);
     if(!crewCanEnter(state,group)){
       target.innerHTML=early?`<p>${phaseNames[saleFor(f).status]} · 仅获批的首期剧组可以在开盘前制作。</p>
-        <a class="button outline" ${routeLink("watch-detail",f)}>查看命题详情</a>`:
+        <a class="button outline" ${routeLink("watch-detail",f)}>查看叙事详情</a>`:
         `<p>当前账户还差 ${tokenNumber(editMinimum-balance)} $${symbol} 达到共创门槛。每位成员需单独达标。</p>
         <a class="button primary" ${storySectionLink(f,"trade")}>前往交易区</a>`;
       return;
@@ -435,7 +435,7 @@ function renderCrewDetail(host,entry){
           <p>${htmlText(m.role)}</p></div></li>`).join("")}</ul>
         ${pendingMembers(group)}
       </section>
-      <section class="hub-stories"><h2>参与制作 <small>${stories} 个命题 · ${nodes.length} 个节点</small></h2>
+      <section class="hub-stories"><h2>参与制作 <small>${stories} 个叙事 · ${nodes.length} 个节点</small></h2>
         ${works.length?works.map(crewWork).join("")+'<p class="sf-note">收益按已结算作品汇总。暂无整片结算数据的作品标为待统计。</p>':
           `<div class="hub-blank hub-no-work">${icon("film")}<h3>尚未参与制作</h3><p>点击「参与制作」，选择剧集或具体节点。</p></div>`}
       </section>

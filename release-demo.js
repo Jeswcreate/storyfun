@@ -10,14 +10,14 @@ function renderReleaseDemo(main) {
 
   main.innerHTML = `<div class="page watch-page demo-page">
     <div class="detail-bar">
-      <a class="text-button" ${routeLink("watch-list",null,true)}>${icon("left")}返回命题列表</a>
+      <a class="text-button" ${routeLink("watch-list",null,true)}>${icon("left")}返回叙事列表</a>
       <button class="text-button" data-demo-action="reset">${icon("redo")}重新演示</button>
     </div>
     <header class="demo-banner">
       <img src="assets/n-harbor.webp" alt="">
-      <div><span>${icon("play")}发行演示 · 虚构案例</span>
+      <div><span>${icon("play")}发行演示</span>
         <h1>${title} <small>$${symbol}</small></h1>
-        <p>初始余额 ${money(initialCash)}，与钱包和其他命题独立。</p>
+        <p>初始余额 ${money(initialCash)}，不影响钱包和其他叙事。</p>
       </div>
     </header>
     <section class="release" aria-labelledby="demo-heading"></section>
@@ -62,7 +62,7 @@ function renderReleaseDemo(main) {
       ${detailRows([["本金转入回购储备",money(sale.base)],["创作费转入共创池",money(sale.base*.2)]])}
       <h3>${order?"预购已交付":"未参与预购"}</h3>
       ${detailRows([["开盘交付",tokenNumber(order?.quantity||0)+" 枚"],["演示余额",cashAmount(cash)],["剩余购入本金",access],
-        ["观影资格",canWatch?"同题剧集均可看":position.cost===null?"待核对":"还差 "+cashAmount(roundTo(5-position.cost))]])}
+        ["观影资格",canWatch?"剧集均可看":position.cost===null?"待核对":"还差 "+cashAmount(roundTo(5-position.cost))]])}
       ${last?`<p class="demo-receipt">${last}</p>`:""}
       <p>按开盘价演示普通买卖。手续费的 70% 归创作者，30% 归平台。曲线参数与回购规则待定。</p>
     </div><div class="token-detail demo-trade">${tradeBox({symbol,price})}</div>`;

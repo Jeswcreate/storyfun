@@ -78,7 +78,7 @@ function storyChoiceIds(story) {
   return Object.keys(story).filter((id) => Array.isArray(story[id].options));
 }
 
-// 每部同题剧的开场、选项和结局都对应独立短片。保留原节点标识，兼容旧进度。
+// 每部剧集的开场、选项和结局都对应独立短片。保留原节点标识，兼容旧进度。
 function newsreel(series, clips) {
   return Object.fromEntries(Object.entries(clips).map(([key,[title,duration,...lines]])=>{
     const step=duration/lines.length;
@@ -161,7 +161,7 @@ const trainSpinOffs = [
   }
 ];
 
-// FTX 同题剧集。共用命题与剧币，分开保存故事、片段及观看进度。
+// FTX 剧集。共用叙事与剧币，分开保存故事、片段及观看进度。
 // 分支节点沿用画布上、下两条路线的固定位置。字幕由播放器叠加。
 function ftxEpisode(series, nodes) {
   const story = {}, videos = {};
@@ -190,7 +190,7 @@ const ftxEpisodes = [
     ]],
     choice: ["旧邮箱", 7, [
       "邮箱里只剩一封入金通知，附件打不开。",
-      "桌上有个旧 U 盘。朋友又把判决新闻发来了。"
+      "桌上有个旧 U 盘。朋友又发来了判决结果。"
     ], "周然先找哪条线索？", [["查找转账记录","a"],["先看法院判决","b"]]],
     a: ["原始凭证", 10, [
       "U 盘里有当年的银行流水。",
@@ -198,7 +198,7 @@ const ftxEpisodes = [
       "周然拨了回去。「找到了。咱们一笔一笔对。」"
     ], "两人找到了原始汇款记录，把各自的入金金额分清了。"],
     b: ["判决之外", 10, [
-      "新闻里写了刑期，没写他俩的到账日。",
+      "判决只写了刑期，没说两人的钱何时到账。",
       "周然删掉了打了一半的「快了」。",
       "「我也不知道。你还留着银行回单吗？」"
     ], "周然没有把宣判当成到账通知。这一次，他对朋友说了实话。"]
@@ -446,7 +446,7 @@ const seriesCatalog = [
     synopsis: "一万枚稳定币到账，换成美元却少了一千。买卖双方争的是合同里的计价单位。"
   },
   {
-    id: "silent-bronze-bell", title: "最后一箱银子", genre: "古装改编",
+    id: "silent-bronze-bell", title: "最后一箱银子", genre: "古装",
     seriesCover: "assets/s-bank.webp",
     synopsis: "把银行挤兑搬进古代钱庄。门前排起长队，掌柜的亲戚却来敲后门。"
   },
@@ -469,7 +469,7 @@ const seriesCatalog = [
   }
 ];
 
-// 事实、出处、命题封面与各剧组创作的剧情和海报分开保存。
+// 事实、出处、叙事封面与各剧组创作的剧情和海报分开保存。
 const topics = {
   "after-last-train": {
     title: "币安被盗约 63 亿美元", brief: "币安称，热钱包遭入侵，相关损失由平台承担。",

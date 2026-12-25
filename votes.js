@@ -125,8 +125,8 @@ function versionSupport(host,film=films[0]){
   const a=account(film),connected=walletIsConnected(),symbol=demoMarkets[film.id].symbol;
   const free=available(film)-Object.values(a.support).reduce((n,x)=>n+x,0);
   host.innerHTML=`<div class="sf-stack"><div class="sf-head"><h2>用剧币支持剧集</h2>
-    <select aria-label="选择命题" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
-    <p>同题剧集按各自获得的剧币支持比例分配收益，分配后不追溯。</p>
+    <select aria-label="选择叙事" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
+    <p>各剧集按剧币支持占比分配收益，已分配的收益不变。</p>
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
       <img class="sf-cover" src="${editions.get(film.id)[i].film.seriesCover||film.cover}" alt="">
       <div class="sf-head"><h3>${name}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
@@ -175,8 +175,8 @@ function renderVoting(root,view,state){
     historyExamples(host,state);
     return;
   }
-  host.innerHTML=`<div class="sf-head"><h2>${all?"全部命题":"正在投票"}</h2>
-    <a class="text-button" ${routeLink(all?"vote-list":"vote-all")}>${all?"只看投票中":"全部命题"}${icon("right")}</a></div>
+  host.innerHTML=`<div class="sf-head"><h2>${all?"全部叙事":"正在投票"}</h2>
+    <a class="text-button" ${routeLink(all?"vote-list":"vote-all")}>${all?"只看投票中":"全部叙事"}${icon("right")}</a></div>
     <p class="sf-note">每周一轮 · 每轮 48 小时 · 按开票时 ve 票权计票，截止后揭票</p>
     <div class="vote-stories">${list.map(({film})=>{
       const items=activeRounds(film),voted=items.filter(x=>x.r.votes[demoWallet.address]!==undefined).length;
@@ -238,7 +238,7 @@ function renderVoteStory(host,state){
   const ftx=film.id===ftxId;
   const blocks=votingBlocks(items),ballotClips=[];
   host.innerHTML=`<div class="sf-stack">
-    <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}命题列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
+    <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}返回投票列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
     <div class="sf-head"><h2>${htmlText(film.title)}</h2>${!isPresale(film)?`<button class="button outline" id="ve">${connected?"管理 ve 锁仓":"连接钱包"}</button>`:""}</div>
     ${ftx?`<div class="sf-head"><a class="text-button" id="vote-to-studio" ${routeLink("studio-detail",film)}>故事中心 · 查看剧组 ${icon("right")}</a>
       ${ftxTry(film,"vote-detail",activePage.hash)}</div>${voteSeriesTabs(film,selected)}`:""}
@@ -309,8 +309,8 @@ function renderVoteHistory(host, states, filter) {
   const included = states.filter((state) => state === filter || editions.get(state.film.id).some(hasVotingHistory));
   host.innerHTML = `${filter?.film.id===ftxId?`<div class="sf-head"><a class="text-button" ${routeLink("vote-detail",filter.film)}>${icon("left")}返回 FTX 投票</a>${ftxTry(filter.film,"vote-detail")}</div>`:""}
   <div class="history-tools">
-    <select aria-label="筛选命题">
-      <option value="">全部命题</option>
+    <select aria-label="筛选叙事">
+      <option value="">全部叙事</option>
       ${included.map((state) => `<option value="${state.film.id}" ${state === filter ? "selected" : ""}>${htmlText(state.film.title)}</option>`).join("")}
     </select>
     ${connected ? `<label><input type="checkbox">只看我参与的</label>` :
@@ -328,7 +328,7 @@ function renderVoteHistory(host, states, filter) {
       (!filter || filter.film.id === state.film.id) && (!mine?.checked || Object.hasOwn(record.votes, demoWallet.address)));
     list.innerHTML = rows.map(({ state, record }) => historyRow(state, record, connected)).join("") ||
       `<div class="vote-empty"><h2>${mine?.checked ? "暂无我参与的历史投票" : "暂无历史投票"}</h2>
-        <a class="button outline" ${routeLink("vote-list")}>查看正在投票的命题${icon("right")}</a></div>`;
+        <a class="button outline" ${routeLink("vote-list")}>查看进行中的投票${icon("right")}</a></div>`;
   }
   draw();
 }

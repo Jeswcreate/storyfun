@@ -353,7 +353,7 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
   .featured-film .featured-actions {flex-direction:column;gap:5px}
   .featured-film .featured-actions .featured-link {margin-top:0}
 }
-/* 命题与同题剧集 */
+/* 叙事与剧集 */
 .film-heading .topic-key,.series-line>span {font-size:13px; font-weight:600; color:var(--accent); flex:none}
 .film-card .film-heading {gap:6px 12px;align-items:center}
 .film-card .film-heading h3 {flex:1;min-width:0}

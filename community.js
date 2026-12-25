@@ -36,7 +36,7 @@ function showCrewGate(main, state) {
       <div class="actions">${balance === null ? '<button type="button" class="button primary" id="join-connect">连接钱包</button>' : buyTokenLink(film)}
       ${voteLink(state)}
       ${ftxTry(film,"studio-detail")}
-      ${publicStory || film.preproduction ? `<a class="button outline" ${routeLink("watch-detail", film)}>查看命题详情</a>` : ""}</div></section>
+      ${publicStory || film.preproduction ? `<a class="button outline" ${routeLink("watch-detail", film)}>查看叙事详情</a>` : ""}</div></section>
   </div>`;
   if (balance === null) main.querySelector("#join-connect").onclick = () => showWalletConnect();
 }
@@ -321,7 +321,7 @@ function renderCommunityDetail(main, state) {
   const { film } = state;
   const { symbol } = projectEditAccess(film);
   main.innerHTML = `<div class="watch-page page">
-    ${detailBar("watch-list", "返回命题列表", "共创故事")}
+    ${detailBar("watch-list", "返回叙事列表", "共创故事")}
     ${filmHero(film, `<span class="project-token">$${htmlText(symbol)}</span>`)}
     <div data-extras></div><div data-token-detail></div>
   </div>`;

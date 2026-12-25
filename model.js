@@ -62,9 +62,9 @@ function gateMessage(film){
   if(saleStage(film)==="refund")return "未开盘，预售款已原路退回";
   if(saleStage(film)==="announced")return "已定档，尚未开始预售";
   if(isPresale(film))return "剧币尚未交付，预售订单不计入持仓";
-  if(cost===null&&account(film).proven)return "已满足 5 美元 · 同题剧集均可看";
+  if(cost===null&&account(film).proven)return "已达 5 美元门槛 · 剧集均可看";
   if(cost===null)return "持仓成本待核对，多笔购入或转入的成本规则待定";
-  return `剩余购入本金 ${money(cost)} · ${cost>=5?"同题剧集均可看":"还差 "+money(5-cost)}`;
+  return `剩余购入本金 ${money(cost)} · ${cost>=5?"剧集均可看":"还差 "+money(5-cost)}`;
 }
 function watchGate(state,resume){
   const f=state.film;
@@ -73,12 +73,12 @@ function watchGate(state,resume){
     ? tradeQuote("buy",5,curvePriceAt(demoMarkets[f.id].caps,0)) : null;
   const direct=quote && quote.payment<=book.cash && Number.isFinite(quote.quantity);
   openSheet("观影资格",`<div class="sf-stack"><h3>${gateMessage(f)}</h3>
-    <p>持有本命题剧币的购入本金满 5 美元，即可观看同一命题下的所有剧集。费用不计入，观看不扣币，市价涨跌不影响资格。</p>
+    <p>持有的 $${demoMarkets[f.id].symbol} 购入本金满 5 美元，即可观看该叙事下的全部剧集。费用不计入本金，观看不扣币，市价涨跌不影响资格。</p>
     ${direct?`<button type="button" class="button primary" id="watch-buy">模拟买入 $5 并观看《${htmlText(editionName(state))}》</button>`:""}
     <a class="button ${direct?"outline":"primary"}" ${storySectionLink(f,"trade")}>${isPresale(f)?"查看预售":"前往交易区"}</a></div>`);
   if(direct) sheet.querySelector("#watch-buy").onclick=()=>confirmTrade(f,quote,resume);
 }
-// 每个命题独立取剧名。切换到同题的另一部剧后，首部片名仍从命题目录读取。
+// 每个叙事独立取剧名。切换到同一叙事下的另一部剧后，首部片名仍从叙事目录读取。
 function editionNames(film) {
   const primary=films.find(item=>item.id===film.id) || film;
   return [primary.seriesTitle || "原版", ...(extraSeries[film.id] || []).map(item=>item.title)];
@@ -117,7 +117,7 @@ function editionPicker(state){
   const {film,edition}=state;
   if(!film.topic)return "";
   const titles=editionNames(film);
-  const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择同题剧集">${titles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
+  const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择剧集">${titles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
   return `${topicRules(film,{includeNews:true})}<section class="sf-editions">${tabs}<p>${htmlText(film.teaser)}</p>${ftxWork(state)}</section>`;
 }
 function mountEdition(state){
@@ -268,7 +268,7 @@ function releaseOverview(sale, price, firstCrewFilm) {
       ${detailRows(refunded ?
         [["已退购币本金",money(base)],["已退创作费",cashAmount(pool)],["全剧累计退款",cashAmount(base+pool)]] :
         [["共创池 · 创作费托管中",cashAmount(pool)],["首期制作",complete?"完整剧集已审核上架":"等待完整剧集审核上架"]])}`}
-    <p>${refunded ? "本命题未开盘，已退回的预售本金不计入购币支持额。" :
+    <p>${refunded ? "未开盘，退回的预售本金不计入购币支持额。" :
       "到期时票房达标且至少一部完整剧集通过审核并上架，按预售价开盘。否则本金和创作费全额原路退回。"}</p>
     ${firstCrewFilm ? `<a class="text-button" ${routeLink("studio-detail",firstCrewFilm)}>进入首期制作 ${icon("right")}</a>` : ""}
   </div>`;
