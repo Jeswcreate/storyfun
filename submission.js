@@ -1,7 +1,10 @@
 "use strict";
 
 function cutProgress(v){
-  if(v.stage==="series")return {status:"current",label:"剧集已上架"};
+  if(v.stage==="series"){
+    const r=book.requests.find(r=>r.entryId===v.entryId);
+    return {status:"current",label:r?.status==="已上架"?"剧集已上架":r?.status||"已提交"};
+  }
   if(v.stage!=="published"){
     const label={accepted:"待导演投稿",platform:"平台审核中",revision:"待修改"}[v.stage];
     return {status:v.stage||"pending",label:label||"待监制验收"};
@@ -45,7 +48,7 @@ function cutControls(group,v){
     actions=`<button class="button outline" data-cut="approve">模拟平台审核通过</button>
       <button class="text-button" data-cut="reject">模拟平台退修</button>`;
   }else if(v.stage==="accepted"){
-    actions=roles.includes("lead")?`<button class="button primary" data-cut="submit">选择投稿节点</button>${v.reference?"":'<button class="button outline" data-cut="series">提交剧集</button>'}`:"<p>已验收，等待本组导演投稿。</p>";
+    actions=roles.includes("lead")?`<button class="button primary" data-cut="submit">选择投稿节点</button>${v.reference?"":'<button class="button outline" data-cut="series">加入剧集编排</button>'}`:"<p>已验收，等待本组导演投稿。</p>";
   }else if(v.stage==="revision"){
     actions="<p>请由制作修改后生成新版本。</p>";
   }else{

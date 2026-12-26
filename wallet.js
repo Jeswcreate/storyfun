@@ -80,7 +80,7 @@ function renderWalletStoryNodes(){
     const pct=v?.sheet.rows.find(r=>r[0]===accountName("self"))?.[2];
     return `<details class="sf-box">
       <summary>${htmlText(row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
-      <p>${htmlText(film.title)} · ${editionName(state)} · 第 1 集 · ${htmlText(assigned?.name||v?.sheet.name||"剧组待确认")}</p>
+      <p>${htmlText(film.title)} · ${htmlText(seriesName(state))} · 第 ${episodeNo(state)} 集 · ${htmlText(assigned?.name||v?.sheet.name||"剧组待确认")}</p>
       ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",row.receipt?row.receipt.percent+"%":pct!==undefined?pct+"%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
       ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。冻结之后按 30% 获得 $72,000。</p>
         <details><summary>查看收入来源和各剧集分配</summary>

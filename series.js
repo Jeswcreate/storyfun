@@ -12,12 +12,12 @@ const audienceKey = "storyfun-audience-v1";
 const audience = readLocal(audienceKey,{});
 
 function seriesKey(item) {
-  return item.entryId || item.film.id + ":" + item.edition;
+  return item.entryId || item.film.id + ":" + (item.head??item.edition);
 }
 
 function seriesStats(item) {
   const local = audience[seriesKey(item)] || {};
-  const [plays, hearts] = audienceSamples[item.film.id]?.[item.edition] || [0,0];
+  const [plays, hearts] = audienceSamples[item.film.id]?.[item.head??item.edition] || [0,0];
   return { plays: plays + (local.viewers?.length || 0), hearts: hearts + Number(!!local.liked),
     liked: !!local.liked, favorite: !!local.favorite };
 }
@@ -74,54 +74,15 @@ function showFavorites() {
   };
 }
 
-// Keep publication order stable for existing support balances and saved ballots.
-function submittedSeries(film) {
-  return book.requests.filter(r=>r.film===film.id && r.edition && r.entryId && r.clip && r.status==="已上架")
-    .reverse().map((r,i)=>({
-      entryId:r.entryId, publication:r, edition:editions.get(film.id).length+i,
-      film:{...film,seriesTitle:r.title,seriesCover:r.cover||r.clip.poster,teaser:r.synopsis,
-        perspective:"",preproduction:false}
-    }));
-}
-
+// Public support uses one slot per series, even as new chapters are released.
 function publicSeries(film) {
-  return editions.get(film.id).concat(submittedSeries(film));
+  return editions.get(film.id).filter(s=>!s.part);
 }
 
 function countSeriesPlay(item) {
   if(!walletIsConnected() || !mayWatch(item.film))return;
   const viewers=audience[seriesKey(item)]?.viewers || [];
   if(!viewers.includes(demoWallet.address))updateAudience(item,{viewers:[...viewers,demoWallet.address]});
-}
-
-function playPublication(item) {
-  if(!mayWatch(item.film))return watchGate(item,()=>playPublication(item));
-  const r=item.publication;
-  openSheet(r.title,`<div class="sf-stack">
-    <video class="asset-video" controls autoplay playsinline src="${htmlText(r.clip.file)}" poster="${htmlText(r.cover)}"></video>
-    <details><summary>署名与分配 · ${htmlText(r.group)}</summary>${splitDisplay(r.sheet.rows)}</details>
-  </div>`);
-  bindClipPlayers(sheet,[r.clip]);
-  const video=sheet.querySelector("video");
-  const seconds=audience[item.entryId]?.seconds;
-  if(seconds) video.onloadedmetadata=()=>{ if(seconds < video.duration) video.currentTime=seconds; };
-  video.onplaying=()=>{
-    if(!sheet.open||!video.isConnected)return;
-    countSeriesPlay(item);
-    const controls=main.querySelector(`[data-series-key="${item.entryId}"] .series-social`);
-    if(controls)controls.innerHTML=seriesInteractions(item);
-  };
-  video.onpause=()=>{if(video.currentTime)updateAudience(item,{seconds:video.ended?0:video.currentTime});};
-  video.onended=()=>{
-    const storage={plays:"storyfun-plays:"+r.entryId};
-    recordCompletion({...item,storage,plays:readLocal(storage.plays,{}),saved:{opening:{asset:r.entryId}},
-      elections:{opening:{current:{credits:r.credits}}}},"opening",video);
-  };
-  sheet.addEventListener("close",()=>{
-    if(activePage.view!=="watch-detail"||activePage.film?.id!==r.film)return;
-    const section=main.querySelector(".episodes");
-    if(section) for(const s of seriesList(item.film))section.append(section.querySelector(`[data-series-key="${seriesKey(s)}"]`));
-  },{once:true});
 }
 
 function locateSeries(key) {
@@ -131,14 +92,15 @@ function locateSeries(key) {
 }
 
 function seriesName(item) {
-  return item.entryId ? item.film.seriesTitle : editionName(item);
+  return item.film.seriesTitle||editionNames(item.film)[item.head??item.edition]||"原版";
 }
 
 function seriesList(film) {
   return publicSeries(film).sort((a,b)=>seriesStats(b).plays-seriesStats(a).plays);
 }
 
-function seriesCrew({film,edition,publication}) {
+function seriesCrew({film,edition,head,publication}) {
+  edition=head??edition;
   if(publication)return publication.group;
   if(film.id===ftxId)return ftxCrews[edition]?.name;
   return film.id===trainId ? [crewHistory.light.name,crewHistory.ticket.name,"星野剧组"][edition] : "";
@@ -151,10 +113,11 @@ function seriesRow(item) {
   const playable=!film.preproduction;
   const exhibit=!item.entryId && film.id==="ninth-window";
   const byline=[film.perspective,crew].filter(Boolean).join(" · ");
-  const resume=playable && progress?.started ? playbackLabel(item) : "";
+  const parts=chapterList(item),recent=recentChapter(parts);
+  const resume=playable && recent.progress.started ? (parts.length>1?"第 "+episodeNo(recent)+" 集 · ":"")+playbackLabel(recent) : "";
   const art=`<span class="episode-art">
       <img src="${htmlText(film.seriesCover || film.cover)}" alt="">
-      ${playable?`<span class="episode-time">${mediaTime(item.publication?.clip.duration ?? episodeDuration(film,saved))}</span>`:""}
+      ${playable?`<span class="episode-time">${parts.length>1?"全 "+parts.length+" 集":mediaTime(episodeDuration(film,saved))}</span>`:""}
     </span>`;
   const copy=`<span class="episode-copy">
       <strong>${htmlText(name)}</strong>
@@ -168,13 +131,13 @@ function seriesRow(item) {
       `<div class="episode cover-only">${art}${copy}</div>`}
     <div class="series-tools">
       <div class="series-social">${seriesInteractions(item)}</div>
-      ${!item.entryId && (playable || exhibit) ? `<button type="button" class="text-button" data-map="${edition}" aria-haspopup="dialog" aria-label="${htmlText(name)}，剧情路线">${icon("branch")}剧情路线</button>`:""}
+      ${playable || exhibit ? `<button type="button" class="text-button" data-map="${edition}" aria-haspopup="dialog" aria-label="${htmlText(name)}，剧情路线">${icon("branch")}剧情路线</button>`:""}
     </div>
   </article>`;
 }
 
 function renderWatchDetail(main, state) {
-  const {film} = state;
+  const film=editions.get(state.film.id)[0].film;
   const list = seriesList(film);
   const submit = canSubmitSeries(film)
     ? `<a class="button primary submit-series" data-route href="#edition/${film.id}">${icon("plus")}提交剧集</a>` : "";
@@ -193,16 +156,17 @@ function renderWatchDetail(main, state) {
       <div data-extras></div>
       <div data-token-detail></div>
     </div>`;
+  if(earlyPhase(film))mountPlans(main.querySelector(".episodes"),film);
   mountTokenDetail(main, film);
   main.querySelectorAll(".series-row").forEach((row,i)=>{
     const item=list[i];
     bindInteractions(row,item);
     const play=row.querySelector("[data-play-edition]");
-    if(play) play.onclick=()=>item.entryId ? playPublication(item) : playEpisode(item);
+    if(play) play.onclick=()=>playEpisode(recentChapter(chapterList(item)));
     const map=row.querySelector("[data-map]");
     if(map) map.onclick=()=>film.id==="ninth-window"
       ? showRoutes({...film,title:film.seriesTitle}, ninthWindowRoute.story, ninthWindowRoute.progress)
-      : showEpisodeRoutes(item);
+      : showEpisodeRoutes(recentChapter(chapterList(item)));
   });
   const credits=main.querySelector("#public-share");
   if(credits)credits.onclick=()=>publishedSplits(list.find(item=>!item.film.preproduction));

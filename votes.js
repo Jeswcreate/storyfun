@@ -132,7 +132,7 @@ function versionSupport(host,film=films[0]){
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
       <img class="sf-cover" src="${htmlText(entries[i].film.seriesCover||film.cover)}" alt="">
       <div class="sf-head"><h3>${htmlText(name)}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
-      <p>${film.id===ftxId&&ftxCrews[i]?ftxCrews[i].name+" · ":""}${htmlText(entries[i].film.teaser)}</p>
+      <p>${seriesCrew(entries[i])?htmlText(seriesCrew(entries[i]))+" · ":""}${htmlText(entries[i].film.teaser)}</p>
       <progress max="1" value="${pct||0}"></progress>
       <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
       <button class="button outline" data-support="${i}">支持这部剧集</button></article>`).join("")}</div>
@@ -199,7 +199,7 @@ function proposalCards(group,connected){
     " 截止"+(connected?(p.snapshot?" · 我的票权 "+tokenNumber(p.snapshot):" · 本轮无票权"):"");
   return `<div>
       <div class="sf-head"><h3>「${htmlText(pitchSource(state,r))}」之后</h3><span class="sf-mark">${group.length} 条剧情提案</span></div>
-      <p class="pitch-premise">${htmlText(ftxCases[state.edition].premise)}</p>
+      <p class="pitch-premise">${htmlText(ftxCases[state.edition]?.premise||state.chapterIntro||state.film.teaser)}</p>
       <p>每条提案独立表决，可同时支持多条，截止后揭票。</p>
       ${common?`<p>${deadline(r)}</p>`:""}
     </div>
@@ -246,14 +246,14 @@ function renderVoteStory(host,state){
       ${ftxTry(film,"vote-detail",activePage.hash)}</div>${voteSeriesTabs(film,selected)}`:""}
     ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
     ${blocks.map(({id,state:s,r,idea,index:i,group},position)=>{
-      const heading=ftx&&blocks[position-1]?.state!==s?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${editionName(s)}</b><small>${ftxCrews[s.edition].name} · ${s.film.perspective}视角</small></div></div>`:"";
+      const heading=ftx&&blocks[position-1]?.state!==s?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${htmlText(editionName(s))}</b><small>${htmlText(seriesCrew(s))}${s.film.perspective?" · "+htmlText(s.film.perspective)+"视角":""}</small></div></div>`:"";
       if(group)return `<section class="sf-voting sf-stack pitch-section">${heading}${proposalCards(group,connected)}</section>`;
       const picked=connected?r.votes[demoWallet.address]:undefined;
       const candidates=branchEntries(r,true);
       const contest=ftx&&!idea;
       const crews=contest?new Set(candidates.map(([k])=>s.production[id]?.versions[k]?.sheet?.crewId).filter(Boolean)):null;
       return `<section class="sf-voting sf-stack" data-ballot="${i}">${heading}<div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":ftx?"成片投票":"节点选片"} · 第 ${r.number} 轮</span></div>
-        <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${heading?"":editionName(s)+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
+        <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${heading?"":htmlText(editionName(s))+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
         ${r.outline||r.focus?`<p class="vote-outline">${htmlText(r.outline||r.focus)}</p>`:""}
         ${crews?.size?`<b class="ftx-count">${crews.size} 个剧组参选</b>`:""}
         <div class="${idea?"":contest?"sf-grid ftx-contest":"sf-grid"}">${candidates.map(([k,entry])=>{
@@ -351,7 +351,7 @@ function historyRow(state, record, connected) {
       <img src="${htmlText(poster)}" alt="">
       <div><a ${seriesVoteLink(state)}>${htmlText(film.title)}${icon("right")}</a>
         <h3>${htmlText(record.branch || "未命名分支")}</h3>
-        <small>${editionName(state)} · ${record.sourceTitle?"「"+htmlText(record.sourceTitle)+"」之后 · ":""}${pitch&&record.options[0]?.crew?htmlText(record.options[0].crew)+" · ":""}${record.kind||"节点正片"} · 第 ${record.number} 轮 · 共 ${tokenNumber(record.total)} 票</small></div>
+        <small>${htmlText(editionName(state))} · ${record.sourceTitle?"「"+htmlText(record.sourceTitle)+"」之后 · ":""}${pitch&&record.options[0]?.crew?htmlText(record.options[0].crew)+" · ":""}${record.kind||"节点正片"} · 第 ${record.number} 轮 · 共 ${tokenNumber(record.total)} 票</small></div>
     </div>
     <dl>
       <div><dt>我的投票</dt><dd>${picked ? (pitch?"已支持":describe(picked)) : label}</dd></div>

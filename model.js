@@ -105,7 +105,10 @@ function seriesRecordName(id,name){
   const slot=Math.max(old.indexOf(name),prior.indexOf(name),previousSeriesNames[id]?.indexOf(name)??-1);
   return editionNames(film)[slot]||name;
 }
-function editionName(state){return editionNames(state.film)[state.edition||0];}
+function editionName(state){
+  const title=seriesName(state);
+  return state.compiled?title+" · 第 "+episodeNo(state)+" 集":title;
+}
 function selectEdition(film,index){
   const state=editions.get(film.id)[index];
   if(!state)return;
@@ -116,9 +119,11 @@ function selectEdition(film,index){
 function editionPicker(state){
   const {film,edition}=state;
   if(!film.topic)return "";
-  const titles=editionNames(film);
-  const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择剧集">${titles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
-  return `${topicRules(film)}<section class="sf-editions">${tabs}<p>${htmlText(film.teaser)}</p>${ftxWork(state)}</section>`;
+  const titles=publicSeries(film);
+  const parts=chapterList(state);
+  const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择剧集">${titles.map(item=>`<button data-edition="${item.edition}" aria-pressed="${seriesKey(item)===seriesKey(state)}">${htmlText(seriesName(item))}</button>`).join("")}</div>` : `<b>${htmlText(seriesName(state))}</b>`;
+  const chapters=parts.length>1?`<div class="sf-tabs" aria-label="选择集数">${parts.map(p=>`<button data-edition="${p.edition}" aria-pressed="${edition===p.edition}">第 ${episodeNo(p)} 集 · ${htmlText(episodeTitle(p))}</button>`).join("")}</div>`:"";
+  return `${topicRules(film)}<section class="sf-editions">${tabs}${chapters}<p>${htmlText(state.chapterIntro||film.teaser)}</p>${ftxWork(state)}</section>`;
 }
 function mountEdition(state){
   const el=main.querySelector(".crew-toolbar");

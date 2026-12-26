@@ -54,6 +54,7 @@ function catalogShortcut(film,featured=false) {
 }
 
 function seriesLine(film) {
+  if(earlyPhase(film))return `<div class="series-line"><span>首期策划</span><div>${plansFor(film).slice(0,3).map(p=>`<span>《${htmlText(p.title)}》</span>`).join("")}</div></div>`;
   return `<div class="series-line"><span>剧集</span><div>${seriesList(film).map(s=>`<span>《${htmlText(seriesName(s))}》</span>`).join("")}</div></div>`;
 }
 
@@ -153,7 +154,8 @@ function renderStudioList(main, films, filmStates) {
   const projects = films.map((film) => {
     const state = filmStates.get(film.id);
     const access = projectEditAccess(film);
-    return { film, state, access, status: crewStatus(state, access) };
+    const plan=earlyPhase(film)&&walletIsConnected()&&book.dramaDrafts?.find(d=>d.film===film.id&&approvedFor(d)&&boardMember(d.crewId));
+    return { film, state, access, plan, status: plan?{group:"early",label:"首期剧组"}:crewStatus(state, access) };
   });
   // Keep both multi-series cases together, without displacing local drafts.
   const ftxIndex=projects.findIndex(x=>x.film.id===ftxId);
@@ -176,11 +178,11 @@ function renderStudioList(main, films, filmStates) {
     heading: "叙事列表",
     count: films.length + " 个叙事",
     layout: "project-list", filters, selector,
-    cards: projects.map(({ film, state, access, status }) => {
+    cards: projects.map(({ film, state, access, status, plan }) => {
       const works = editions.get(film.id);
       const edited = access.canEdit && works.some(s=>JSON.stringify(s.draft)!==JSON.stringify(s.draftBase));
       const role = activeCrewRole(state);
-      const action = !access.canEdit ? "查看门槛" : role ? "继续共创" : "进入工作区";
+      const action = plan?"进入剧组编排":earlyPhase(film)&&!access.canEdit?"查看参与剧集":!access.canEdit ? "查看门槛" : role ? "继续共创" : "进入工作区";
       return `
         <article class="catalog-card project-card" data-project-id="${film.id}">
           <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="lazy" decoding="async"></div>
@@ -188,7 +190,7 @@ function renderStudioList(main, films, filmStates) {
             <div class="project-title"><h2>${htmlText(film.title)}</h2>
               ${access.balance !== null ? `<span class="crew-badge" data-state="${status.group}">${status.label}</span>` : ""}
             </div>
-            ${film.topic ? `<p class="project-series ftx-roles">${seriesList(film).map(item=>{
+            ${earlyPhase(film)?`<p class="project-series">${plansFor(film).map(p=>`《${htmlText(p.title)}》`).join("")}</p>`:film.topic ? `<p class="project-series ftx-roles">${seriesList(film).map(item=>{
               const crew=seriesCrew(item);
               return `<span>《${htmlText(seriesName(item))}》${crew?" · "+htmlText(crew):""}</span>`;
             }).join("")}</p>` : ""}
@@ -203,7 +205,7 @@ function renderStudioList(main, films, filmStates) {
             ${access.balance !== null && !access.canEdit ? buyTokenLink(film) : ""}
             ${voteLink(state)}
             ${ftxTry(film,"studio-detail")}
-            <a class="catalog-action card-open" ${routeLink("studio-detail", film)} aria-label="${action}，${htmlText(film.title)}">${action}${icon("right")}</a>
+            <a class="catalog-action card-open" ${plan?'href="'+seriesPath(plan.crewId,plan.id)+'" data-route':routeLink(earlyPhase(film)&&!access.canEdit?"watch-detail":"studio-detail", film)} aria-label="${action}，${htmlText(film.title)}">${action}${icon("right")}</a>
           </div>
         </article>`;
     }),

@@ -22,13 +22,13 @@ const pages = {
   "crew-list": { title: "我的剧组", studio: true, hash:"#studio/crews" },
   "studio-detail": { title: "叙事详情", studio: true },
   "project-create": {title:"提报叙事",hash:"#create"},
-  "edition-create": {title:"提交剧集",hash:"#edition"},
+  "edition-create": {title:"剧集编排",hash:"#edition"},
   "support": {title:"支持剧集",vote:true,hash:"#vote/support"},
   preview: { title: "预览作品", studio: true, suffix: "/preview" },
   holdings: { title: "我的资产", hash: "#wallet" }
 };
 
-const interactiveFilms = films.filter((film) => film.story);
+const interactiveFilms = films.filter((film) => film.story||book.requests.some(r=>r.film===film.id&&r.status==="已上架"));
 const projectFilms = [...localProjectDrafts.map(localProjectFilm), ...films.map(studioProject)];
 for (const order of demoPurchases) applyDemoPurchase(order);
 const routes = new Map(Object.entries(pages).flatMap(([view, page]) => {
@@ -84,6 +84,7 @@ function buildFilmState(film,edition=0) {
 
 setupWallet();
 const editions=new Map(projectFilms.map(f=>[f.id,editionNames(f).map((_,i)=>buildFilmState(f,i))]));
+loadChapters();
 const filmStates=new Map([...editions].map(([id,list])=>[id,list[book.choices[id]]||list[0]]));
 let activePage;
 let viewCleanup;
@@ -107,6 +108,13 @@ function storySectionLink(film, section) {
 function resolveRoute(hash) {
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
   if (routes.has(hash)) return routes.get(hash);
+  const draft=/^#studio\/crews\/([a-z0-9-]+)\/series\/([a-z0-9-]+)$/.exec(hash);
+  if(draft)return {view:"crew-series",title:"剧集编排",studio:true,crewId:draft[1],draftId:draft[2],hash};
+  const play=/^#watch\/([a-z0-9-]+)\/play\/(\d+)$/.exec(hash);
+  if(play){
+    const s=editions.get(play[1])?.[+play[2]];
+    if(s&&!s.film.preproduction)return {view:"player",title:"播放剧集",hash,film:s.film,edition:s.edition};
+  }
   const topicId = /^#edition\/([a-z0-9-]+)$/.exec(hash)?.[1];
   if (topicId) {
     const topic = films.find(f=>f.id===topicId);
@@ -209,7 +217,7 @@ function renderPage(page, focus = true, initialNode) {
   const state = film && (view === "player" || view === "watch-detail"
     ? editions.get(film.id)?.[page.edition] ?? latestEpisode(film)
     : filmStates.get(film.id));
-  document.title = [view==="player"&&state?editionName(state):film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
+  document.title = [view==="player"&&state?seriesName(state):film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
   homeNav.removeAttribute("aria-current");
   storiesNav.removeAttribute("aria-current");
   voteNav.removeAttribute("aria-current");
@@ -230,8 +238,11 @@ function renderPage(page, focus = true, initialNode) {
     renderReleaseDemo(main);
   } else if (view === "holdings") {
     renderHoldings(main, { filmStates, onConnect: showWalletConnect, onDisconnect: () => changeWallet(false) });
+  } else if(view==="crew-series"){
+    renderSeriesEditor(main,page);
   } else if (view === "project-create" || view==="edition-create") {
-    renderCreateProject(main,view==="edition-create",page.topicId,page.pick);
+    if(view==="edition-create")chooseSeriesHome(main,page.topicId,page.pick);
+    else renderCreateProject(main);
   } else if (page.vote) {
     renderVoting(main, view, state);
   } else if (view === "watch-list") {
@@ -254,7 +265,8 @@ function renderPage(page, focus = true, initialNode) {
     }
     renderBranch(main,state,page.node);
   } else if (view === "studio-detail") {
-    viewCleanup = renderStudio(main, {
+    if(state.compiled)renderChapterStudio(main,state);
+    else viewCleanup = renderStudio(main, {
       ...state,
       initialNode,
       onZoom: (level) => { state.zoom = level; },

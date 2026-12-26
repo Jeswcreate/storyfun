@@ -4,9 +4,9 @@ function episodeDuration(film, story) {
   function durationFrom(id) {
     const node = story[id];
     const duration = film.assets[node.asset]?.duration ?? 0;
-    return duration + (node.options ? Math.max(...node.options.map((option) => durationFrom(option.target))) : 0);
+    return duration + (node.options?.length ? Math.max(...node.options.map((option) => durationFrom(option.target))) : 0);
   }
-  return durationFrom("opening") + durationFrom("choice");
+  return durationFrom("opening") + (!story.opening.options&&story.choice?durationFrom("choice"):0);
 }
 
 // The studio has its own edition selection. Only watching a scene changes the audience default.
@@ -14,17 +14,17 @@ function latestEpisode(film) {
   const list = editions.get(film.id);
   if (!list) return;
   return list.reduce((last, item) => item.progress.started &&
-    (!last.progress.started || item.progress.updatedAt > last.progress.updatedAt) ? item : last, seriesList(film).find(item=>!item.entryId));
+    (!last.progress.started || item.progress.updatedAt > last.progress.updatedAt) ? item : last, seriesList(film).find(item=>!item.film.preproduction)||list[0]);
 }
 
 function playEpisode(state, node) {
   if (!mayWatch(state.film)) return watchGate(state, () => playEpisode(state, node));
-  const player = routes.get(routeHash("player", state.film));
+  const player = state.compiled||chapterList(state).length>1 ? resolveRoute(routeHash("player",state.film)+"/"+state.edition) : routes.get(routeHash("player", state.film));
   navigate({ ...player, edition: state.edition }, false, node);
 }
 
 function episodeLabel(state) {
-  return "第 1 集 · " + state.saved.opening.title;
+  return "第 "+episodeNo(state)+" 集 · "+episodeTitle(state);
 }
 
 function playbackLabel({ saved, progress }) {
@@ -37,7 +37,7 @@ function playbackLabel({ saved, progress }) {
   return title + (progress.seconds >= 1 ? " · " + mediaTime(progress.seconds) : "");
 }
 
-function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, onVisit, progress, initialNode, onPlay, onExtra }) {
+function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, onVisit, progress, initialNode, onPlay, onExtra, onSelect }) {
   const { watched } = progress;
   const abort = new AbortController();
   const mediaAssets = film.assets;
@@ -46,7 +46,14 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
   const layered = storyChoiceIds(story).length > 1;
   let scene = "opening";
   let choosing = false;
-  let lastChoice = "choice";
+  const parts=chapterList(state);
+  const next=parts[(state.part||0)+1];
+  const firstChoice=storyChoiceIds(story).find(key=>story[key].options.length>1);
+  let lastChoice=firstChoice;
+  const select=target=>{if(target&&target!==state)(onSelect||playEpisode)(target);};
+  function choiceFor(id){
+    return story[id].options?.length>1?id:id==="opening"&&!state.compiled?"choice":null;
+  }
   let video = null;
   let savePosition;
 
@@ -54,7 +61,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     <div class="player-page page${preview ? "" : " audience-player"}">
       <div class="player-heading">
         <button class="text-button" id="player-back" type="button">${icon("left")}返回叙事详情</button>
-        <h1>${htmlText(editionName(state))}</h1>
+        <h1>${htmlText(seriesName(state))}</h1>
         <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state))}</span>
       </div>
       <section class="player-frame" aria-label="互动影片">
@@ -66,6 +73,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
         <ol id="steps" class="stepper" aria-label="剧情进度"></ol>
         <button class="text-button skip-choice" id="skip-choice" type="button">跳到选择${icon("right")}</button>
       </div>
+      <section class="drama-details"></section>
     </div>`;
   const frame = main.querySelector(".player-frame");
   const area = main.querySelector("#scene");
@@ -73,14 +81,20 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
   const skip = main.querySelector("#skip-choice");
   const steps = main.querySelector("#steps");
   main.querySelector("#player-back").onclick = onBack;
+  mountDramaInfo(main.querySelector(".drama-details"),state,()=>video?.pause(),select);
   main.querySelector("#player-routes").onclick = () => {
     video?.pause();
     if (preview) showRoutes(film, story, { ...progress, current: scene }, jumpTo);
     else showEpisodeRoutes(state, scene, jumpTo);
   };
-  skip.onclick = () => showChoice(scene === "opening" ? "choice" : scene, true);
+  skip.onclick = () => showChoice(choiceFor(scene), true);
 
   function updateProgress() {
+    if(state.compiled){
+      steps.innerHTML=`<li aria-current="step">第 ${episodeNo(state)} 集 · ${htmlText(story[scene].title)}</li>`;
+      skip.hidden=choosing||!choiceFor(scene);
+      return;
+    }
     const labels = layered ? ["开场", "第一次选择", "第二次选择", "结局"] : ["开场", "选择", "结局"];
     const index = scene === "opening" ? 0 : scene === "choice" ? 1 : story[scene].options ? 2 : labels.length - 1;
     steps.style.setProperty("--step-count", labels.length);
@@ -147,7 +161,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     area.innerHTML = `
       <img class="scene-art" src="${node.asset ? asset.poster : film.seriesCover||film.cover}" alt="">
       <div class="decision scene-overlay">
-        <div class="scene-label">${icon("branch")}${layered ? (id === "choice" ? "第一次选择" : "第二次选择") : "剧情选择"}</div>
+        <div class="scene-label">${icon("branch")}${!state.compiled&&layered ? (id === "choice" ? "第一次选择" : "第二次选择") : "剧情选择"}</div>
         <h2 id="choice-title" tabindex="-1">${htmlText(node.prompt)}</h2>
         <div class="choice-buttons">
           ${node.options.map((option, i) => `
@@ -171,27 +185,30 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     if (!watched.includes(scene)) watched.push(scene);
     onVisit(scene, "ending");
     const ending = story[scene];
+    const single=state.compiled&&endings.length===1;
     const extras = publishedExtras(state).filter((id) => story[id]?.parent === scene);
     const asset = mediaAssets[ending.asset];
     video = null;
     area.innerHTML = `
       <img class="scene-art" src="${asset.poster}" alt="">
       <div class="ending scene-overlay">
-        <div class="scene-label">${icon("flag")}结局 ${endLetter(scene)}</div>
+        <div class="scene-label">${icon("flag")}${single?"本集结束":"结局 "+(state.compiled?optionLetter(endings.indexOf(scene)):endLetter(scene))}</div>
         <h2 id="ending-title" tabindex="-1">${htmlText(ending.title)}</h2>
-        <p>${htmlText(ending.summary)}</p>
+        ${ending.summary?`<p>${htmlText(ending.summary)}</p>`:""}
         ${extras.length ? `<div class="actions">${extras.map((id) => `<button class="button outline" type="button" data-extra="${id}">${icon("play")}继续观看 · ${htmlText(story[id].title)}</button>`).join("")}</div>` : ""}
         <div class="actions">
-          <button class="button primary" id="again-choice" type="button">${icon("redo")}回到选择</button>
-          <button class="button outline" id="replay-ending" type="button">${icon("play")}重看结局</button>
-          ${lastChoice === "choice" ? "" : '<button class="button outline" id="first-choice" type="button">重选路线</button>'}
+          ${next?`<button class="button primary" id="next-part" type="button">${icon("play")}下一集</button>`:""}
+          ${lastChoice?`<button class="button ${next?"outline":"primary"}" id="again-choice" type="button">${icon("redo")}回到选择</button>`:""}
+          <button class="button outline" id="replay-ending" type="button">${icon("play")}${single?"重看片段":"重看结局"}</button>
+          ${!lastChoice||lastChoice === firstChoice ? "" : '<button class="button outline" id="first-choice" type="button">重选路线</button>'}
         </div>
       </div>`;
     for (const button of area.querySelectorAll("[data-extra]")) button.onclick = () => onExtra(button.dataset.extra);
-    area.querySelector("#again-choice").onclick = () => showChoice(lastChoice, true);
+    area.querySelector("#again-choice")?.addEventListener("click",()=>showChoice(lastChoice,true));
+    area.querySelector("#next-part")?.addEventListener("click",()=>select(next));
     area.querySelector("#replay-ending").onclick = () => playScene(scene, true);
     const restart = area.querySelector("#first-choice");
-    if (restart) restart.onclick = () => showChoice("choice", true);
+    if (restart) restart.onclick = () => showChoice(firstChoice, true);
     drawCompletedControls(asset);
     updateProgress();
     area.querySelector("#ending-title").focus({ preventScroll: true });
@@ -203,11 +220,13 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     choosing = false;
     const node = story[id];
     const asset = mediaAssets[node.asset];
+    const advance=node.options?.length===1;
+    const action=advance?"下一段":choiceFor(id)?"跳到选择":state.compiled&&endings.length===1?"本集结束":"查看结局";
     area.innerHTML = `
       <video class="scene-video" preload="auto" playsinline src="${asset.file}" poster="${asset.poster}" aria-label="${htmlText(node.title)}"></video>
       <div class="caption" hidden></div>
-      <div class="scene-error" role="status" hidden>片段暂时无法加载。请选择「${id === "opening" || node.options ? "跳到选择" : "查看结局"}」继续。</div>
-      ${id === "opening" || node.options ? "" : '<button class="button outline scene-skip" type="button">查看结局</button>'}`;
+      <div class="scene-error" role="status" hidden>片段暂时无法加载。请选择「${action}」继续。</div>
+      ${choiceFor(id)?"":`<button class="button outline scene-skip" type="button">${action}</button>`}`;
     const current = area.querySelector("video");
     video = current;
     current.muted = sound.muted;
@@ -283,7 +302,11 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     current.addEventListener("ended", () => {
       if (video !== current) return;
       if(!preview) onPlay(id,current);
-      if (id === "opening" && mediaAssets[story.choice.asset]) playScene("choice", true);
+      if(state.compiled){
+        if(node.options?.length===1)playScene(node.options[0].target,true);
+        else if(node.options)showChoice(id,true);
+        else showEnding();
+      }else if (id === "opening" && mediaAssets[story.choice.asset]) playScene("choice", true);
       else if (id === "opening" || node.options) showChoice(id === "opening" ? "choice" : id, true);
       else showEnding();
     });
@@ -291,7 +314,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
       if (video !== current) return;
       area.querySelector(".scene-error").hidden = false;
     });
-    if (id !== "opening" && !node.options) area.querySelector(".scene-skip").onclick = showEnding;
+    if(!choiceFor(id))area.querySelector(".scene-skip").onclick=advance?()=>playScene(node.options[0].target,true):showEnding;
     updateProgress();
     if (autoplay) {
       playButton.focus({ preventScroll: true });
@@ -305,7 +328,12 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
   function jumpTo(id, resume = false) {
     if (endings.includes(id)) {
       if (!preview && !watched.includes(id) && !progress.seen.includes(id) && scene !== id) return;
-      lastChoice = storyChoiceIds(story).find((key) => story[key].options.some((o) => o.target === id)) ?? "choice";
+      let ancestor=id;
+      lastChoice=null;
+      while(ancestor){
+        ancestor=storyChoiceIds(story).find(key=>story[key].options.some(o=>o.target===ancestor));
+        if(ancestor&&story[ancestor].options.length>1){lastChoice=ancestor;break;}
+      }
     }
     if (story[id].options && (!mediaAssets[story[id].asset] || resume && progress.phase === "choice")) showChoice(id, true);
     else if (resume && progress.phase === "ending" && endings.includes(id)) {

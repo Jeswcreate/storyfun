@@ -253,7 +253,7 @@ function seriesVoteLink(state){
 function ftxLineup(film){
   if(film.id!==ftxId)return "";
   return `<div class="ftx-lineup">${editions.get(film.id).slice(0,ftxCases.length).map((s,i)=>
-    `<a ${seriesVoteLink(s)}><img src="${s.film.seriesCover}" alt=""><span><strong>${editionName(s)}</strong><small>${ftxCrews[i].name} · ${s.film.perspective}视角</small></span>${icon("right")}</a>`).join("")}</div>`;
+    `<a ${seriesVoteLink(s)}><img src="${s.film.seriesCover}" alt=""><span><strong>${htmlText(editionName(s))}</strong><small>${ftxCrews[i].name} · ${s.film.perspective}视角</small></span>${icon("right")}</a>`).join("")}</div>`;
 }
 function pitchSource(state,proposal){
   const id=proposal?.sourceNode;
@@ -300,6 +300,6 @@ function voteSeriesTabs(film,selected){
   if(film.id!==ftxId)return "";
   return `<nav class="sf-tabs ftx-tabs" aria-label="按剧集查看投票">
     <a ${routeLink("vote-detail",film)} aria-current="${selected==null?"page":"false"}">全部</a>
-    ${editions.get(film.id).map(s=>`<a ${seriesVoteLink(s)} aria-current="${selected===s.edition?"page":"false"}">${editionName(s)}</a>`).join("")}
+    ${editions.get(film.id).filter(s=>!s.compiled||activeRounds(film).some(a=>a.state===s)||s.edition===selected).map(s=>`<a ${seriesVoteLink(s)} aria-current="${selected===s.edition?"page":"false"}">${htmlText(editionName(s))}</a>`).join("")}
   </nav>`;
 }

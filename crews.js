@@ -67,21 +67,19 @@ function splitDisplay(rows,amount){
 }
 function publishedSplits(state,work=false,nodeId){
   const train=state.film.id===trainId;
-  const available=work?[]:seriesList(state.film).filter(item=>!item.film.preproduction);
+  const available=work?[]:seriesList(state.film).filter(item=>!item.film.preproduction).flatMap(chapterList);
   const versions=Object.entries(state.elections||{}).flatMap(([id,e])=>{
     const ver=state.production[id]?.versions[e.current?.version];
-    if(ver?.ftxSample&&ver.sheet)return [`<details><summary>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</summary>${splitDisplay(ver.sheet.rows)}</details>`];
+    if((state.compiled||ver?.ftxSample)&&ver?.sheet)return [`<details><summary>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</summary>${splitDisplay(ver.sheet.rows)}</details>`];
     return ver?.sheet?[`<h3>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</h3>${splitDisplay(ver.sheet.rows)}`]:[];
   });
   const film=state.film;
   openSheet(work?"作品与分账":"署名与分配",`<div class="sf-stack">
-    ${available.length>1 ? `<div class="sf-tabs" aria-label="选择署名剧集">${available.map(item=>`<button data-credit-edition="${item.edition}" aria-pressed="${state.edition===item.edition}">${htmlText(seriesName(item))}</button>`).join("")}</div>` : ""}
-    ${state.publication ? `<h3>${htmlText(seriesName(state))} · ${htmlText(state.publication.group)}</h3>${splitDisplay(state.publication.sheet.rows)}` : `
-    <h3>${htmlText(editionName(state))} · 第 1 集</h3>
+    ${available.length>1 ? `<div class="sf-tabs" aria-label="选择署名剧集">${available.map(item=>`<button data-credit-edition="${item.edition}" aria-pressed="${state.edition===item.edition}">${htmlText(seriesName(item))}${chapterList(item).length>1?" · "+episodeNo(item):""}</button>`).join("")}</div>` : ""}
+    <h3>${htmlText(seriesName(state))} · 第 ${episodeNo(state)} 集</h3>
     ${versions.join("")}
     ${Object.keys(state.saved).filter(id=>state.saved[id].asset&&!(train&&state.edition===1&&id==="train-choice")&&!state.production[id]?.versions[state.elections[id]?.current?.version]?.sheet).map(id=>`<details><summary>${htmlText(state.saved[id].title)} · 创作名单</summary>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}</details>`).join("")}
     ${train&&state.edition===1?`<details open><summary>${htmlText(editionName(state))} ·《${htmlText(state.saved["train-choice"].title)}》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
-    `}
     ${work?`<a class="button outline" href="#wallet" data-route>查看我的收入</a>`:""}
   </div>`);
   for (const button of sheet.querySelectorAll("[data-credit-edition]")) {
@@ -97,7 +95,7 @@ function submissionNote(early){
 function splitEditor(state,id,g,board,v,refresh,series){
   const {film}=state;
   const canSend=()=>boardMember(g.id)?.members[crewActor].includes("lead")&&covered(g.members)&&
-    v.stage==="accepted"&&board.versions.includes(v)&&crewCanEnter(state,g)&&(series?canSubmitSeries(film)&&!v.reference:validTarget(state,id,board,v));
+    v.stage==="accepted"&&board.versions.includes(v)&&(series?maySendDrama(series.draft,g)&&!v.reference:crewCanEnter(state,g)&&validTarget(state,id,board,v));
   if(!canSend())return;
   const save=()=>storeBoard(g,board);
   const members=Object.entries(g.members).filter(([,jobs])=>jobs.length);
@@ -106,7 +104,7 @@ function splitEditor(state,id,g,board,v,refresh,series){
   for(const [key,jobs] of members){
     if(rows.some(row=>row.key===key))continue;
     const pct=members.length===1&&rows.length===0?100:0;
-    rows.push({key,name:accountName(key),role:roleNames(jobs),pct,floor:0,ok:false});
+    rows.push({key,name:g.names?.[key]||accountName(key),role:roleNames(jobs),pct,floor:0,ok:false});
   }
   function draw(){
     openSheet("确认作品分配",`<div class="sf-stack"><h3>${htmlText(g.name)} → ${series?htmlText(series.title):htmlText(editionName(state))+" · "+htmlText(state.draft[id].title)}</h3>
@@ -117,7 +115,7 @@ function splitEditor(state,id,g,board,v,refresh,series){
       ${rows.some(r=>r.key==="alice")?"":'<button class="text-button" id="author">＋ 采用甲剧组剧本，加入原编剧 Alice</button>'}
       <label><input type="checkbox" id="rights" ${v.rights?"checked":""}> 已核实署名及素材许可</label>
       ${series?"":`<p>${submissionNote(isPresale(film))}</p>`}
-      <div class="sf-foot"><p id="split-total" role="status"></p><button class="button primary" id="to-review">${series?"提交并上架":"确认投稿 · 送平台审核"}</button></div></div>`);
+      <div class="sf-foot"><p id="split-total" role="status"></p><button class="button primary" id="to-review">${series?"确认本片分配":"确认投稿 · 送平台审核"}</button></div></div>`);
     const inputs=[...sheet.querySelectorAll("[data-share]")],send=sheet.querySelector("#to-review");
     function sync(){
       const total=roundTo(rows.reduce((n,r)=>n+r.pct,0));
@@ -167,7 +165,7 @@ function firstEditionReview(state){
   const film=state.film,sale=saleFor(film),g=currentCrew(state.team);
   if(!sale?.approved||sale.status!=="presale"||!projectEditAccess(film).canEdit)return;
   const rows=Object.values(film.story).map(node=>[node.title,"成片齐备 · 已验收"]);
-  const done=sale.complete;
+  const done=sampleApproved(film);
   openSheet("首期完整剧集 · 平台审核",`<div class="sf-stack">
     <h3>《${htmlText(editionName(state))}》· 首期样例</h3>
     <p>使用预设的完整送审样例，包含已确认的署名、分配表与授权。画布中的个人草稿不随样例提交。</p>
@@ -184,7 +182,7 @@ function firstEditionReview(state){
     if(!covered(g.members))return showCrewRoles(state,{reason:"请在首期剧组中补齐必填岗位",done:()=>firstEditionReview(state)});
     send.textContent="模拟平台独立审核通过并上架";
     send.onclick=()=>{
-      book.sales[film.id]={...sale,complete:true};
+      book.sales[film.id]={...sale,sampleComplete:true,complete:true};
       persistModel();renderPage(activePage,false);
       notify("完整剧集已通过审核并上架，等待到期核验");
     };

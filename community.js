@@ -54,7 +54,7 @@ function crewControls(state, membersId) {
 
 function crewToolbar(state) {
   return `<div class="crew-toolbar">
-    ${isPresale(state.film)?`<button type="button" id="first-submit">${icon("film")}${saleFor(state.film).complete?"首版已上架":"提交首版审核"}</button>`:`<button type="button" id="crew-ballots">${icon("branch")}选片进度</button>`}
+    ${isPresale(state.film)?`<button type="button" id="first-submit">${icon("film")}${sampleApproved(state.film)?"首版已上架":"提交首版审核"}</button>`:`<button type="button" id="crew-ballots">${icon("branch")}选片进度</button>`}
     <button type="button" id="crew-credits">${icon("wallet")}作品与分账</button>
     <span id="crew-hint">${crewHint(state)}</span>
   </div>`;

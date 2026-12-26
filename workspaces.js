@@ -42,7 +42,7 @@ function seedBoards(group){
       const old=s.production[id]||{};
       const comments=ownComments.filter(c=>c.node===id);
       const mine=(old.versions||[]).map((v,i)=>({v,i})).filter(({v})=>{
-        if(v.ftxSample||v.publishedCut)return false;
+        if(v.ftxSample||v.publishedCut||v.initialScene)return false;
         const owners=[v.crewId,v.sheet?.crewId,s.team.data.groups[v.owner]?.id].filter(Boolean);
         return owners.length&&owners.every(key=>key===group.id);
       });
@@ -79,14 +79,14 @@ function crewBoards(group){
   const list=readLocal(boardKey(group),null);
   if(list){
     const own=list.filter(b=>b.crewId===group.id);
-    const added=ftxCanvasSamples(group).filter(b=>!own.some(old=>old.id===b.id));
+    const added=[...ftxCanvasSamples(group),...sampleSeriesBoards(group)].filter(b=>!own.some(old=>old.id===b.id));
     if(added.length){
       own.push(...added);
       writeLocal(boardKey(group),own);
     }
     return own;
   }
-  const initial=seedBoards(group);
+  const initial=[...seedBoards(group),...sampleSeriesBoards(group)];
   if(initial.length)writeLocal(boardKey(group),initial);
   return initial;
 }

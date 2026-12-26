@@ -33,7 +33,7 @@ function restoreRouteProgress(film, story, storage, plays) {
 // Recover the paths from older saves which contain only ending IDs or individual plays.
 function storyRouteLayout(story, { current, seen = [], preview, rows }) {
   const parents = new Map();
-  if (!story.opening.options) parents.set("choice", "opening");
+  if (story.choice&&!story.opening.options) parents.set("choice", "opening");
   for (const id of storyChoiceIds(story)) {
     for (const { target } of story[id].options) parents.set(target, id);
   }
@@ -57,7 +57,7 @@ function storyRouteLayout(story, { current, seen = [], preview, rows }) {
     const state = unknown ? "unexplored" : active.has(id) ? "in-path" : preview ? "alternate" : "visited";
     const node = { id: unknown ? null : id, state, parent, option, depth: parent ? parent.depth + 1 : 0 };
     nodes.push(node);
-    const children = !unknown && (story[id].options ?? (id === "opening" ? [{ target: "choice" }] : null));
+    const children = !unknown && (story[id].options ?? (id === "opening" && story.choice ? [{ target: "choice" }] : null));
     if (children?.length) {
       const rows = children.map(({ target }, i) => visit(target, node, i));
       node.row = (rows[0] + rows.at(-1)) / 2;
@@ -145,7 +145,7 @@ function enableRoutePan(stage, nodes, buttons, centerFork) {
 
 // Changing the map's selection is a preview. Commit the new episode only on playback.
 function showEpisodeRoutes(origin, scene, jumpTo) {
-  const list = editions.get(origin.film.id);
+  const list = chapterList(origin);
   function display(item) {
     const progress = item === origin && scene ? { ...item.progress, current: scene } : item.progress;
     const jump = id => item === origin && jumpTo ? jumpTo(id) : playEpisode(item, id);
@@ -157,12 +157,12 @@ function showEpisodeRoutes(origin, scene, jumpTo) {
 function routeEpisodePicker({ list, item }) {
   return `<details class="route-picker">
     <summary aria-label="选集，${htmlText(editionName(item))}，${htmlText(episodeLabel(item))}">
-      <span>选集</span>${htmlText(editionName(item))} · 第 1 集
+      <span>选集</span>${htmlText(seriesName(item))} · 第 ${episodeNo(item)} 集
     </summary>
     <div class="route-options">
-      ${list.map(episode => `<button type="button" data-route-edition="${episode.edition}" aria-pressed="${episode === item}">
-        <img src="${htmlText(episode.film.seriesCover || episode.film.assets[episode.saved.opening.asset].poster)}" alt="">
-        <span><b>${htmlText(editionName(episode))}</b>
+      ${list.map((episode,i) => `<button type="button" data-route-edition="${i}" aria-pressed="${episode === item}">
+        <img src="${htmlText(episode.film.assets[episode.saved.opening.asset]?.poster || episode.film.seriesCover)}" alt="">
+        <span><b>${htmlText(seriesName(episode))}</b>
           <small>${htmlText(episodeLabel(episode))}</small></span>
         ${episode === item ? icon("check") : ""}
       </button>`).join("")}
@@ -180,7 +180,7 @@ function showRoutes(film, story, progress, onJump, picker) {
   const ending = (node) => typeof story[node.id].summary === "string";
   function phase(node) {
     if (node.id === "opening") return "开场";
-    if (ending(node)) return "结局 " + endLetter(node.id);
+    if (ending(node)) return "结局 " + (picker?.item.compiled?optionLetter(storyEndingIds(story).indexOf(node.id)):endLetter(node.id));
     if (!exhibit) return "第 " + node.depth + " 次选择";
     if (node === active) return "当前节点";
     return node.state === "visited" ? "支线" : "第 " + (node.depth + 1) + " 步";
@@ -249,8 +249,9 @@ function showRoutes(film, story, progress, onJump, picker) {
     for (const [i, button] of buttons.entries()) button.setAttribute("aria-pressed", String(visible[i] === node));
     if (describe) return describe(node);
     const steps = [];
-    for (let item = node; item.depth > 1; item = item.parent) {
-      steps.unshift(story[item.parent.id].options[item.option].label);
+    for (let item = node; item.depth > (picker?.item.compiled?0:1); item = item.parent) {
+      const label=story[item.parent.id].options?.[item.option]?.label;
+      if(label)steps.unshift(label);
     }
     const clip = story[node.id];
     const unfinished = ending(node) && !preview && !watched.includes(node.id);
