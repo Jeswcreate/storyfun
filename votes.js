@@ -96,6 +96,7 @@ function lockDialog(film){
     <label>追加数量<input class="sf-input" id="lock-amount" type="number" value="0" inputmode="decimal"></label>
     <label>锁期（天）<input class="sf-input" id="lock-days" type="number" value="90" min="1" max="180" inputmode="numeric"></label>
     <label><input type="checkbox" id="extend"> 同时将较短的已有锁仓延长至此天数</label>
+    <a class="text-button" ${storySectionLink(film,"trade/lock")}>购买剧币用于锁仓 ${icon("right")}</a>
     <p id="lock-msg"></p><button class="button primary" id="do-lock">确认锁仓 / 延期</button></div>`);
   sheet.querySelector("#do-lock").onclick=()=>{
     const units=sheet.querySelector("#lock-amount").valueAsNumber,days=sheet.querySelector("#lock-days").valueAsNumber;
@@ -137,7 +138,7 @@ function versionSupport(host,film=films[0]){
       <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
       <button class="button outline" data-support="${i}">支持这部剧集</button></article>`).join("")}</div>
     <p>本次仅使用可用余额。锁仓币能否同时支持、改投与卖出的生效时间待定。</p></div>`;
-  host.querySelector("#support-film").onchange=e=>versionSupport(host,list.find(f=>f.id===e.target.value));
+  host.querySelector("#support-film").onchange=e=>navigate(resolveRoute("#vote/support/"+e.target.value));
   host.querySelectorAll("[data-support]").forEach((b,i)=>b.onclick=()=>{
     if(!connected)return showWalletConnect(()=>{
       const body=main.querySelector("#ballot-body");
@@ -147,7 +148,7 @@ function versionSupport(host,film=films[0]){
     openSheet("支持"+seriesName(entries[i]),`<div class="sf-stack"><p>可追加支持 ${tokenNumber(free)} $${symbol} · 不按锁期放大</p>
       <input class="sf-input" aria-label="支持数量" id="support-qty" type="number" inputmode="decimal" placeholder="输入剧币数量">
       <button class="button primary" id="do-support">确认支持</button>
-      <a class="text-button" ${storySectionLink(film,"trade")}>购买剧币</a></div>`);
+      <a class="text-button" ${storySectionLink(film,"trade/support")}>购买剧币支持剧集</a></div>`);
     sheet.querySelector("#do-support").onclick=()=>{
       const input=sheet.querySelector("#support-qty"),n=input.valueAsNumber;
       if(!(n>0&&n<=free)){input.setCustomValidity("请检查支持数量和可用余额");input.reportValidity();input.oninput=()=>input.setCustomValidity("");return;}
@@ -170,7 +171,7 @@ function renderVoting(root,view,state){
     <nav class="catalog-tabs sf-nav" aria-label="投票分类">${[["vote-list","剧情与正片",!history&&!support],["support","支持剧集",support],["vote-history","历史投票",history]].map(([v,t,on])=>`<a ${routeLink(v)} aria-current="${on?"page":"false"}">${t}</a>`).join("")}</nav>
     <section id="ballot-body"></section></div>`;
   const host=root.querySelector("#ballot-body");
-  if(support)return versionSupport(host);
+  if(support)return versionSupport(host,activePage.film??films.find(f=>!isPresale(f)));
   if(view==="vote-detail")return renderVoteStory(host,state);
   if(history){
     renderVoteHistory(host,states,state);

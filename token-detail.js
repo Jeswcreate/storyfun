@@ -160,7 +160,7 @@ function tokenHistoryTable(data, history, page) {
           <td class="token-${row.side === "buy" ? "positive" : "negative"}">${row.side === "buy" ? "买入" : "卖出"}</td>
           <td>${tokenQuantity(row.quantity)}</td>
           <td><code title="${row.address}">${shortTokenAddress(row.address)}</code></td>
-          <td>${tokenNumber(row.amount, 10)}</td>
+          <td>${tokenNumber(row.amount,row.amount<.01?10:2)}</td>
           <td>${row.minutes === 0 ? "刚刚" : row.minutes < 60 ? row.minutes + " 分钟前" : Math.floor(row.minutes / 60) + " 小时前"}</td>
         </tr>` : `
         <tr>
@@ -212,7 +212,7 @@ function renderTokenDetail(data) {
           </div>
           <dl class="token-metrics">
             <div><dt>市值</dt><dd>${tokenNumber(data.valuation, 2)} <span>USD</span></dd></div>
-            <div><dt>24 小时成交额</dt><dd>${tokenNumber(data.volume, 3)} <span>USD</span></dd></div>
+            <div><dt>24 小时成交额</dt><dd>${tokenNumber(data.volume, 2)} <span>USD</span></dd></div>
             <div><dt>持有人数</dt><dd>${data.caps.units?"—":data.holders.length}</dd></div>
           </dl>
           <div data-token-plot></div>
@@ -222,10 +222,14 @@ function renderTokenDetail(data) {
         <aside class="token-detail-sidebar" aria-label="交易和费用">
           ${tradeBox(data)}
           <section class="token-panel sf-stack">
-            <a class="text-button" href="#wallet/orders" data-route>我的订单 ${icon("right")}</a>
+            <a class="text-button" href="#wallet/orders" data-route>交易记录 ${icon("right")}</a>
             <details><summary>交易费分配</summary><p>普通买卖各收 1% 手续费，70% 归创作者，30% 归平台。卖出不退预售创作费。</p></details>
             ${marketTotals(film)}
-            <details><summary>按预售价回购</summary><p>开盘成功后预售本金进入回购储备。回购费用待定。资格、可用储备、额度和排队方式待定，不保证随时可回购。回购不退创作费。</p></details>
+        <details><summary>回购储备</summary>
+          ${salePrice(film)?detailRows([["预售价",cashAmount(salePrice(film))+" / 枚"]]):""}
+          <p>开盘时预售本金进入回购储备。当前可用储备未公布，不估算可回购数量。</p>
+          <p>按预售价回购与普通卖出分开处理。资格、额度、顺序和费用待定，回购不退创作费。</p>
+        </details>
           </section>
         </aside>
 
@@ -233,6 +237,7 @@ function renderTokenDetail(data) {
           <div class="token-history-tabs" role="group" aria-label="历史记录类型">
             <button type="button" data-token-history="trades" aria-pressed="true">最近成交</button>
             <button type="button" data-token-history="holders" aria-pressed="false">持有者</button>
+            <button type="button" data-token-history="mine" aria-pressed="false">我的订单</button>
           </div>
           <div class="token-table-scroll" tabindex="0" data-token-table></div>
           <div class="token-history-footer">
@@ -249,18 +254,67 @@ function renderTokenDetail(data) {
 }
 
 function showQuoteAccess(host, film, fill) {
-  const { balance, editMinimum, symbol, canEdit } = projectEditAccess(film);
-  const gap = roundTo(editMinimum - balance);
-  const panel = host.querySelector("[data-quote-access]");
-  const episode=mayWatch(film)&&routes.has(routeHash("player",film))?latestEpisode(film):null;
-  panel.innerHTML = `${balance===null?"":`<div><span>当前持仓</span><strong>${tokenNumber(balance)} $${symbol}</strong></div>
-    <div class="quote-cost">${gateMessage(film)}${episode?`<button type="button" data-watch-access>${icon("play")}${episode.progress.started?"继续观看":"开始观看"}</button>`:""}</div>`}
-    <div><span>共创门槛</span><strong>${tokenNumber(editMinimum)} $${symbol}</strong></div>
-    ${balance === null ? "" : canEdit
-      ? `<div class="access-ready"><span>${icon("check")}持仓达标</span><a ${routeLink("studio-detail", film)}>进入共创${icon("right")}</a></div>`
-      : `<div><span>还差 ${tokenNumber(gap)} $${symbol}</span><button type="button" data-fill-gap>补齐差额</button></div>`}`;
-  if (episode) panel.querySelector("[data-watch-access]").onclick=()=>playEpisode(episode);
-  if (balance !== null && !canEdit) panel.querySelector("[data-fill-gap]").onclick = () => fill(gap);
+  const {balance,editMinimum,symbol,canEdit}=projectEditAccess(film);
+  const panel=host.querySelector("[data-quote-access]");
+  if(balance===null) {
+    panel.innerHTML='<p>连接钱包查看观影和共创资格</p>';
+    return;
+  }
+  const watch=mayWatch(film), a=account(film);
+  const play=watch && routes.has(routeHash("player",film))?latestEpisode(film):null;
+  const gap=roundTo(editMinimum-balance);
+  const intent=activePage.tradeIntent;
+  const prompt={support:"购入后可前往支持剧集",lock:"购入后需另行锁仓，新增票权下一轮生效"}[intent];
+  panel.innerHTML=`<div><span>当前持仓</span><strong>${tokenNumber(balance)} $${symbol}</strong></div>
+    <div class="goal-line"><span>观影<small>${a.cost===null?(watch?"已达标":"成本待核对"):watch?"本金 "+accessMoney(a.cost):"本金还差 "+accessMoney(roundTo(5-a.cost))}</small></span>
+    ${play?`<button type="button" data-watch-access>${icon("play")}${play.progress.started?"继续观看":"开始观看"}</button>`:
+      watch?'<strong class="accent">已达标</strong>':!balance?'<button type="button" data-fill-watch>买入观影 · $5</button>':'<small>多笔成本规则待定</small>'}</div>
+    <div class="goal-line"><span>共创<small>${canEdit?"门槛 "+tokenNumber(editMinimum)+" 枚":"还差 "+tokenNumber(gap,10)+" 枚"}</small></span>
+    ${canEdit?`<a ${routeLink("studio-detail",film)}>进入共创${icon("right")}</a>`:'<button type="button" data-fill-gap>补齐共创持仓</button>'}</div>
+    ${prompt?`<p class="trade-purpose">${prompt}</p>`:""}`;
+  if(play)panel.querySelector("[data-watch-access]").onclick=()=>playEpisode(play);
+  const watchButton=panel.querySelector("[data-fill-watch]"),studioButton=panel.querySelector("[data-fill-gap]");
+  if(watchButton)watchButton.onclick=()=>fill(5);
+  if(studioButton)studioButton.onclick=()=>fill(Math.ceil(gap*curvePriceAt(demoMarkets[film.id].caps,0)*1e8)/1e8);
+  if(intent==="create")studioButton?.click();
+  if(intent==="watch")watchButton?.click();
+}
+
+let dockedQuote;
+function restoreMobileQuote() {
+  if(!dockedQuote)return;
+  const {marker,quote}=dockedQuote;
+  marker.replaceWith(quote);
+  dockedQuote=null;
+}
+function mobileTradeDock(host,film) {
+  const quote=host.querySelector(".token-quote"), stage=saleStage(film);
+  if(!quote||!["open","presale"].includes(stage))return;
+  const {symbol,caps}=demoMarkets[film.id];
+  const live=stage==="presale";
+  const dock=document.createElement("div");
+  dock.className="trade-dock";
+  dock.innerHTML=`<div><b>$${symbol}</b><small>${live?"预售价":"参考价"} ${cashAmount(live?salePrice(film):curvePriceAt(caps,0))}</small></div>
+    <button class="button primary" aria-haspopup="dialog">${live?"参与预售":"剧币交易"}${icon("right")}</button>`;
+  host.append(dock);
+  const update=()=>dock.hidden=dockedQuote!=null||quote.getBoundingClientRect().top<window.innerHeight-55;
+  dock.querySelector("button").onclick=()=>{
+    openSheet(live?"参与预售":"剧币交易",'<div class="mobile-deal"></div>');
+    const marker=document.createComment("trade form");
+    quote.replaceWith(marker);
+    dockedQuote={marker,quote};
+    sheet.querySelector(".mobile-deal").append(quote);
+  };
+  window.addEventListener("scroll",update,{passive:true});
+  window.addEventListener("resize",update);
+  sheet.addEventListener("close",update);
+  viewCleanup=()=>{
+    restoreMobileQuote();
+    window.removeEventListener("scroll",update);
+    window.removeEventListener("resize",update);
+    sheet.removeEventListener("close",update);
+  };
+  update();
 }
 
 function tradeBox({symbol,price}) {
@@ -280,18 +334,21 @@ function tradeBox({symbol,price}) {
         <strong class="token-quote-unit" data-token-pay-unit>USD</strong>
       </div>
     </div>
-    <div class="token-presets" aria-label="按余额填写金额">
-      <button type="button" data-token-share=".25" disabled>25%</button>
-      <button type="button" data-token-share=".5" disabled>50%</button>
-      <button type="button" data-token-share=".75" disabled>75%</button>
-      <button type="button" data-token-share="1" disabled>最大</button>
-    </div>
+      <div class="token-presets deal-presets" aria-label="选择买入本金">
+        ${[5,20,50,100].map(n=>`<button type="button" data-buy-usd="${n}">$${n}</button>`).join("")}
+        <button type="button" data-token-share="1" disabled>最大</button>
+      </div>
+      <div class="token-presets sell-presets" hidden aria-label="按可用剧币填写">
+        ${[.25,.5,.75,1].map(n=>`<button type="button" data-token-share="${n}" disabled>${n===1?"最大":n*100+"%"}</button>`).join("")}
+      </div>
+      <div data-keep-options hidden></div>
     <dl class="token-quote-summary" aria-live="polite">
       <div><dt data-token-estimate-label>预计买入</dt><dd data-token-estimate>—</dd></div>
       <div><dt>手续费 · 1%</dt><dd data-token-fee>—</dd></div>
       <div><dt data-token-total-label>合计支付</dt><dd data-token-pay-summary>—</dd></div>
     </dl>
-    <button class="button primary token-wallet" type="button" data-token-wallet>连接钱包</button>
+    <div data-sell-impact aria-live="polite"></div>
+      <button class="button primary token-wallet" type="button" data-token-wallet>连接钱包</button>
     <p class="token-note" data-token-wallet-note aria-live="polite">连接演示钱包后可查看余额和估算报价。</p>
   </section>`;
 }
@@ -307,12 +364,34 @@ function tradeQuote(side,value,price) {
 }
 
 function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, showAccess }) {
-  const find = selector => host.querySelector(selector);
+  // The form moves into the mobile dialog while its handlers remain active.
+  const form=host.querySelector(".token-quote");
+  const find = selector => form.querySelector(selector);
   const sideButtons = [...host.querySelectorAll("[data-token-side]")];
   const presets = [...host.querySelectorAll("[data-token-share]")];
   const amount = find("#token-amount");
   const wallet = find("[data-token-wallet]");
-  let side = "buy";
+  let side = data.film && activePage.tradeIntent==="sell"?"sell":"buy";
+  const minimum=data.editMinimum;
+  const fixed=[...host.querySelectorAll("[data-buy-usd]")];
+  const keep=find("[data-keep-options]");
+  if(connected && position.cost!==null && position.lots<=1 && !Object.values(position.support).some(Boolean)){
+    const max=liquidUnits(position);
+    const add=(label,quantity)=>{
+      const n=Math.min(max,quantity);
+      if(!(n>0&&n<max))return;
+      const button=document.createElement("button");
+      button.textContent=label;
+      button.type="button";
+      button.onclick=()=>{amount.value=String(n);showQuote()};
+      keep.append(button);
+    };
+    if(position.cost>=5) {
+      const safe=Math.floor(position.units*((position.cost-5)/position.cost)*1e8)/1e8;
+      if(safe>0&&!sellImpact(position,safe,minimum).losesWatch)add("保留观影资格",safe);
+    }
+    if(minimum)add("保留共创资格",roundTo(position.units-minimum));
+  }
 
   function availableBalance() {
     return side==="buy" ? ledger.cash/1.01 : liquidUnits(position);
@@ -326,22 +405,25 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
     const a=position;
     const supported=!buying && Object.values(a.support).some(Boolean);
     const unresolved=!buying && (supported || ((a.lots>1||a.cost===null)&&value!==a.units));
+    for(const b of fixed)b.setAttribute("aria-pressed",String(Number(b.dataset.buyUsd)===value));
+    find("[data-sell-impact]").innerHTML=!buying&&connected&&!invalid&&!over&&!unresolved?sellPreview(a,quantity,minimum):"";
     const payUnit=buying?"USD":data.symbol;
     find("[data-token-amount-label]").textContent=buying?"买入本金":"卖出数量";
     find("[data-token-balance]").textContent=connected?"可用 "+tokenNumber(buying?ledger.cash:balance,8)+" "+payUnit:"未连接";
     find("[data-token-pay-unit]").textContent=payUnit;
     find("[data-token-estimate-label]").textContent=buying?"预计买入":"卖出成交额";
-    find("[data-token-estimate]").textContent=invalid?"—":buying?tokenNumber(quantity,10)+" "+data.symbol:cashAmount(principal);
+    find("[data-token-estimate]").textContent=invalid?"—":buying?tokenNumber(quantity,quantity<.01?10:4)+" "+data.symbol:cashAmount(principal);
     find("[data-token-fee]").textContent=invalid?"—":cashAmount(fee);
     find("[data-token-total-label]").textContent=buying?"合计支付":"卖出实收";
     find("[data-token-pay-summary]").textContent=invalid?"—":cashAmount(buying?payment:net);
     const note=find("[data-token-wallet-note]");
     note.textContent=!connected?"连接演示钱包后可交易。":over?"超过可用余额。":invalid&&amount.value?"请输入有效的正数。":
-      supported?"已用于剧集支持的剧币如何变更仍待定，仅展示报价。":
+      supported?"此持仓已支持剧集，卖出生效规则待定。当前仅可查看报价。":
       unresolved?"多笔购入或成本待核对，部分卖出的成本规则待定，仅展示报价。":
-      buying?"手续费不计入观影本金，买入不再收创作费。":"普通卖出不退预售创作费。锁仓和保证金暂不可卖出。";
+      buying?(a.units?"多笔购入后，成本和部分卖出规则待定。":"本金满 $5 可观影，手续费另计。"):"普通卖出不退预售创作费。锁仓和保证金不可卖出。";
     note.classList.toggle("trade-error",connected && (over || invalid && !!amount.value));
-    wallet.textContent=!connected?"连接钱包":(buying?"模拟买入 $":"模拟卖出 $")+data.symbol;
+    wallet.textContent=!connected?"连接钱包":unresolved?"仅可查看报价":invalid||over?(buying?"买入 $":"卖出 $")+data.symbol:
+      (buying?"买入 · 实付 ":"卖出 · 实收 ")+cashAmount(buying?payment:net);
     wallet.disabled=connected&&(over||invalid||unresolved);
     for(const b of presets)b.disabled=!connected||balance<=0;
     return {side,quantity,principal,fee,payment,net};
@@ -350,6 +432,9 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
   function setSide(value) {
     if (side !== value) amount.value = "";
     side = value;
+    find(".deal-presets").hidden=side!=="buy";
+    find(".sell-presets").hidden=side!=="sell";
+    keep.hidden=side!=="sell"||!keep.children.length;
     markPressed(sideButtons, sideButtons.find((button) => button.dataset.tokenSide === side));
     showQuote();
   }
@@ -361,12 +446,14 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
     const quote=showQuote();
     if(!wallet.disabled) confirmOrder(quote);
   };
-  showAccess(gap=>{
+  const fill=usd=>{
     setSide("buy");
-    amount.value=String(Math.ceil(gap*data.price*1e8)/1e8);
+    amount.value=String(usd);
     showQuote();
-  });
-  showQuote();
+  };
+  for(const b of fixed)b.onclick=()=>fill(+b.dataset.buyUsd);
+  setSide(side);
+  showAccess(fill);
   for (const button of presets) {
     button.onclick = () => {
       if (!connected) return;
@@ -378,7 +465,11 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
 }
 
 function mountTokenDetail(main, film) {
-  if(isPresale(film))return mountSale(main,film);
+  if(isPresale(film)){
+    mountSale(main,film);
+    mobileTradeDock(main.querySelector("[data-token-detail]"),film);
+    return;
+  }
   const market = demoMarkets[film.id];
   if (!market) return;
   const data = tokenDetailData(film, market);
@@ -404,6 +495,21 @@ function mountTokenDetail(main, film) {
   }
 
   function showHistory() {
+    find(".token-history-footer").hidden = history === "mine";
+    if (history === "mine") {
+      const table = find("[data-token-table]");
+      if (walletIsConnected()) {
+        table.innerHTML = walletOrders(film.id);
+      } else {
+        table.innerHTML = '<button class="text-button" data-connect-orders>连接钱包查看订单</button>';
+        find("[data-connect-orders]").onclick = () => showWalletConnect(() => {
+          const tab = main.querySelector('[data-token-history="mine"]');
+          tab?.click();
+          tab?.closest(".token-detail-history").scrollIntoView({ block:"nearest" });
+        });
+      }
+      return;
+    }
     const count = data[history].length;
     if(!count){
       find("[data-token-table]").innerHTML='<p class="sf-note">'+(history==="trades"?"暂无开盘后成交":"暂无持仓明细")+'</p>';
@@ -462,5 +568,6 @@ function mountTokenDetail(main, film) {
     confirmOrder:q=>confirmTrade(film,q),
     showAccess:fill=>showQuoteAccess(host,film,fill)
   });
+  mobileTradeDock(host,film);
   showHistory();
 }

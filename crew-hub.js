@@ -306,7 +306,7 @@ function participateDialog(group){
       target.innerHTML=early?`<p>${phaseNames[saleFor(f).status]} · 仅获批的首期剧组可以在开盘前制作。</p>
         <a class="button outline" ${routeLink("watch-detail",f)}>查看叙事详情</a>`:
         `<p>当前账户还差 ${tokenNumber(editMinimum-balance)} $${symbol} 达到共创门槛。每位成员需单独达标。</p>
-        <a class="button primary" ${storySectionLink(f,"trade")}>前往交易区</a>`;
+        <a class="button primary" ${storySectionLink(f,"trade/create")}>补齐共创持仓</a>`;
       return;
     }
     target.innerHTML=`${early?"<p>首期剧组已获批</p>":""}

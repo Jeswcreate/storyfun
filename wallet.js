@@ -106,7 +106,7 @@ function walletOrder(o) {
   const amountLabel = o.side ? (sell?"实收":"实付") : {held:"合计托管",refund:"原路退回",issued:"实付"}[o.status];
   const unitsLabel = o.side ? status+"数量" : {held:"开盘后交付",refund:"未交付",issued:"已交付"}[o.status];
   return `<details class="sf-box">
-    <summary>${htmlText(f.title)} · ${status} · ${total}</summary>
+    <summary>${htmlText(f.title)} · ${o.side?"":"预售"}${status} · ${total}</summary>
     <p>${new Date(o.time).toLocaleString("zh-CN")}</p>
     ${detailRows([[o.side?"成交额":"购币本金",cashAmount(o.amount)],[o.side?"手续费 · 1%":"创作费 · 20%",cashAmount(o.fee)],
       [amountLabel,total],[unitsLabel,tokenNumber(o.quantity,10)+" $"+demoMarkets[f.id].symbol]])}
@@ -115,30 +115,75 @@ function walletOrder(o) {
   </details>`;
 }
 
-function walletOrders(){
-  const orders=[...book.orders].reverse(),pre=orders.filter(o=>!o.side),open=orders.filter(o=>o.side);
+function walletOrders(filmId){
+  const orders=book.orders.filter(o=>!filmId || o.id===filmId).reverse();
+  if(filmId && !orders.length)return '<p class="sf-note">暂无本叙事的交易记录</p>';
+  return `<div class="sf-stack">${orders.map(walletOrder).join("")||
+    `<p>暂无交易记录</p><a class="text-button" ${routeLink("watch-list")}>浏览叙事 ${icon("right")}</a>`}</div>`;
+}
+
+function walletRevenue(){
   const receipts=[...book.receipts].reverse();
-  const activity=[
-    pre.length?`<h3>预售订单</h3>${pre.map(walletOrder).join("")}`:"",
-    open.length?`<h3>开盘交易</h3>${open.map(walletOrder).join("")}`:"",
-    receipts.length?`<h3>剧集分配记录</h3><p>按成交记录创作者手续费份额，未释放的创作费不计入应收。</p>${receipts.map(row=>`<details class="sf-box"><summary>${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
-    ${detailRows(row.versions.map(x=>[htmlText(seriesRecordName(row.id,x.name)),x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · $"+tokenNumber(x.pct*row.amount,10)]))}</details>`).join("")}`:"",
-    book.credits.length?`<p>已领取 AI 制作额度 ${book.credits.length} 次 · 仅用于制作，不可提现。</p>`:""
-  ].join("");
-  return `<div class="sf-stack">${activity||`<p>暂无订单与分配记录</p><a class="text-button" ${routeLink("watch-list")}>浏览叙事 ${icon("right")}</a>`}</div>`;
+  return `<div class="sf-stack">${renderWalletStoryNodes()}
+    ${book.credits.length?`<p>AI 制作额度已领取 ${book.credits.length} 次，仅用于制作。</p>`:""}
+    ${receipts.length?`<details class="sf-box"><summary>剧集分配记录 · ${receipts.length} 笔</summary>
+      <p>交易手续费的剧集分配示例，个人收入以作品结算为准。</p>
+      ${receipts.map(row=>`<details class="sf-box"><summary>$${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
+        ${detailRows(row.versions.map(x=>[seriesRecordName(row.id,x.name),x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · "+cashAmount(roundTo(x.pct*row.amount))]))}</details>`).join("")}</details>`:""}</div>`;
+}
+
+function positionInfo(f){
+  const a=account(f),market=demoMarkets[f.id];
+  const value=market.caps?roundTo(a.units*curvePriceAt(market.caps,0)):null;
+  const profit=a.cost===null||value===null?null:roundTo(value-a.cost);
+  return {
+    basis:a.cost===null?"待核对":accessMoney(a.cost),
+    change:profit===null?"—":(profit>0?"+":"")+money(profit),
+    direction:profit>0?"gain":profit<0?"loss":"",
+    rights:[mayWatch(f)?"观影":"",projectEditAccess(f).canEdit?"共创":""].filter(Boolean).join(" · ")||(a.cost===null?"待核对":"未达标")
+  };
 }
 function assetDetail(f){
-  const a=account(f);
-  openSheet(f.title+" · 持仓",`<div class="sf-stack">
-    ${detailRows([["持仓",tokenNumber(a.units)],available(f)!==a.units&&["可用",tokenNumber(available(f))],a.locked&&["ve 锁仓",tokenNumber(a.locked)],a.bond&&["提交保证金",tokenNumber(a.bond)]].filter(Boolean))}
-    <p>${gateMessage(f)}</p>
-    <details><summary>市价下跌会影响观影吗？</summary><p>单笔算例 · 以 $0.01 买入 500 枚，持仓本金为 $5。即使市价跌至 $0.005，市值变为 $2.50，观影资格仍然有效。卖出 100 枚后本金剩 $4，下次核验时需补足。</p></details>
-    ${!isPresale(f)&&!f.localProject?'<button class="button outline" id="lock-ve">管理 ve 锁仓</button>':""}
-    <a class="button primary" ${storySectionLink(f,"trade")}>前往交易区</a></div>`);
+  const a=account(f), m=demoMarkets[f.id], info=positionInfo(f);
+  const backed=Object.entries(a.support).filter(([,n])=>n>0);
+  const list=backed.length?publicSeries(f):[];
+  const trade=!isPresale(f)&&!f.localProject;
+  openSheet("$"+m.symbol+" · 持仓",`<div class="sf-stack">
+    <h3>${htmlText(f.title)}</h3>
+    ${detailRows([["持仓数量",tokenNumber(a.units,10)],["可用余额",tokenNumber(available(f),10)],
+      a.locked&&["ve 锁仓",tokenNumber(a.locked)],a.bond&&["提交保证金",tokenNumber(a.bond)],
+      ["持仓市值",m.caps?money(a.units*curvePriceAt(m.caps,0)):"暂无报价"],
+      ["剩余购入本金",info.basis],["浮动盈亏 · 未计费用",info.change]].filter(Boolean))}
+    <p>${gateMessage(f)} · ${projectEditAccess(f).canEdit?"共创已达标":"共创未达标"}</p>
+    ${backed.length?`<details><summary>已支持的剧集</summary>${detailRows(backed.map(([i,n])=>[list[i]?seriesName(list[i]):"已支持剧集",tokenNumber(n)+" 枚"]))}</details>`:""}
+    ${trade?`<div class="asset-actions">
+      <a class="button primary" ${storySectionLink(f,"trade")}>买入</a>
+      <a class="button outline" ${storySectionLink(f,"trade/sell")}>卖出</a>
+      <button class="button outline" id="lock-ve">锁仓</button></div>
+      <a class="text-button" data-route href="#vote/support/${f.id}">支持剧集 ${icon("right")}</a>`:releaseLink(f)}
+    <details><summary>市价下跌会影响观影吗？</summary><p>观影看剩余购入本金。单笔买入 500 枚，每枚 $0.01，市值跌到 $2.50 也能继续看。卖出 100 枚后本金剩 $4，下次核验需补足。</p></details>
+  </div>`);
   const lock=sheet.querySelector("#lock-ve");
   if(lock)lock.onclick=()=>lockDialog(f);
 }
 
+function positionList(assets){
+  return `<div class="positions">
+    <div class="position-line position-head"><span>资产</span><span>持仓数量</span><span>市值</span><span>剩余本金</span><span>浮动盈亏</span><span>资格</span></div>
+    ${assets.map(({symbol,name,quantity,valueUsd,film})=>{
+      const info=film?positionInfo(film):null;
+      const label=`<span class="holding-asset">${film?`<img src="${htmlText(film.cover)}" width="38" height="38" alt="" loading="lazy">`:'<span class="native-asset-mark">ETH</span>'}
+        <span class="holding-label"><strong>${film?"$":""}${htmlText(symbol)}</strong><small>${htmlText(name)}</small></span></span>`;
+      const values=`<span class="pos-qty"><small>持仓</small>${tokenNumber(quantity,8)}</span>
+        <span class="pos-value"><small>市值</small>${valueUsd===null?"暂无报价":money(valueUsd)}</span>`;
+      if(!film)return `<div class="position-line currency">${label}${values}<span>—</span><span>—</span><span>—</span></div>`;
+      return `<button class="position-line" data-asset-id="${film.id}" aria-haspopup="dialog">${label}${values}
+        <span class="pos-basis"><small>本金</small>${info.basis}</span>
+        <span class="pos-change ${info.direction}"><small>浮盈亏</small>${info.change}</span>
+        <span class="pos-rights">${info.rights}${icon("right")}</span></button>`;
+    }).join("")}
+    <p>浮动盈亏按参考市值减剩余本金展示，未计费用。成本待核对时不估算。</p></div>`;
+}
 function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
   const heading = '<header class="section-line"><h1>我的资产</h1></header>';
   if (!walletIsConnected()) {
@@ -170,28 +215,14 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
       </section>
       <div class="wallet-tabs" role="tablist" aria-label="资产明细">
         <button type="button" role="tab" id="wallet-positions-tab" aria-controls="wallet-positions" aria-selected="true">持仓明细</button>
-        <button type="button" role="tab" id="wallet-nodes-tab" aria-controls="wallet-nodes" aria-selected="false" tabindex="-1">我的故事节点</button>
-        <button type="button" role="tab" id="wallet-orders-tab" aria-controls="wallet-orders" aria-selected="false" tabindex="-1">订单与分配</button>
+        <button type="button" role="tab" id="wallet-nodes-tab" aria-controls="wallet-nodes" aria-selected="false" tabindex="-1">创作收益</button>
+        <button type="button" role="tab" id="wallet-orders-tab" aria-controls="wallet-orders" aria-selected="false" tabindex="-1">交易记录</button>
       </div>
       <section id="wallet-positions" role="tabpanel" aria-labelledby="wallet-positions-tab" tabindex="0">
-        <div class="holdings-table-wrap">
-          <table class="holdings-table">
-            <thead><tr><th scope="col">资产</th><th scope="col">持仓数量</th><th scope="col">美元估值</th></tr></thead>
-            <tbody>${assets.map((asset) => {
-              const label = `
-                ${asset.film ? `<img src="${htmlText(asset.film.cover)}" width="38" height="38" alt="" loading="lazy">` : '<span class="native-asset-mark" aria-hidden="true">ETH</span>'}
-                <span class="holding-label"><strong>${asset.film ? "$" : ""}${htmlText(asset.symbol)}</strong><small>${htmlText(asset.name)}</small></span>`;
-              return `<tr>
-                <th scope="row">${asset.film ? `<button class="holding-asset" data-asset-id="${asset.film.id}">${label}</button>` : `<span class="holding-asset">${label}</span>`}</th>
-                <td>${tokenNumber(asset.quantity)}</td>
-                <td>${asset.valueUsd === null ? "暂无报价" : usdFormatter.format(asset.valueUsd)}</td>
-              </tr>`;
-            }).join("")}</tbody>
-          </table>
-        </div>
+        ${positionList(assets)}
       </section>
       <section id="wallet-nodes" role="tabpanel" aria-labelledby="wallet-nodes-tab" tabindex="0" hidden>
-        ${renderWalletStoryNodes()}
+        ${walletRevenue()}
       </section><section id="wallet-orders" role="tabpanel" aria-labelledby="wallet-orders-tab" hidden>${walletOrders()}</section>
     </div>`;
   main.querySelector("#wallet-disconnect").onclick = onDisconnect;

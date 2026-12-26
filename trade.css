@@ -1,0 +1,105 @@
+/* Shared order form, including the mobile sheet and the standalone release demo. */
+.token-quote,.positions,.trade-confirm,.trade-result {font-variant-numeric:tabular-nums}
+.token-quote h3 {font-size:18px}
+.token-quote .sale-price,.trade-purpose {color:var(--secondary);font-size:13px}
+.quote-access {gap:8px;margin:14px 0}
+.quote-access .goal-line {display:grid;grid-template-columns:1fr auto;gap:8px}
+.quote-access .goal-line span {color:var(--text);font-weight:600;min-width:0}
+.quote-access .goal-line small {display:block;font-weight:400;color:var(--secondary);font-size:12px}
+.token-quote .goal-line :is(a,button) {border:0;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;background:var(--raised);border-radius:9px;color:var(--accent);font-weight:600;padding:6px 10px;text-decoration:none}
+.token-quote .goal-line :is(a,button):hover {background:var(--control)}
+.goal-line .icon {width:14px;height:14px}
+.token-quote .deal-presets button[aria-pressed=true] {color:var(--accent);background:var(--accent-wash)}
+.token-quote .token-presets button {font-size:13px;font-weight:550}
+.token-quote .token-wallet {padding-inline:8px;white-space:normal;overflow-wrap:anywhere}
+[data-keep-options] {display:flex;flex-wrap:wrap;gap:6px}
+[data-keep-options] button {flex:1;padding:7px 4px;min-height:38px;color:var(--accent);background:var(--accent-wash);border:0;border-radius:8px;font-size:13px}
+.sell-impact {margin-top:8px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;background:var(--ink);padding:12px;border-radius:10px;font-size:13px;overflow-wrap:anywhere}
+.sell-impact>*:nth-child(even) {text-align:right}
+.sell-impact small {grid-column:1/-1;text-align:left!important;color:var(--secondary);font-size:12px;line-height:1.5}
+.sell-impact strong:not(.trade-error) {color:var(--secondary)}
+.sell-impact b,.sell-impact strong {font-weight:600}
+.trade-confirm details summary,.trade-result .text-button {cursor:pointer;font-size:14px;color:var(--secondary)}
+.trade-confirm h3,.trade-result h3 {font-size:18px}
+.trade-confirm #execute {white-space:normal;overflow-wrap:anywhere}
+.trade-next,.asset-actions {display:flex;flex-wrap:wrap;gap:8px}
+.trade-next>* {display:flex;align-items:center;justify-content:center;padding:8px 10px;border:0;text-decoration:none;font-size:14px;min-height:44px;color:var(--text);background:var(--raised);font-weight:600;border-radius:10px;flex:1 0 auto}
+.trade-next>:first-child {flex-basis:100%;background:var(--accent);color:var(--accent-ink)}
+.asset-actions .button {flex:1 0 auto;padding-inline:10px}
+.presale-cast,.launch-criteria>div,.presale-cast>* {display:flex;align-items:center;gap:6px}
+.presale-cast {width:100%;justify-content:space-between;flex-wrap:wrap;min-height:44px;padding:0;color:var(--secondary);font-size:14px;background:none;border:0}
+.presale-cast strong,.launch-criteria .met span,.launch-criteria .met small {color:var(--accent)}
+.presale-cast .icon,.launch-criteria .icon {width:16px;height:16px}
+.launch-criteria {display:grid;gap:7px;margin:12px 0 16px}
+.launch-criteria>div {font-size:14px;color:var(--secondary)}
+.launch-criteria span {display:grid;place-items:center;width:16px}
+.launch-criteria small {margin-left:auto;flex:none;font-size:12px}
+#sale-reminder[aria-pressed=true] {background:var(--raised);color:var(--accent)}
+.trade-dock {display:none}
+.positions {min-width:0}
+.position-line {display:grid;grid-template-columns:minmax(160px,1.6fr) repeat(5,minmax(0,1fr));align-items:center;gap:14px;color:var(--text);background:none;text-align:right;font-size:14px;width:100%;padding:14px 8px;border:none;border-bottom:1px solid var(--line)}
+.position-line>* {min-width:0;overflow-wrap:anywhere}
+.position-head,.positions p {color:var(--muted);font-size:13px}
+.position-head span:first-child {text-align:left}
+.positions p {margin-top:14px}
+.position-line>span>small {display:none}
+.position-line .holding-asset {min-height:0}
+.pos-rights {display:inline-flex;justify-content:flex-end;align-items:center;font-size:13px;gap:4px;color:var(--secondary)}
+.pos-rights svg {width:15px;height:15px}
+.pos-change.gain {color:var(--positive)}
+.pos-change.loss {color:var(--negative)}
+button.position-line:hover {background:var(--panel)}
+@media(max-width:900px) {
+  .position-line {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"asset asset value" "qty cost change" "rights rights rights";gap:12px 6px;text-align:left;background:var(--panel);border:0;border-radius:14px;padding:14px;margin-bottom:10px;font-size:14px}
+  .position-line .holding-asset {grid-area:asset}
+  .position-line .pos-value {grid-area:value;text-align:right;font-weight:650}
+  .position-line .pos-qty {grid-area:qty}
+  .position-line .pos-basis {grid-area:cost;text-align:center}
+  .position-line .pos-change {grid-area:change;text-align:right}
+  .position-line>span>small {display:block;font-size:12px;color:var(--muted);font-weight:400}
+  .pos-rights {grid-area:rights;justify-content:space-between;padding-top:9px;border-top:1px solid var(--line)}
+  .position-line.currency {grid-template-areas:"asset asset value" "qty qty qty"}
+  .currency>span:nth-child(n+4),.position-head {display:none}
+}
+@media(max-width:800px) {
+  .watch-page:has(.trade-dock) {padding-bottom:calc(76px + var(--safe-bottom))}
+  .trade-dock {display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:6;position:fixed;inset:auto 0 0;background:var(--panel);box-shadow:0 -8px 24px #0003;padding:10px max(16px,var(--safe-side)) calc(10px + var(--safe-bottom))}
+  .trade-dock small {display:block;font-size:12px;color:var(--secondary);overflow-wrap:anywhere}
+  .trade-dock .button {min-height:44px;min-width:40%;flex-shrink:0}
+  #sheet:has(.mobile-deal,.trade-confirm,.trade-result) {margin:auto auto 0;inset-block:var(--safe-top) 0;max-width:100vw;width:min(100vw,540px);max-height:calc(100dvh - var(--safe-top) - 12px);border-radius:18px 18px 0 0;padding-bottom:var(--safe-bottom)}
+  .mobile-deal .token-quote {padding:0}
+  .mobile-deal .token-quote h3 {font-size:16px}
+  .trade-confirm #execute {position:sticky;bottom:0;box-shadow:0 10px 0 var(--panel)}
+  .token-quote .goal-line :is(a,button),[data-keep-options] button {min-height:44px}
+  .trade-dock .button {font-size:14px}
+  .wallet-page .wallet-tabs {justify-content:space-between;gap:6px}
+}
+@media(max-width:380px) {
+  .wallet-page .wallet-tabs button,.launch-criteria>div,.position-line,.presale-cast {font-size:12px}
+  .position-line {padding:12px}
+  .token-quote .token-presets button,.token-quote .goal-line :is(a,button) {font-size:12px;padding-inline:3px}
+}
+@media(min-width:620px) and (max-height:500px) {
+  .sf-stack.trade-confirm .sell-impact,.sf-stack.trade-confirm details {grid-column:2}
+  .trade-dock {padding-block:4px}
+}
+.token-quote .quote-access .goal-line span {color:var(--text)}
+.mobile-deal .token-note {color:var(--muted);font-size:12px;margin:8px 0 0}
+.mobile-deal .token-quote-summary {margin:8px 0 0}
+.mobile-deal .token-quote-summary dd {margin:0}
+.mobile-deal .token-quote-summary dt {color:var(--muted)}
+.mobile-deal .token-quote>h3 {display:none}
+.mobile-deal .token-quote>.sale-price {margin-top:0}
+@media(max-width:800px) {
+  .release .release-steps {margin:12px 0 14px}
+  .release .release-overview .sf-rows {margin:4px 0}
+  .release .sale-amount {margin:2px 0}
+  .release .release-overview progress {margin:8px 0}
+  .release .launch-criteria {gap:5px;margin:4px 0 8px}
+  .release .sf-sales {gap:12px}
+  .release .sale-order {gap:8px}
+  .release #sale-summary .sf-rows>div {padding:4px 0}
+  .release .release-overview p {line-height:1.45}
+  .position-line.currency {grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"asset qty value";gap:12px}
+  .currency .pos-qty {text-align:right}
+}

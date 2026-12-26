@@ -61,7 +61,7 @@ function voteLink(state) {
 function buyTokenLink(film) {
   if(film.localProject)return "";
   if(isPresale(film))return releaseLink(film);
-  return `<a class="button primary buy-token-link" ${storySectionLink(film, "trade")} aria-label="购买 Token，${htmlText(film.title)}">${icon("plus")}购买 Token</a>`;
+  return `<a class="button primary buy-token-link" ${storySectionLink(film, "trade/create")} aria-label="补齐共创持仓，${htmlText(film.title)}">${icon("plus")}补齐共创持仓</a>`;
 }
 
 function branchVersionLabel(index) {

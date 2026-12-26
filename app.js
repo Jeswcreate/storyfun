@@ -117,6 +117,12 @@ function resolveRoute(hash) {
     if(s&&hasChapterBallots(s.film))return {...routes.get("#studio/"+chapter[1]),hash,studioEdition:s.edition};
   }
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
+  const supportedFilm = /^#vote\/support\/([a-z0-9-]+)$/.exec(hash);
+  if (supportedFilm) {
+    const film = films.find(f=>f.id===supportedFilm[1] && !isPresale(f));
+    const support = routes.get("#vote/support");
+    return film ? {...support,hash,film} : support;
+  }
   if (routes.has(hash)) return routes.get(hash);
   const draft=/^#studio\/crews\/([a-z0-9-]+)\/series\/([a-z0-9-]+)$/.exec(hash);
   if(draft)return {view:"crew-series",title:"剧集编排",studio:true,crewId:draft[1],draftId:draft[2],hash};
@@ -150,13 +156,13 @@ function resolveRoute(hash) {
     }
     return routes.get("#vote");
   }
-  const section = /^#watch\/([a-z0-9-]+)\/(trade|vote)$/.exec(hash);
+  const section = /^#watch\/([a-z0-9-]+)\/(trade|vote)(?:\/(create|lock|support|watch|sell))?$/.exec(hash);
   if (section) {
     const film = filmStates.get(section[1])?.film;
     if (!film) return;
     if (section[2] === "vote") return resolveRoute(routeHash("vote-detail", film));
     const detail = routes.get(routeHash("watch-detail", film)) ?? { ...pages["watch-detail"], view: "watch-detail", film };
-    return { ...detail, hash, section: section[2] };
+    return { ...detail, hash, section: section[2], tradeIntent:section[3] };
   }
   const project = filmStates.get(/^#watch\/(project-[a-z0-9-]+)$/.exec(hash)?.[1]);
   if (project?.film.localProject && hasPublicNodes(project)) {
@@ -417,6 +423,7 @@ function notify(message) {
 }
 
 function openSheet(title, body) {
+  restoreMobileQuote();
   for (const video of sheet.querySelectorAll("video")) video.pause();
   sheet.innerHTML = `
     <div class="dialog-heading">
@@ -436,7 +443,10 @@ sheet.addEventListener("click", (event) => {
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) sheet.close();
 });
 sheet.addEventListener("close", () => {
-  if (!sheet.open) for (const video of sheet.querySelectorAll("video")) video.pause();
+  if (!sheet.open) {
+    restoreMobileQuote();
+    for (const video of sheet.querySelectorAll("video")) video.pause();
+  }
 });
 
 

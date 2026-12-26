@@ -57,26 +57,31 @@ function setupWallet(){
 }
 function viewingCost(film){return walletIsConnected()?account(film).cost:null;}
 function mayWatch(film){return !isPresale(film) && (viewingCost(film)>=5||walletIsConnected()&&account(film).proven);}
+function accessMoney(n) {
+  // Prevent a sub-cent shortfall from displaying as an attained threshold.
+  return n>0 && n<5 && (money(n)===money(5)||money(n)===money(0)) ? cashAmount(n) : money(n);
+}
 function gateMessage(film){
   const cost=viewingCost(film);
   if(!walletIsConnected())return "连接钱包核验观影资格";
   if(saleStage(film)==="refund")return "未开盘，预售款已原路退回";
   if(saleStage(film)==="announced")return "已定档，尚未开始预售";
   if(isPresale(film))return "剧币尚未交付，预售订单不计入持仓";
-  if(cost===null&&account(film).proven)return "已达 5 美元门槛 · 剧集均可看";
-  if(cost===null)return "持仓成本待核对，多笔购入或转入的成本规则待定";
-  return `剩余购入本金 ${money(cost)} · ${cost>=5?"剧集均可看":"还差 "+money(5-cost)}`;
+  if(cost===null)return account(film).proven?"已达观影门槛 · 本金待核对":"持仓成本待核对，暂无法确认观影资格";
+  return `剩余本金 ${accessMoney(cost)} · ${cost>=5?"剧集均可看":"观影还差 "+accessMoney(roundTo(5-cost))}`;
 }
 function watchGate(state,resume){
   const f=state.film;
   if(!walletIsConnected())return showWalletConnect(resume);
-  const quote=!isPresale(f) && !account(f).units && extraSeries[f.id]
+  const quote=!isPresale(f) && !account(f).units && demoMarkets[f.id]?.caps
     ? tradeQuote("buy",5,curvePriceAt(demoMarkets[f.id].caps,0)) : null;
   const direct=quote && quote.payment<=book.cash && Number.isFinite(quote.quantity);
-  openSheet("观影资格",`<div class="sf-stack"><h3>${gateMessage(f)}</h3>
-    <p>持有的 $${demoMarkets[f.id].symbol} 购入本金满 5 美元，即可观看该叙事下的全部剧集。费用不计入本金，观看不扣币，市价涨跌不影响资格。</p>
-    ${direct?`<button type="button" class="button primary" id="watch-buy">模拟买入 $5 并观看《${htmlText(seriesName(state))}》</button>`:""}
-    <a class="button ${direct?"outline":"primary"}" ${storySectionLink(f,"trade")}>${isPresale(f)?"查看预售":"前往交易区"}</a></div>`);
+  openSheet("观影资格",`<div class="sf-stack"><h3>${htmlText(seriesName(state))}</h3>
+    <b>${gateMessage(f)}</b>
+    <p>持有 $${demoMarkets[f.id].symbol} 的购入本金满 $5 可看本叙事的全部已开放剧集。观看不扣币，费用和涨跌不影响资格。</p>
+    ${!isPresale(f)&&account(f).units?'<p>多笔购入的成本规则待定，追加购买暂不能保证恢复资格。</p>':""}
+    ${direct?`<button type="button" class="button primary" id="watch-buy">买入并观看 · 实付 ${cashAmount(quote.payment)}</button>`:""}
+    <a class="button ${direct?"outline":"primary"}" ${storySectionLink(f,isPresale(f)?"trade":"trade/watch")}>${isPresale(f)?"查看发行进度":"前往交易区"}</a></div>`);
   if(direct) sheet.querySelector("#watch-buy").onclick=()=>confirmTrade(f,quote,resume);
 }
 // 每个叙事独立取剧名。切换到同一叙事下的另一部剧后，首部片名仍从叙事目录读取。
@@ -181,34 +186,78 @@ function updateBalance(f){
   persistModel();
   renderPage(activePage,false);
 }
+function transactionResult(f,q,intent) {
+  const buy=q.side==="buy", symbol=demoMarkets[f.id].symbol;
+  const studio=projectEditAccess(f).canEdit;
+  const watch=mayWatch(f)&&routes.has(routeHash("player",f));
+  const actions={
+    watch:watch?`<button data-next="watch">继续观看</button>`:"",
+    create:studio?`<a data-next="create" ${routeLink("studio-detail",f)}>进入共创</a>`:"",
+    support:`<a data-next="support" href="#vote/support/${f.id}" data-route>支持剧集</a>`,
+    lock:`<button data-next="lock">管理锁仓</button>`
+  };
+  const next=[...new Set([intent,"watch","create","support","lock"])].map(key=>actions[key]).filter(Boolean);
+  openSheet(buy?"买入成功":"卖出成功",`<div class="sf-stack trade-result">
+    <h3>${buy?"买入":"卖出"} ${tokenNumber(q.quantity,10)} $${symbol}</h3>
+    ${detailRows([[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)],["当前持仓",tokenNumber(account(f).units,10)+" $"+symbol]])}
+    <p>${gateMessage(f)} · ${studio?"可参与共创":"共创持仓未达标"}</p>
+    ${buy?`<div class="trade-next">${next.join("")}</div>`:""}
+    <a class="text-button" href="#wallet/orders" data-route>查看交易记录 ${icon("right")}</a></div>`);
+  const play=sheet.querySelector('[data-next="watch"]');
+  if(play)play.onclick=()=>playEpisode(latestEpisode(f));
+  const lock=sheet.querySelector('[data-next="lock"]');
+  if(lock)lock.onclick=()=>lockDialog(f);
+}
+
 function confirmTrade(f,q,afterTrade){
   const symbol=demoMarkets[f.id].symbol;
-  tradeConfirmation({title:f.title, symbol, ledger:book, position:account(f),
+  tradeConfirmation({title:f.title, symbol, ledger:book, position:account(f), minimum:demoMarkets[f.id].editMinimum,
     canTrade:()=>walletIsConnected()&&!isPresale(f),
     onTrade(creators){
       book.orders.push({id:f.id,side:q.side,time:Date.now(),amount:q.principal,fee:q.fee,quantity:q.quantity});
       recordAllocation(f,creators,"交易手续费");
+      const intent=activePage.tradeIntent;
+      if(intent){
+        const url=routeHash("watch-detail",f)+"/trade";
+        history.replaceState(history.state,"",url);
+        activePage=resolveRoute(url);
+      }
       updateBalance(f);
-      if(afterTrade && mayWatch(f)) afterTrade();
-      else if(!activePage.section) focusStorySection({section:"trade"});
-      notify("交易已记录 · "+gateMessage(f));
+      if(afterTrade && mayWatch(f))return afterTrade();
+      if(!activePage.section)focusStorySection({section:"trade"});
+      transactionResult(f,q,intent);
     }
   },q);
 }
 
-function tradeConfirmation({title,symbol,ledger,position:a,canTrade,onTrade},q){
+function sellImpact(a,quantity,minimum) {
+  const remaining=roundTo(a.units-quantity);
+  const cost=!remaining?0:(a.cost===null||a.lots>1)?null:roundTo(a.cost*remaining/a.units);
+  const losesWatch=(a.cost>=5||a.proven)&&cost!==null&&cost<5;
+  const losesStudio=a.units>=minimum&&remaining<minimum;
+  return {remaining,cost,losesWatch,losesStudio};
+}
+function sellPreview(a,quantity,minimum) {
+  const {remaining,cost,losesWatch,losesStudio}=sellImpact(a,quantity,minimum);
+  if(remaining<0)return "";
+  const watch=cost===null?"待核对":cost>=5?"可看":losesWatch?"将失去资格":"未达标";
+  return `<div class="sell-impact"><b>卖出后</b><span>剩余 ${tokenNumber(remaining,10)} 枚</span>
+    <span>观影</span><strong class="${losesWatch?"trade-error":""}">${watch}${cost===null?"":" · 本金 "+accessMoney(cost)}</strong>
+    ${minimum?`<span>共创</span><strong class="${losesStudio?"trade-error":""}">${remaining>=minimum?"达标":losesStudio?"将暂停共创":"未达标"}</strong>`:""}
+    ${losesWatch?'<small>下次观看前需重新满足 $5 本金门槛。</small>':""}
+    ${losesStudio?'<small>暂停新提案和投稿，已有草稿、署名与已确认的分账保留。</small>':""}</div>`;
+}
+function tradeConfirmation({title,symbol,ledger,position:a,minimum,canTrade,onTrade},q){
   const buy=q.side==="buy";
   const creators=roundTo(q.fee*.7);
-  const remaining=buy ? a.units : roundTo(a.units-q.quantity);
-  const remainingCost=!remaining ? 0 : (a.cost===null || a.lots>1) ? null : roundTo(a.cost*remaining/a.units);
-  const losesAccess=!buy && (a.cost>=5||a.proven) && remainingCost!==null && remainingCost<5;
+  const {remaining,cost:remainingCost}=sellImpact(a,q.quantity,minimum);
   openSheet(buy?"确认买入":"确认卖出",`<div class="sf-stack trade-confirm">
     <h3>${htmlText(title)}</h3>
     ${detailRows([["数量",tokenNumber(q.quantity,10)+" $"+symbol],["成交额",cashAmount(q.principal)],["手续费 · 1%",cashAmount(q.fee)],[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)]])}
-    <p>手续费中，创作者获得 ${cashAmount(creators)}，平台获得 ${cashAmount(roundTo(q.fee-creators))}。</p>
-    <p>使用演示余额结算。${buy?"手续费不计入观影本金。"+(a.units?"多笔购入后，部分卖出的成本规则待定。":""):"卖出不退预售创作费。"}</p>
-    ${losesAccess?'<p class="trade-error">卖出后剩余购入本金不足 $5，下次观看需补足。</p>':""}
-    <button class="button primary" id="execute">确认模拟${buy?"买入":"卖出"}</button></div>`);
+    ${buy?"":sellPreview(a,q.quantity,minimum)}
+    <p>${buy?"手续费不计入观影本金。"+(a.units?"多笔买入后，成本核算与部分卖出暂不支持。":""):"普通卖出不退预售创作费。"}</p>
+    <details><summary>手续费去向</summary><p>创作者 ${cashAmount(creators)}，平台 ${cashAmount(roundTo(q.fee-creators))}。</p></details>
+    <button class="button primary" id="execute">确认模拟${buy?"买入":"卖出"} · ${cashAmount(buy?q.payment:q.net)}</button></div>`);
   sheet.querySelector("#execute").onclick=event=>{
     if(!canTrade() || (buy?q.payment>ledger.cash:q.quantity>liquidUnits(a)||remainingCost===null||Object.values(a.support).some(Boolean)))return;
     event.currentTarget.disabled=true;
@@ -249,10 +298,11 @@ function releaseSteps(status) {
 function saleCard(f) {
   const sale = saleFor(f);
   const live = sale.status === "presale";
+  const following=!!book.saleReminders?.[f.id];
   return `<div class="sf-offer"><span class="token-symbol">剧币 $${demoMarkets[f.id].symbol}</span>
-    ${live ? `<div class="sale-meter"><span>预售票房 ${money(sale.base)}</span><b>${tokenNumber(100 * sale.base / sale.min, 2)}%</b></div>
+    ${live ? `<div class="sale-meter"><span>${following?"已开售 · ":""}预售票房 ${money(sale.base)}</span><b>${tokenNumber(100 * sale.base / sale.min, 2)}%</b></div>
     <progress aria-label="最低预售票房达成进度" value="${Math.min(sale.base, sale.min)}" max="${sale.min}"></progress>` :
-    `<p>${sale.status === "refund" ? htmlText(sale.reason) : "预计开盘 · " + sale.date}</p>`}</div>`;
+    `<p>${sale.status === "refund" ? htmlText(sale.reason) : (following?"已关注 · ":"预计开盘 · ") + sale.date}</p>`}</div>`;
 }
 
 function releaseLink(film) {
@@ -271,7 +321,14 @@ function orderTotals(orders) {
   }), {amount:0, fee:0, quantity:0});
 }
 
-function releaseOverview(sale, price, firstCrewFilm) {
+function presaleProduction(film){
+  if(!film)return "";
+  const confirmed=plansFor(film).filter(p=>p.approved);
+  const crews=new Set(confirmed.map(p=>p.crewId||p.group));
+  return `<button type="button" class="presale-cast" data-plans>
+    <span>${icon("people")}参与制作</span><strong>${crews.size} 个剧组 · ${confirmed.length} 部剧集 ${icon("right")}</strong></button>`;
+}
+function releaseOverview(sale, price, firstCrewFilm,film) {
   const { base, min, complete, status } = sale;
   const announced = status === "announced", refunded = status === "refund";
   const goal = base >= min;
@@ -284,12 +341,17 @@ function releaseOverview(sale, price, firstCrewFilm) {
       <div class="sale-amount">${money(base)}</div>
       <progress aria-label="最低预售票房达成进度" value="${Math.min(base,min)}" max="${min}"></progress>
       <div class="sale-meter sale-goal"><span>最低票房 ${money(min)}</span>
-        <span>${goal ? (!refunded&&complete ? "两项达标，等待到期核验" : "票房已达标") : (refunded?"差额 ":"还差 ")+money(min-base)}</span></div>
-      ${detailRows(refunded ?
-        [["已退购币本金",money(base)],["已退创作费",cashAmount(pool)],["全剧累计退款",cashAmount(base+pool)]] :
-        [["共创池 · 创作费托管中",cashAmount(pool)],["首期制作",complete?"完整剧集已审核上架":"等待完整剧集审核上架"]])}`}
-    <p>${refunded ? "未开盘，退回的预售本金不计入购币支持额。" :
-      "到期时票房达标且至少一部完整剧集通过审核并上架，按预售价开盘。否则本金和创作费全额原路退回。"}</p>
+      <span>${goal?"票房已达标":(refunded?"差额 ":"还差 ")+money(min-base)}</span></div>
+    ${refunded?detailRows([["已退购币本金",money(base)],["已退创作费",cashAmount(pool)],["累计退款",cashAmount(base+pool)]]):
+      detailRows([["共创池 · 创作费托管中",cashAmount(pool)]])}`}
+    ${!refunded?presaleProduction(film):""}
+    ${!refunded&&!announced?`<div class="launch-criteria">
+      <b>${goal&&complete?"两项达标，等待到期核验":"开盘条件"}</b>
+      ${[[goal,"预售票房达到 "+money(min)],[complete,"至少一部完整剧集审核上架"]].map(([ok,label])=>
+      `<div class="${ok?"met":""}"><span>${ok?icon("check"):"○"}</span>${label}<small>${ok?"已达标":"待达标"}</small></div>`).join("")}
+    </div>`:""}
+    <p>${refunded?"已退本金不计入购币支持额。":announced?"到期时票房和首期整剧上架均达标才开盘，否则全额退款。":
+      "到期核验通过后按预售价交付，否则本金和创作费全额原路退回。"}</p>
     ${firstCrewFilm ? `<a class="text-button" ${routeLink("studio-detail",firstCrewFilm)}>进入首期制作 ${icon("right")}</a>` : ""}
   </div>`;
 }
@@ -297,7 +359,8 @@ function releaseOverview(sale, price, firstCrewFilm) {
 function saleResult(sale, orders, showOrders, emptyMessage="退款示例　预购本金 $5，另付创作费 $1，两笔合计退回 $6。") {
   if (sale.status === "announced") return `<h3>预售尚未开始</h3>
     <p>预售同价不限量，无免费预留。</p>
-    <p>本金另加 20% 创作费，分开托管，开盘后交付剧币。</p>`;
+    <p>本金另加 20% 创作费，分开托管，开盘后交付剧币。</p>
+    ${showOrders?'<button class="button primary" id="sale-reminder">关注开售</button><small>开售后在本机叙事列表提醒</small>':""}`;
   const total = orderTotals(orders.filter(o=>o.status==="refund"));
   return `<h3>未开盘 · 已全额退款</h3><p>${htmlText(sale.reason)}。本次未交付剧币，无需申请退款。</p>
     ${total.amount ? `<h4>我的退款</h4>${detailRows([["购币本金",cashAmount(total.amount)],["创作费",cashAmount(total.fee)],["原路退回",cashAmount(total.amount+total.fee)]])}` :
@@ -320,7 +383,7 @@ function presaleBox(symbol, price, cash, orders = []) {
     <div class="token-presets" aria-label="选择预购本金">${[5,20,50,100].map(n=>`<button type="button" data-presale-amount="${n}">$${n}</button>`).join("")}</div>
     <div id="sale-summary" aria-live="polite"></div>
     <button type="button" class="button primary" id="buy-sale">${cash!==null?"预购 $"+symbol:"连接钱包"}</button>
-    <p>本金和创作费分开托管，仅本金计入票房。开盘前不可卖出，不计入观影和共创持仓。</p>`;
+    <p>仅本金计入票房。开盘前不可卖出，不计入观影和共创持仓。未开盘则全额退回。</p>`;
 }
 
 function presaleQuote(price, amount) {
@@ -332,7 +395,7 @@ function presaleConfirmation(title, symbol, price, q, submit) {
   openSheet("确认预购", `<div class="sf-stack trade-confirm">
     <h3>《${htmlText(title)}》 · $${symbol}</h3>
     ${detailRows([["统一预售价",cashAmount(price)+" / 枚"],["购币本金",money(q.amount)],["创作费 · 20%",cashAmount(q.fee)],["合计托管",cashAmount(q.payment)],["开盘后交付",tokenNumber(q.quantity)+" 枚"]])}
-    <p>只有本金计入预售票房。开盘后，本金进入回购储备，创作费进入共创池。未能按期开盘，两笔款项全部原路退回。</p>
+    <p>${q.amount>=5?"交付后本笔本金达到观影门槛。":"本笔本金未满 $5 观影门槛。"}开盘后本金进入回购储备，创作费进入共创池。未能开盘则两笔款项全额原路退回。</p>
     <button type="button" class="button primary" id="confirm-presale">确认模拟预购 · ${cashAmount(q.payment)}</button></div>`);
   sheet.querySelector("#confirm-presale").onclick = submit;
 }
@@ -363,25 +426,44 @@ function mountSale(root, f) {
     <div class="release-title"><h2>${phaseNames[sale.status]} <span>$${symbol}</span></h2><small>${sale.status==="refund"?"核验结束":live?"开盘核验":"预计开盘"} · ${sale.date}</small></div>
     ${releaseSteps(sale.status)}
     <div class="sf-sales">
-      ${releaseOverview(sale, price, live && projectEditAccess(f).canEdit ? f : null)}
-      <aside class="token-quote sale-order">${live?presaleBox(symbol,price,cash,orders):saleResult(sale,orders,connected)}</aside>
+      ${releaseOverview(sale, price, live && projectEditAccess(f).canEdit ? f : null, f)}
+      <aside class="token-quote sale-order">${live?presaleBox(symbol,price,cash,orders):saleResult(sale,orders,connected||sale.status==="announced")}</aside>
     </div>
   </section>`;
+  const jump=host.querySelector("[data-plans]");
+  if(jump)jump.onclick=()=>root.querySelector(".episodes")?.scrollIntoView({block:"start"});
+  const reminder=host.querySelector("#sale-reminder");
+  if(reminder){
+    const sync=()=>{
+      const on=!!book.saleReminders?.[f.id];
+      reminder.textContent=on?"已关注开售 · 取消":"关注开售";
+      reminder.setAttribute("aria-pressed",String(on));
+    };
+    reminder.onclick=()=>{
+      book.saleReminders??={};
+      book.saleReminders[f.id]=!book.saleReminders[f.id];
+      persistModel();
+      sync();
+    };
+    sync();
+  }
   if (live) bindPresaleForm(host, price, cash, q=>confirmPresale(f,q));
 }
 
 function bindPresaleForm(host, price, cash, confirmOrder) {
   const principal = host.querySelector("#principal"), submit = host.querySelector("#buy-sale");
+  const form=principal.closest(".token-quote");
   function draw() {
     const q = presaleQuote(price, principal.valueAsNumber);
     const valid = principal.validity.valid && q.amount>0 && Number.isFinite(q.payment);
     const over = cash!==null && q.payment>cash;
-    host.querySelector("#sale-summary").innerHTML = valid ?
+    form.querySelector("#sale-summary").innerHTML = valid ?
       detailRows([["开盘后交付",tokenNumber(q.quantity)+" 枚"],["另付创作费 · 20%",cashAmount(q.fee)],["合计托管",cashAmount(q.payment)]]) +
       (over?'<p class="trade-error">余额不足，请减少购币本金。</p>':"") :
       '<p class="trade-error">请输入大于零的本金，最多保留两位小数。</p>';
     submit.disabled = cash!==null && (!valid || over);
-    for (const button of host.querySelectorAll("[data-presale-amount]")) {
+    if(cash!==null)submit.textContent=valid?"预购 · 实付 "+cashAmount(q.payment):"请输入预购本金";
+    for (const button of form.querySelectorAll("[data-presale-amount]")) {
       button.setAttribute("aria-pressed", String(+button.dataset.presaleAmount===q.amount));
     }
     if (valid && !over) return q;
