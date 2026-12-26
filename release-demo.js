@@ -34,10 +34,7 @@ function renderReleaseDemo(main, showVerification=false) {
   function deadline() {
     const subscribed = roundTo(base + (order?.amount || 0));
     const boxOffice = funded ? Math.max(subscribed,min) : subscribed;
-    const reasons = [];
-    if (boxOffice < min) reasons.push("预售票房未达标");
-    if (!complete) reasons.push("没有完整剧集审核上架");
-    return {base:boxOffice, min, complete, reason:reasons.join("，"), status:reasons.length?"refund":"open"};
+    return {base:boxOffice, min, complete, status:boxOffice>=min && complete?"open":"refund"};
   }
   function summary(sale) {
     return `<div class="sale-meter"><h3>截止时预售票房</h3><b>${tokenNumber(100*sale.base/min,2)}%</b></div>

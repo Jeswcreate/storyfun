@@ -112,7 +112,10 @@ function seriesRow(item) {
   const crew=seriesCrew(item);
   const playable=!film.preproduction;
   const exhibit=!item.entryId && film.id==="ninth-window";
-  const byline=[film.perspective,crew].filter(Boolean).join(" · ");
+  const sale=saleFor(film);
+  const delivery=sale?.status==="refund" && sale.complete!=null && publicSeries(film).length===1
+    ? (sale.complete?"已按时审核上架":"未按时审核上架") : "";
+  const byline=[film.perspective,crew,delivery].filter(Boolean).join(" · ");
   const parts=chapterList(item),recent=recentChapter(parts);
   const resume=playable && recent.progress.started ? (parts.length>1?"第 "+episodeNo(recent)+" 集 · ":"")+playbackLabel(recent) : "";
   const art=`<span class="episode-art">

@@ -476,6 +476,21 @@ const seriesCatalog = [
     synopsis: "周日傍晚，出纳递来两张付款单。一张按美元结算，一张按 USDC 结算。周一九点就是发薪时间，财务主管许洁还缺一份到账凭证。"
   },
   {
+    id: "shapella-exit", title: "凌晨的到账单", genre: "以太坊", perspective: "节点运维员",
+    seriesCover: "assets/s-trade.webp",
+    synopsis: "升级当晚，机房收到第一笔提款。合伙人以为本金已经回来，唐芮却发现，打进钱包的只有零头。她要在交班前查清这笔钱从哪来。"
+  },
+  {
+    id: "ico-notice", title: "收据上的名字", genre: "代币融资", perspective: "参与者家属",
+    seriesCover: "assets/s-policy.webp",
+    synopsis: "九月四日，母亲把一沓转账凭据交给夏萍。清退名单上有她们家的地址，收款人却是个陌生人。柜台还有十五分钟下班。"
+  },
+  {
+    id: "norway-power", title: "峡湾的第二条线", genre: "加密挖矿", perspective: "电力工程师",
+    seriesCover: "assets/s-mine.webp",
+    synopsis: "峡湾边的工厂等了两年，终于排到扩容。工程师老段却收到两份接电图，一份标着冷库，另一份写着矿场。施工队明早就到。"
+  },
+  {
     id: "spring-repair-station", title: "最后一台矿机", genre: "以太坊", perspective: "机房工程师",
     seriesCover: "assets/s-merge.webp",
     synopsis: "以太坊合并在即，苏岚接到两个电话。一边要整批回收显卡，一边是等着第一笔渲染订单的老同事。"
@@ -491,6 +506,30 @@ const seriesCatalog = [
 
 // 事实、出处、叙事封面与各剧组创作的剧情和海报分开保存。
 const topics = {
+  "shapella-exit": {
+    title:"以太坊开放质押提款", brief:"Shapella 升级为验证者开启提款功能。",
+    cover:"assets/s-validator.webp",
+    rules:["以升级当晚的第一笔到账为起点。","区分部分提款和退出验证后全额提款。","用值班记录和钱包流水让观众找到答案。"],
+    news:{publisher:"以太坊基金会",date:"2023-03-28",
+      fact:"以太坊基金会宣布，主网计划于 2023 年 4 月 12 日进行 Shapella 升级，支持验证者部分或全额提取质押的 ETH。",
+      url:"https://blog.ethereum.org/2023/03/28/shapella-mainnet-announcement"}
+  },
+  "ico-notice": {
+    title:"七部门叫停 ICO", brief:"2017 年 9 月 4 日，七部门发布代币发行融资风险公告。",
+    cover:"assets/n-policy.webp",
+    rules:["跟随一个家庭核对当年的出资凭证。","把项目方的承诺和实际到账记录分开。","用清退名单中的一个细节引出选择。"],
+    news:{publisher:"中国证监会 · 七部门公告",date:"2017-09-04",
+      fact:"2017 年 9 月 4 日，中国人民银行等七部门发布公告，要求立即停止各类代币发行融资活动，已完成融资的组织和个人应安排清退。",
+      url:"https://www.csrc.gov.cn/csrc/c100028/c1001463/content.shtml"}
+  },
+  "norway-power": {
+    title:"挪威研究限制高耗能挖矿", brief:"挪威政府计划评估临时限制新建高耗能矿场的可行性。",
+    cover:"assets/n-fund.webp",
+    rules:["从两份用电申请切入，交代当地的电网容量。","区分现有机房和计划新建的矿场。","把故事放在政策研究阶段，保留不同选择。"],
+    news:{publisher:"挪威政府",date:"2025-06-20",
+      fact:"2025 年 6 月，挪威政府宣布将研究是否暂时禁止新建以高耗能加密货币挖矿为主的数据中心，以便将电力、电网容量和土地用于其他用途。",
+      url:"https://www.regjeringen.no/no/aktuelt/utvinning-av-kryptovaluta/id3110205/"}
+  },
   "celsius-freeze": {
     title: "Celsius 暂停提现", brief: "2022 年 6 月，借贷平台 Celsius 暂停提现和账户间转账。",
     cover: "assets/n-trade.webp",
@@ -617,6 +656,21 @@ const films = seriesCatalog.map(({title:seriesTitle, ...film}) => ({
 }));
 
 const studioOutlines = {
+  "shapella-exit": {
+    opening:"交班前",choice:"一笔小额入账",prompt:"唐芮先核对哪份记录？",
+    paths:[["查验证者状态","仍在值班","验证者仍在运行。合伙人收回那条本金已到账的群消息。"],
+      ["核对提款明细","两张回单","唐芮把部分提款单独记账，在本金那一栏留了空白。"]]
+  },
+  "ico-notice": {
+    opening:"母亲的信封",choice:"柜台即将关闭",prompt:"夏萍先问谁？",
+    paths:[["请柜员复核","最后一联","复印件上被遮住的附言，指向当时一起出资的邻居。"],
+      ["给母亲打电话","同一个地址","母亲记起一张代收协议，夏萍在信封夹层里找到了另一份签名。"]]
+  },
+  "norway-power": {
+    opening:"两张接电图",choice:"开工前一晚",prompt:"老段拿哪份资料去开会？",
+    paths:[["带上负荷记录","冬天的缺口","老段把供暖高峰标在图上。施工队改去复测旧线路。"],
+      ["带上原始申请","第二条线","两份申请共用了一个旧编号，双方约定重新提交各自的接电图。"]]
+  },
   "celsius-freeze": {
     opening:"交租前夜", choice:"零点前的电话", prompt:"只剩十分钟，陈禾先打给谁？",
     paths:[["和房东商量","分开的收据","房东先收下室友那一份。陈禾在第二张收据上签下了补交日期。"],
@@ -696,6 +750,9 @@ const demoEthInUsd = 2_500;
 
 // Fictional 24-hour market-cap samples in millions of USD, in chronological order.
 const demoMarkets = {
+  "shapella-exit": {symbol:"SHIFT",balance:0,editMinimum:500_000},
+  "ico-notice": {symbol:"SLIP",balance:0,editMinimum:500_000},
+  "norway-power": {symbol:"GRID",balance:0,editMinimum:500_000},
   "celsius-freeze": {symbol:"RENT",balance:0,editMinimum:500_000},
   "quadriga-ledger": {symbol:"KEY",balance:0,editMinimum:500_000},
   "circle-weekend": {symbol:"WEEK",balance:0,editMinimum:500_000},

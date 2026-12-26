@@ -11,6 +11,9 @@ const phaseExamples = {
   "dune-post-office": {status:"presale", base:84320, min:100000, date:"1 月 18 日 20:00"},
   "paper-moon": {status:"presale", approved:true, base:129600, min:120000, date:"1 月 20 日 20:00"},
   "borrowed-wind": {status:"announced", base:0, min:90000, date:"2 月 10 日 20:00"},
+  "shapella-exit": {status:"refund", base:126000, min:100000, complete:false, date:"12 月 18 日 20:00"},
+  "ico-notice": {status:"refund", base:84000, min:100000, complete:true, date:"12 月 16 日 20:00"},
+  "norway-power": {status:"refund", base:52000, min:100000, complete:false, date:"12 月 14 日 20:00"},
   "spring-repair-station": {status:"refund", base:52400, min:80000, reason:"预售票房未达标", date:"12 月 12 日 20:00"}
 };
 const phaseNames = {announced:"已定档",presale:"预售中",verification:"待核验",open:"已开盘",refund:"已退款"};
@@ -340,6 +343,17 @@ function verificationProgress(sale) {
   return sale.sampleReview||sale.dramaReview ? "整剧审核中" : "首期剧集制作中";
 }
 
+// Old refunds may have only a recorded reason. Never guess the delivery result.
+function refundSummary({base,min,complete,reason}, compact=false) {
+  if (complete==null) return htmlText(reason || "未通过开盘核验");
+  const checks = [
+    [base>=min, base>=min ? "票房达标" : "票房未达标"],
+    [complete, complete ? "整剧已按时审核上架" : "整剧未按时审核上架"]
+  ];
+  if (!compact) return checks.map(([,label])=>label).join("，");
+  return checks.map(([ok,label])=>`<span class="refund-check ${ok?"met":"failed"}">${icon(ok?"check":"close")}${label}</span>`).join("");
+}
+
 function saleCard(f) {
   const sale = saleFor(f);
   const live = sale.status === "presale";
@@ -347,7 +361,7 @@ function saleCard(f) {
   return `<div class="sf-offer"><span class="token-symbol">剧币 $${demoMarkets[f.id].symbol}</span>
     ${live || sale.status==="verification" ? `<div class="sale-meter"><span>${live?(following?"已开售 · ":"")+"预售票房 "+money(sale.base):verificationProgress(sale)}</span><b>${live?"":"票房 "}${tokenNumber(100 * sale.base / sale.min, 2)}%</b></div>
     <progress aria-label="最低预售票房达成进度" value="${Math.min(sale.base, sale.min)}" max="${sale.min}"></progress>` :
-    `<p>${sale.status === "refund" ? htmlText(sale.reason) : (following?"已关注 · ":"预计开盘 · ") + sale.date}</p>`}</div>`;
+    `<p>${sale.status === "refund" ? refundSummary(sale,true) : (following?"已关注 · ":"预计开盘 · ") + sale.date}</p>`}</div>`;
 }
 
 function releaseLink(film) {
@@ -377,7 +391,7 @@ function releaseCriteria({base,min,complete,status,sampleReview,dramaReview}) {
   const final = status==="refund";
   const checks = [[base>=min,"最低预售票房 "+money(min),status==="verification"?"未达标":"待达标"]];
   // Some older refunds only record the shortfall. Don't infer an editorial failure.
-  if (!final || complete!=null) checks.push([complete,"至少一部整剧审核上架",sampleReview||dramaReview?"审核中":"待上架"]);
+  if (!final || complete!=null) checks.push([complete,final?"至少一部整剧按时审核上架":"至少一部整剧审核上架",sampleReview||dramaReview?"审核中":"待上架"]);
   return `<div class="launch-criteria">
     <b>${final?"核验结果":"开盘条件"}</b>
     ${checks.map(([ok,label,pending])=>{
@@ -393,7 +407,7 @@ function releaseOverview(sale, price, firstCrewFilm, film) {
   const closed = refunded || status==="verification";
   const goal = base >= min;
   const pool = roundTo(base * .2);
-  return `<div class="release-overview">
+  return `<div class="release-overview${refunded&&!goal?" shortfall":""}">
     ${announced ? `<h3>预售安排</h3>
       ${detailRows([["统一预售价",cashAmount(price)+" / 枚"],["最低预售票房",money(min)]])}` :
     `<div class="sale-meter"><h3>${closed?"截止时预售票房":"预售票房"}</h3>
@@ -426,7 +440,7 @@ function saleResult(sale, orders, showOrders, emptyMessage="退款示例　预�
         <a class="text-button" href="#wallet/orders" data-route>查看我的订单 ${icon("right")}</a>`:""}`;
   }
   const total = orderTotals(orders.filter(o=>o.status==="refund"));
-  return `<h3>未开盘 · 已全额退款</h3><p>${htmlText(sale.reason)}。本次未交付剧币，无需申请退款。</p>
+  return `<h3>未开盘 · 已全额退款</h3><p>${refundSummary(sale)}。本次未交付剧币，无需申请退款。</p>
     ${total.amount ? `<h4>我的退款</h4>${detailRows([["购币本金",cashAmount(total.amount)],["创作费",cashAmount(total.fee)],["原路退回",cashAmount(total.amount+total.fee)]])}` :
       `<p>${htmlText(emptyMessage)}</p>`}
     ${showOrders?`<a class="text-button" href="#wallet/orders" data-route>查看我的订单 ${icon("right")}</a>`:""}`;

@@ -194,7 +194,8 @@ function renderStudioList(main, films, filmStates) {
       const works = editions.get(film.id);
       const edited = access.canEdit && works.some(s=>JSON.stringify(s.draft)!==JSON.stringify(s.draftBase));
       const role = activeCrewRole(state);
-      const action = plan?"进入剧组编排":earlyPhase(film)&&!access.canEdit?"查看参与剧集":!access.canEdit ? "查看门槛" : role ? "继续共创" : "进入工作区";
+      const refunded = access.stage==="refund";
+      const action = refunded?"退款详情":plan?"进入剧组编排":earlyPhase(film)&&!access.canEdit?"查看参与剧集":!access.canEdit ? "查看门槛" : role ? "继续共创" : "进入工作区";
       return `
         <article class="catalog-card project-card" data-project-id="${film.id}">
           <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="lazy" decoding="async"></div>
@@ -214,10 +215,10 @@ function renderStudioList(main, films, filmStates) {
             ${renderProjectEarnings(film, state, access)}
           </div>
           <div class="project-actions">
-            ${access.balance !== null && !access.canEdit ? buyTokenLink(film) : ""}
+            ${!refunded && access.balance !== null && !access.canEdit ? buyTokenLink(film) : ""}
             ${voteLink(state)}
             ${ftxTry(film,"studio-detail")}
-            <a class="catalog-action card-open" ${plan?'href="'+seriesPath(plan.crewId,plan.id)+'" data-route':routeLink(earlyPhase(film)&&!access.canEdit?"watch-detail":"studio-detail", film)} aria-label="${action}，${htmlText(film.title)}">${action}${icon("right")}</a>
+            <a class="catalog-action card-open" ${refunded?storySectionLink(film,"trade"):plan?'href="'+seriesPath(plan.crewId,plan.id)+'" data-route':routeLink(earlyPhase(film)&&!access.canEdit?"watch-detail":"studio-detail", film)} aria-label="${action}，${htmlText(film.title)}">${action}${icon("right")}</a>
           </div>
         </article>`;
     }),
