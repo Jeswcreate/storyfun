@@ -364,69 +364,69 @@ const seriesCatalog = [
     ]
   },
   sampleFilm({
-    id: "fog-harbor", title: "迟到的货轮", genre: "航运",
-    seriesCover: "assets/s-harbor.webp",
-    synopsis: "货轮晚到十天，冷库只剩一个空位。进口商唐澜要先抢仓位，还是先保住订单？",
-    choiceTitle: "靠港前的选择", prompt: "唐澜先保住什么？",
-    options: ["出海接货，抢冷库", "联系买家，保订单"],
-    endings: ["鱼保住了，原买家却退了单。唐澜承担了转卖的差价。","唐澜答应承担额外运费，买家按原价收货。"],
+    id: "fog-harbor", title: "爆仓前的呼救", genre: "合约交易", perspective: "海岸电台值班员",
+    seriesCover: "assets/s-crash.webp",
+    synopsis: "1011 暴跌那晚，弟弟从海上喊唐澜给合约补钱。她刚摸到船队保险柜的钥匙，电台就断了。",
+    choiceTitle: "电台断线", prompt: "弟弟喊着「快补保证金」，唐澜先做什么？",
+    options: ["呼叫船长，确认人在哪里","打开保险柜，核对账本"],
+    endings: ["船长找到了弟弟。仓位被强平后，他终于承认，自己拿出海的工钱开了高倍合约。","唐澜发现弟弟动过船队的油钱。她锁上柜门，等他回港一起对账。"],
     assets: {
-      opening: sampleClip("绕行通知", "harbor-opening", 10, [
-        [0.4, 3.1, "货船绕道好望角，迟了十天。"],
-        [3.1, 6, "唐澜等的那船鱼快靠岸了。"],
-        [6, 10, "买家要退单，冷库也只剩一个空位。"]
+      opening: sampleClip("海上来电", "harbor-opening", 10, [
+        [0.4, 3.1, "10 月 11 日，比特币急跌。"],
+        [3.1, 6, "弟弟从海上喊来：「姐，要爆仓了！」"],
+        [6, 10, "「拿柜子里的钱补一下，快！」"]
       ]),
-      a: sampleClip("抢到冷库", "harbor-a", 9, [
-        [0.4, 3.2, "唐澜开艇迎上货轮。"],
-        [3.2, 5.9, "鱼及时送进冷库，保住了。"],
-        [5.9, 9, "买家已经退单，她只能降价转卖。"]
+      a: sampleClip("船长的回话", "harbor-a", 9, [
+        [0.4, 3.2, "唐澜呼叫船长：「先找到我弟！」"],
+        [3.2, 5.9, "船长回话：「人在甲板上，仓爆了。」"],
+        [5.9, 9, "「姐，我把这趟工钱全亏了。」"]
       ]),
-      b: sampleClip("保住订单", "harbor-b", 8, [
-        [0.4, 2.9, "唐澜翻出了买家的语音。"],
-        [2.9, 5.4, "「晚到也行，运费你出。」"],
-        [5.4, 8, "她认下运费，买家派车来接货。"]
+      b: sampleClip("钥匙下的账本", "harbor-b", 8, [
+        [0.4, 2.9, "唐澜用钥匙打开保险柜。"],
+        [2.9, 5.4, "账本上，弟弟还挪了船队的油钱。"],
+        [5.4, 8, "她锁上柜门：「回来，一起把账说清。」"]
       ])
     },
     suggestions: [
-      {label:"强调行动",prompt:"船要靠岸了，先接货还是打电话？",labels:["上船保鲜","争取买家收货"]},
-      {label:"突出代价",prompt:"冷库只有一个空位，客户又要退单。先处理哪件事？", labels:["出海接货，抢冷库", "联系买家，保订单"]}
+      {label:"海上的回音",prompt:"船长能找到弟弟，钥匙能打开保险柜。先查哪边？",labels:["请船长找人","先看船队账本"]},
+      {label:"还原原稿",prompt:"弟弟喊着「快补保证金」，唐澜先做什么？",labels:["呼叫船长，确认人在哪里","打开保险柜，核对账本"]}
     ],
-    comments: [{author:"许宁",role:"编剧",node:"choice",text:"让观众听清货船延误的天数。"}]
+    comments: [{author:"许宁",role:"编剧",node:"choice",text:"无线电里最后一个「快」字被风声切断，再让观众选择。"}]
   }),
   sampleFilm({
-    id: "sunday-lost-and-found", title: "妈妈的保单", genre: "银行",
-    seriesCover: "assets/s-policy.webp",
-    synopsis: "妈妈急着取钱，沈禾却找到一份十年保单。谁当初把这笔钱说成了一年期存款？",
-    choiceTitle: "保单是谁办的", prompt: "沈禾先查什么？",
-    options: ["听当年的录音", "请老柜员认签名"],
-    endings: ["录音里，柜员把十年保险说成一年存款。沈禾提交了投诉，等银行答复。","父亲承认自己陪妈妈买了保险。他拿出积蓄，先补上了急用的钱。"],
+    id: "sunday-lost-and-found", title: "说好的一美元", genre: "稳定币", perspective: "儿子",
+    seriesCover: "assets/s-terra.webp",
+    synopsis: "UST 脱锚，LUNA 暴跌。沈禾跟母亲说，钱是她自愿换的。母亲没争，只托人送来一盒磁带。",
+    choiceTitle: "谁说过保本", prompt: "磁带和信封，沈禾先打开哪一个？",
+    options: ["戴上耳机听录音","请阿姨拆开信封"],
+    endings: ["录音里承诺兜底的人是沈禾自己。他拨通母亲的电话，承认自己说错了。","母亲早把留给儿子开店的钱换成了 UST。沈禾把钥匙退给房东，和她约好一起回家。"],
     assets: {
-      opening: sampleClip("取不出的存款", "sunday-opening", 11, [
-        [0.4, 3.5, "妈妈急着用钱，存款却取不出。"],
-        [3.5, 7, "沈禾在车站取回妈妈寄存的包。"],
-        [7, 11, "里面有一份十年保单，还有一盒录音带。"]
+      opening: sampleClip("一盒旧磁带", "sunday-opening", 11, [
+        [0.4, 3.5, "UST 跌破一美元，LUNA 也崩了。"],
+        [3.5, 7, "沈禾问妈妈：「当初谁说一定保本？」"],
+        [7, 11, "车站阿姨递给他一盒磁带和一封信。"]
       ]),
-      a: sampleClip("柜台录音", "sunday-a", 9, [
-        [0.4, 3.2, "沈禾按下播放键。"],
-        [3.2, 6.1, "「就存一年，对吧？」妈妈问。"],
-        [6.1, 9, "柜员说对。沈禾拿着录音去投诉。"]
+      a: sampleClip("原来是我", "sunday-a", 9, [
+        [0.4, 3.2, "磁带里响起了沈禾自己的声音。"],
+        [3.2, 6.1, "「妈，一枚就值一美元。差多少我补。」"],
+        [6.1, 9, "他拨通电话：「妈，是我说错了。」"]
       ]),
-      b: sampleClip("当年的签名", "sunday-b", 8, [
-        [0.4, 2.9, "沈禾把保单递给寄存处的阿姨。"],
-        [2.9, 5.5, "她曾在银行上班，认得那行签名。"],
-        [5.5, 8, "「当年陪你妈办保险的是你爸。」"]
+      b: sampleClip("没开成的店", "sunday-b", 8, [
+        [0.4, 2.9, "阿姨替他拆开信：「那笔 UST，"],
+        [2.9, 5.5, "是你妈留给你开店的钱。」"],
+        [5.5, 8, "沈禾退了铺子，约妈妈一起回家。"]
       ])
     },
     suggestions: [
-      {label:"强调行动",prompt:"保单和录音带都在手里，先查哪件？",labels:["听妈妈的录音","问当年的柜员"]},
-      {label:"突出代价",prompt:"妈妈急用这笔钱。先向谁确认当时的情况？", labels:["听当年的录音", "请老柜员认签名"]}
+      {label:"母亲的回信",prompt:"他更害怕听到谁的声音？",labels:["听自己当年的话","请阿姨念母亲的信"]},
+      {label:"还原原稿",prompt:"磁带和信封，沈禾先打开哪一个？",labels:["戴上耳机听录音","请阿姨拆开信封"]}
     ],
-    comments: [{author:"许宁",role:"编剧",node:"choice",text:"让观众看清保单上写的是十年。"}]
+    comments: [{author:"许宁",role:"编剧",node:"choice",text:"听到自己的声音前，给沈禾留一秒安静。"}]
   }),
   {
-    id: "ninth-window", title: "九楼的三个房主", genre: "楼市",
-    seriesCover: "assets/s-home.webp",
-    synopsis: "交房当天，孟宜碰上两名陌生人。三人手里的合同都写着同一个门牌号。"
+    id: "ninth-window", title: "被截掉的半句话", genre: "币圈人物", perspective: "社群版主",
+    seriesCover: "assets/s-posts.webp",
+    synopsis: "孙宇晨向景甜致歉的消息刷屏后，币圈群里冒出两张说法相反的截图。版主孟宜只有一次全员置顶的机会。"
   },
   {
     id: "long-day-observatory", title: "消失的电费", genre: "加密货币",
@@ -434,9 +434,9 @@ const seriesCatalog = [
     synopsis: "矿机已经停了，账单却没停。电工许望要查清，客户预付的电费去了哪儿。"
   },
   {
-    id: "borrowed-wind", title: "跑一趟亏三百", genre: "大宗商品",
-    seriesCover: "assets/s-oil.webp",
-    synopsis: "合同签了固定运费，油价却涨了。货车司机宋原算了一遍，跑完这趟还要倒贴三百元。"
+    id: "borrowed-wind", title: "披萨送到了，币呢？", genre: "比特币往事", perspective: "外送员",
+    seriesCover: "assets/s-pizza.webp",
+    synopsis: "2010 年，宋原替一位论坛网友送了两张披萨。顾客说币已经转了，垫付餐费的人却一直没回消息。"
   },
   {
     id: "paper-moon", title: "谁卖了我的画", genre: "数字藏品",
@@ -449,19 +449,19 @@ const seriesCatalog = [
     synopsis: "一万枚稳定币到账，换成美元却少了一千。买卖双方争的是合同里的计价单位。"
   },
   {
-    id: "silent-bronze-bell", title: "最后一箱银子", genre: "古装",
-    seriesCover: "assets/s-bank.webp",
-    synopsis: "把银行挤兑搬进古代钱庄。门前排起长队，掌柜的亲戚却来敲后门。"
+    id: "silent-bronze-bell", title: "十年后，谁的币？", genre: "交易所", perspective: "电脑店老板",
+    seriesCover: "assets/s-gox.webp",
+    synopsis: "Mt.Gox 开始还币。老郑收到一笔 BTC，十年没联系的合伙人也发来一句话：「那年我也出过钱。」"
   },
   {
-    id: "snow-beyond-the-hill", title: "爸的养老钱", genre: "基金",
-    seriesCover: "assets/s-fund.webp",
-    synopsis: "父亲的十万元只剩七万，家里急着用钱。陈霜从一本旧食谱里翻出了基金账单。"
+    id: "snow-beyond-the-hill", title: "蓝标快讯", genre: "比特币 ETF", perspective: "直播导播",
+    seriesCover: "assets/s-etf.webp",
+    synopsis: "美国证监会的认证账号说比特币 ETF 批了。导播陈霜的字幕条已经做好，官网却找不到文件。离直播还剩十秒。"
   },
   {
-    id: "spring-repair-station", title: "停机倒计时", genre: "股票",
-    seriesCover: "assets/s-trade.webp",
-    synopsis: "卖单飞快地冒出来。值班工程师苏岚要在系统自己纠错前，决定是否停机。"
+    id: "spring-repair-station", title: "最后一台矿机", genre: "以太坊", perspective: "机房工程师",
+    seriesCover: "assets/s-merge.webp",
+    synopsis: "以太坊合并在即，苏岚接到两个电话。一边要整批回收显卡，一边是等着第一笔渲染订单的老同事。"
   },
   {
     id: "ftx-verdict", title: ftxEpisodes[0].title, genre: "加密交易",
@@ -483,28 +483,28 @@ const topics = {
       url: "https://www.binance.com/zh-CN/square/post/383334058068663" }
   },
   "fog-harbor": {
-    title: "红海危机致货轮绕行", brief: "绕行好望角让交货时间平均延长至少 10 天。",
-    cover: "assets/n-harbor.webp",
-    rules: ["交代原航线和改道原因。","呈现货主、承运人或买家如何应对延误。","说明货物去向和额外费用由谁承担。"],
-    news: { publisher: "国际货币基金组织", date: "2024-03-07",
-      fact: "国际货币基金组织估算，2024 年前两个月，苏伊士运河贸易量同比下降约一半。许多船只绕行好望角，交货时间平均延长至少 10 天。",
-      url: "https://www.imf.org/en/Blogs/Articles/2024/03/07/Red-Sea-Attacks-Disrupt-Global-Trade" }
+    title: "1011 币圈大暴跌", brief: "比特币急跌，加密合约在 24 小时内大规模爆仓。",
+    cover: "assets/n-crash.webp",
+    rules: ["从一条强平预警开始。","让观众看清谁开的仓、谁在承担风险。","交代消息有没有及时送到，区分合约爆仓金额和个人损失。"],
+    news: { publisher: "21 世纪经济报道", date: "2025-10-11",
+      fact: "2025 年 10 月 11 日，加密市场急跌。据《21 世纪经济报道》当日援引 CoinGlass 数据，过去 24 小时全网合约爆仓约 191 亿美元，涉及超过 164 万人。",
+      url: "https://m.21jingji.com/article/20251011/herald/46c331e53e4be18217224d93d96e5324.html" }
   },
   "sunday-lost-and-found": {
-    title: "银行存款变成保险", brief: "保监会通报银行网点误导销售保险的案例。",
-    cover: "assets/n-policy.webp",
-    rules: ["还原储户听到的承诺。","对比推销说法与合同条款。","交代储户核实了什么，纠纷如何处理。"],
-    news: { publisher: "人民日报", date: "2017-04-17",
-      fact: "2017 年，保监会通报 5 起典型案例。河南一家银行网点把保险当作存款推销，部分储户想取钱时才得知保单还没到期。",
-      url: "https://finance.people.com.cn/n1/2017/0417/c1004-29214061.html" }
+    title: "LUNA 崩盘，UST 脱锚", brief: "曾锚定 1 美元的 UST 跌破锚定价，LUNA 随之暴跌。",
+    cover: "assets/n-terra.webp",
+    rules: ["从一笔被当成美元的 UST 讲起。","讲清持有人为什么相信它能维持一美元。","用实际能换回的钱揭示脱锚的影响。"],
+    news: { publisher: "美国司法部", date: "2025-12-11",
+      fact: "2022 年 5 月，Terra 的稳定币 UST 无法维持 1 美元的价格，UST 和 LUNA 双双暴跌。美国司法部称，投资者损失超过 400 亿美元。",
+      url: "https://www.justice.gov/usao-sdny/pr/crypto-enabled-fraudster-sentenced-orchestrating-40-billion-fraud" }
   },
   "ninth-window": {
-    title: "海南一房多卖案损失上亿元", brief: "海南澄迈同一套房被重复出售。",
-    cover: "assets/n-home.webp",
-    rules: ["跟随一位买家发现房源重复出售。","从购房合同、登记记录或付款凭证追查。","交代购房款去向，未核实的部分留待调查。"],
-    news: { publisher: "检察日报", date: "2016-06-28",
-      fact: "据《检察日报》报道，海南澄迈一名房管局负责人怠于履职，导致开发商将同一房源多次出售，造成上亿元经济损失。",
-      url: "https://www.spp.gov.cn/zdgz/201606/t20160628_120958.shtml" }
+    title: "孙宇晨向景甜公开致歉", brief: "一篇长文引起争议，币圈和娱乐圈同时关注。",
+    cover: "assets/n-posts.webp",
+    rules: ["从币圈社群里的一次转发切入。","真人言论只取公开可核实的内容，不推演私人关系。","让观众决定如何处理断章取义的截图和更正。"],
+    news: { publisher: "联合早报", date: "2026-08-29",
+      fact: "2026 年 8 月 28 日，孙宇晨在社交平台发文向景甜致歉，并呼吁网友不要审判任何一方。此前，币安创始人赵长鹏也曾公开劝双方相互尊重。",
+      url: "https://www.zaobao.com.sg/entertainment/story20260829-9594592" }
   },
   "long-day-observatory": {
     title: "多部门叫停新增挖矿项目", brief: "国家发改委等部门要求存量项目有序退出。",
@@ -515,12 +515,12 @@ const topics = {
       url: "https://www.ndrc.gov.cn/xwdt/tzgg/202109/t20210924_1297475_ext.html" }
   },
   "borrowed-wind": {
-    title: "2022 年 3 月国内油价上调", brief: "2022 年 3 月，汽油每吨上调 750 元，柴油上调 720 元。",
-    cover: "assets/n-oil.webp",
-    rules: ["把调价放进一张具体的运输订单里。","展现油价变化如何影响一趟运输。","说清油费变化和运费最后由谁承担。"],
-    news: { publisher: "国家发展改革委", date: "2022-03-17",
-      fact: "2022 年 3 月 17 日 24 时起，国内汽油、柴油价格每吨分别上调 750 元和 720 元。国家发改委表示，此次调整依据近期国际市场油价变化。",
-      url: "https://www.ndrc.gov.cn/xwdt/xwfb/202203/t20220317_1319438.html" }
+    title: "一万枚比特币换两张披萨", brief: "一张论坛求购帖，后来有了每年的比特币披萨日。",
+    cover: "assets/n-pizza.webp",
+    rules: ["把时间放在 2010 年，从论坛订单讲起。","拍清谁付了餐费，谁收到了比特币。","让角色按当时掌握的信息选择，不用今天的币价替他们决定。"],
+    news: { publisher: "BitcoinTalk 原帖", date: "2010-05-22",
+      fact: "2010 年 5 月 18 日，论坛用户 laszlo 发帖，愿意用 10,000 枚比特币换两张披萨。5 月 22 日，他回帖确认交易成功。",
+      url: "https://bitcointalk.org/index.php?topic=137.0" }
   },
   "paper-moon": {
     title: "Frosties NFT 售罄后关站", brief: "美国检方指控项目方转走约 110 万美元。",
@@ -539,28 +539,28 @@ const topics = {
       url: "https://www.federalreserve.gov/econres/notes/feds-notes/primary-and-secondary-markets-for-stablecoins-20240223.html" }
   },
   "silent-bronze-bell": {
-    title: "硅谷银行遭遇约 400 亿美元挤兑", brief: "2023 年 3 月，储户集中提款，硅谷银行随后被接管。",
-    cover: "assets/n-bank.webp",
-    rules: ["交代集中提款前的资金状况。","表现可用现金有限时各方的选择。","区分已付金额和未完成的提款，可用历史故事类比。"],
-    news: { publisher: "美联储监察长办公室", date: "2023-09-25",
-      fact: "2023 年 3 月，硅谷银行遭遇约 400 亿美元的集中提款。按美联储监察长办公室的复盘，另有约 1,000 亿美元的提款请求未能满足。银行随后被接管。",
-      url: "https://oig.federalreserve.gov/reports/board-material-loss-review-silicon-valley-bank-sep2023.htm" }
+    title: "Mt.Gox 开始向债权人还币", brief: "一批债权人通过指定交易所收到了 BTC 和 BCH。",
+    cover: "assets/n-gox.webp",
+    rules: ["从一位等待还币的债权人讲起。","把受托人公告和个人入账记录分开。","让一张旧凭证改变两个人分配还款的决定。"],
+    news: { publisher: "Mt.Gox 受托人公告", date: "2024-07-05",
+      fact: "2024 年 7 月 5 日，Mt.Gox 重整受托人公告，已通过部分指定交易所向部分债权人偿付比特币和比特币现金。其余款项将在符合条件后陆续偿付。",
+      url: "https://www.mtgox.com/img/pdf/20240705_01_announcement_en.pdf" }
   },
   "snow-beyond-the-hill": {
-    title: "挪威养老基金年亏 14.1%", brief: "2022 年股票和债券投资均出现亏损。",
-    cover: "assets/n-fund.webp",
-    rules: ["说明讨论的是哪类基金和哪一年的回报。","可用家庭账本类比投资亏损对支出的影响。","国家基金表现和剧中个人投资结果须分开交代。"],
-    news: { publisher: "挪威央行投资管理局", date: "2023-01-31",
-      fact: "挪威央行投资管理局公布，挪威政府全球养老基金 2022 年回报率为 −14.1%，亏损约 1.64 万亿挪威克朗。股票和固定收益投资均出现亏损。",
-      url: "https://www.nbim.no/en/news-and-insights/the-press/press-releases/2023/negative-returns-in-a-challenging-year" }
+    title: "比特币 ETF 假消息", brief: "美国证监会的官方账号发出了一条未经授权的消息。",
+    cover: "assets/n-etf.webp",
+    rules: ["把故事放在假帖出现到澄清之间。","呈现官方账号与正式文件的差别。","让观众决定是否抢发，并交代如何纠正误报。"],
+    news: { publisher: "美国证监会", date: "2024-01-12",
+      fact: "2024 年 1 月 9 日（美国东部时间），有人未经授权访问美国证监会的 X 账号，发帖声称现货比特币 ETF 已获批。美国证监会随后澄清，这条消息并非该机构发布。",
+      url: "https://www.sec.gov/newsroom/speeches-statements/gensler-x-account" }
   },
   "spring-repair-station": {
-    title: "骑士资本交易故障损失超 4.6 亿美元", brief: "系统试图处理 212 笔客户订单，却发出了逾 400 万笔订单。",
-    cover: "assets/n-trade.webp",
-    rules: ["从异常订单出现讲起。","表现操作员在停机与继续排查间的判断。","说清损失如何扩大，区分真实事故与假设结果。"],
-    news: { publisher: "美国证监会", date: "2013-10-16",
-      fact: "美国证监会披露，2012 年 8 月 1 日，骑士资本的系统在执行 212 笔客户订单时发出了超过 400 万笔订单。公司最终损失超过 4.6 亿美元。",
-      url: "https://www.sec.gov/newsroom/press-releases/2013-222" }
+    title: "以太坊合并，矿工退场", brief: "以太坊主网从工作量证明转向权益证明。",
+    cover: "assets/n-merge.webp",
+    rules: ["跟随最后一个夜班，记录合并前后的机房。","说清主网共识机制怎样改变。","让矿工决定闲置显卡的去向，交代下一份工作从哪里来。"],
+    news: { publisher: "ethereum.org", date: "2026-11-30",
+      fact: "2022 年 9 月 15 日，以太坊主网与信标链完成合并。主网不再依靠矿工算力出块，改由质押 ETH 的验证者维护网络。",
+      url: "https://ethereum.org/roadmap/merge/" }
   },
   "ftx-verdict": {
     title: "FTX 创始人被判 25 年", brief: "美国司法部通报，FTX 创始人挪用了数十亿美元客户资金。",
@@ -577,9 +577,9 @@ const films = seriesCatalog.map(({title:seriesTitle, ...film}) => ({
 
 const studioOutlines = {
   "ninth-window": {
-    opening: "新房撞上老业主", choice: "第三份合同", prompt: "孟宜先核对哪一份记录？",
-    paths: [["查物业登记簿","同一把钥匙","登记簿里有三名买家，每人都交过一笔首付。"],
-      ["核对收款账户","三份合同","三份合同指向同一个收款人，三家人决定一起报案。"]]
+    opening: "一夜刷屏", choice: "两张截图", prompt: "孟宜把哪条消息置顶？",
+    paths: [["找原帖再发","还原上下文","孟宜把公开原文和时间贴在群顶。两张图里相反的结论，都来自转帖人的批注。"],
+      ["先转热图","迟到的更正","孟宜发出更正时，第一张图已经传到别的群。她带着原帖逐个联系管理员。"]]
   },
   "long-day-observatory": {
     opening: "矿场断电", choice: "两张电费单", prompt: "先核对电表还是查预付款？",
@@ -587,9 +587,9 @@ const studioOutlines = {
       ["追查预付款","钱没交到电站","公司拿预付款补了旧债，客户排队登记退款。"]]
   },
   "borrowed-wind": {
-    opening: "半路涨价", choice: "还送不送", prompt: "货已经装车，宋原还送吗？",
-    paths: [["照原价跑完","倒贴三百","客户准时签收，宋原自己补了三百元油钱。"],
-      ["找货主重谈","拼车分摊","货主联系上另一批发货人，两单拼车补上了油费。"]]
+    opening: "两张大披萨", choice: "门口等回音", prompt: "收件人给宋原看了一串转账记录，他先找谁？",
+    paths: [["给垫钱的人打电话","到账了","对方刚打开电脑就看到了到账记录。宋原回店时，论坛里多了一张披萨照片。"],
+      ["回店查收银单","多付的一份钱","餐费早已结清。宋原赶在关门前把误收的现金送了回去。"]]
   },
   "paper-moon": {
     opening: "头像卖光了", choice: "谁收了钱", prompt: "买家该先找画师还是查收款记录？",
@@ -602,19 +602,19 @@ const studioOutlines = {
       ["照原币数交货","卖家承担差价","老板按币数收款，兑换后少了一千美元，白跑了这趟。"]]
   },
   "silent-bronze-bell": {
-    opening: "钱庄门前", choice: "最后一箱现银", prompt: "亲戚来敲后门，掌柜怎么分银子？",
-    paths: [["按队伍顺序兑","大户取空银箱","排头的大户拿走最后一箱银子，小储户只能等明天。"],
-      ["先兑小额银票","最小的银票","伙计们都领到了工钱，亲戚攥着大额银票坐到了天黑。"]]
+    opening: "还币通知", choice: "抽屉里的硬盘", prompt: "老郑先查哪笔账？",
+    paths: [["读旧硬盘","合伙人的那一半","当年的对账单上，两人各出了一半。老郑拿着入账记录去敲合伙人的门。"],
+      ["找散伙协议","早已结清","协议后面钉着一张签收条。合伙人当年收过折价款，两人决定先把旧账核完。"]]
   },
   "snow-beyond-the-hill": {
-    opening: "食谱里的账单", choice: "住院费缺口", prompt: "陈霜发现亏损，先找谁谈？",
-    paths: [["和父亲算账","一家人的账本","父亲把账本交给陈霜，兄妹俩先凑齐了住院费。"],
-      ["找当年的销售","一段旧录音","销售承诺保本的录音还在。陈霜提交投诉，先用积蓄垫了医药费。"]]
+    opening: "认证账号发帖", choice: "推流前十秒", prompt: "这条「获批」快讯现在上屏吗？",
+    paths: [["等正式文件","空白十秒","主播临时改播行情。账号被盗的澄清传来，陈霜删掉了那条没上屏的快讯。"],
+      ["照帖子上屏","撤不回的截屏","澄清打断了直播。陈霜撤下字幕、补发更正，但旧画面还在群里转。"]]
   },
   "spring-repair-station": {
-    opening: "异常卖单", choice: "停机按钮", prompt: "卖单还在跳，苏岚要等程序自动纠错吗？",
-    paths: [["立刻停机","最后一笔错单","苏岚切断系统。旧程序重复下单，损失停在了两万元。"],
-      ["等自动纠错","翻倍的损失","修复指令又触发了旧程序。系统彻底停下时，已经亏了四万元。"]]
+    opening: "最后一个夜班", choice: "风扇停了", prompt: "合并完成，机架上的显卡怎么办？",
+    paths: [["卖掉整批显卡","空机架","回收车开走了。苏岚结清最后一笔电费，工友们在空机架前拍了张合照。"],
+      ["改装成渲染机","第一帧","天亮，旧风扇重新转了起来。这回屏幕上慢慢显出了一片海。"]]
   }
 };
 

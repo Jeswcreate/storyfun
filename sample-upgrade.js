@@ -243,7 +243,81 @@ const priorFinanceScripts={
   }
 };
 
+// 仅匹配上一版原样保存的示例。剧组自写的分支、评论和成片仍沿用本地记录。
+const previousMarketCopies = {
+  "fog-harbor":{
+    nodes:{
+      opening:["绕行通知",null],
+      choice:["靠港前的选择","唐澜先保住什么？","出海接货，抢冷库","联系买家，保订单"],
+      a:["抢到冷库","鱼保住了，原买家却退了单。唐澜承担了转卖的差价。"],
+      b:["保住订单","唐澜答应承担额外运费，买家按原价收货。"]
+    },
+    comments:["让观众听清货船延误的天数。"],
+    scripts:{
+      opening:"货船绕道好望角，迟了十天。\n唐澜等的那船鱼快靠岸了。\n买家要退单，冷库也只剩一个空位。",
+      a:"唐澜开艇迎上货轮。\n鱼及时送进冷库，保住了。\n买家已经退单，她只能降价转卖。",
+      b:"唐澜翻出了买家的语音。\n「晚到也行，运费你出。」\n她认下运费，买家派车来接货。"
+    }
+  },
+  "sunday-lost-and-found":{
+    nodes:{
+      opening:["取不出的存款",null],
+      choice:["保单是谁办的","沈禾先查什么？","听当年的录音","请老柜员认签名"],
+      a:["柜台录音","录音里，柜员把十年保险说成一年存款。沈禾提交了投诉，等银行答复。"],
+      b:["当年的签名","父亲承认自己陪妈妈买了保险。他拿出积蓄，先补上了急用的钱。"]
+    },
+    comments:["让观众看清保单上写的是十年。"],
+    scripts:{
+      opening:"妈妈急着用钱，存款却取不出。\n沈禾在车站取回妈妈寄存的包。\n里面有一份十年保单，还有一盒录音带。",
+      a:"沈禾按下播放键。\n「就存一年，对吧？」妈妈问。\n柜员说对。沈禾拿着录音去投诉。",
+      b:"沈禾把保单递给寄存处的阿姨。\n她曾在银行上班，认得那行签名。\n「当年陪你妈办保险的是你爸。」"
+    }
+  },
+  "ninth-window":{
+    nodes:{
+      opening:["新房撞上老业主","交房当天，孟宜碰上两名陌生人。三人手里的合同都写着同一个门牌号。"],
+      choice:["第三份合同","孟宜先核对哪一份记录？","查物业登记簿","核对收款账户"],
+      a:["同一把钥匙","登记簿里有三名买家，每人都交过一笔首付。"],
+      b:["三份合同","三份合同指向同一个收款人，三家人决定一起报案。"]
+    }
+  },
+  "borrowed-wind":{
+    nodes:{
+      opening:["半路涨价","合同签了固定运费，油价却涨了。货车司机宋原算了一遍，跑完这趟还要倒贴三百元。"],
+      choice:["还送不送","货已经装车，宋原还送吗？","照原价跑完","找货主重谈"],
+      a:["倒贴三百","客户准时签收，宋原自己补了三百元油钱。"],
+      b:["拼车分摊","货主联系上另一批发货人，两单拼车补上了油费。"]
+    }
+  },
+  "silent-bronze-bell":{
+    nodes:{
+      opening:["钱庄门前","把银行挤兑搬进古代钱庄。门前排起长队，掌柜的亲戚却来敲后门。"],
+      choice:["最后一箱现银","亲戚来敲后门，掌柜怎么分银子？","按队伍顺序兑","先兑小额银票"],
+      a:["大户取空银箱","排头的大户拿走最后一箱银子，小储户只能等明天。"],
+      b:["最小的银票","伙计们都领到了工钱，亲戚攥着大额银票坐到了天黑。"]
+    }
+  },
+  "snow-beyond-the-hill":{
+    nodes:{
+      opening:["食谱里的账单","父亲的十万元只剩七万，家里急着用钱。陈霜从一本旧食谱里翻出了基金账单。"],
+      choice:["住院费缺口","陈霜发现亏损，先找谁谈？","和父亲算账","找当年的销售"],
+      a:["一家人的账本","父亲把账本交给陈霜，兄妹俩先凑齐了住院费。"],
+      b:["一段旧录音","销售承诺保本的录音还在。陈霜提交投诉，先用积蓄垫了医药费。"]
+    }
+  },
+  "spring-repair-station":{
+    nodes:{
+      opening:["异常卖单","卖单飞快地冒出来。值班工程师苏岚要在系统自己纠错前，决定是否停机。"],
+      choice:["停机按钮","卖单还在跳，苏岚要等程序自动纠错吗？","立刻停机","等自动纠错"],
+      a:["最后一笔错单","苏岚切断系统。旧程序重复下单，损失停在了两万元。"],
+      b:["翻倍的损失","修复指令又触发了旧程序。系统彻底停下时，已经亏了四万元。"]
+    }
+  }
+};
+
 function refreshSampleCopy(film,edition,records) {
+  const marketCopy=!edition && previousMarketCopies[film.id];
+  if(marketCopy)refreshSampleFields(film,records,marketCopy.nodes,marketCopy.scripts,marketCopy.comments);
   // 《遗失的对账单》旧版只有提纲。补齐正片，保留手改台词、分支和自定义视频。
   if (film.id==="ftx-verdict" && !edition) {
     for(const copy of [records.saved, records.oldDraft]) {
@@ -279,10 +353,15 @@ function refreshSampleFields(film,{saved,oldDraft,production,comments},nodes,scr
       if(remapLogin && key==="c" && node.asset==="logbook") node.asset=sample.asset;
     }
   }
-  if(scripts) for(const [id,settings] of Object.entries(production)){
+  for(const [id,settings] of Object.entries(production)){
     for(const item of [settings,...(settings.versions||[])]){
       const key=item.asset||item.video?.split(":")[1];
-      if(!item.script || item.script!==scripts[key]) continue;
+      if(!item.script)continue;
+      if(!key && film.story[id] && item.script===nodes?.[id]?.[1]){
+        const node=film.story[id];
+        item.script=node.summary??node.script??node.prompt??item.script;
+      }
+      if(item.script!==scripts?.[key]) continue;
       const clip=film.assets[remapLogin && id==="c" && key==="logbook" ? "login" : key];
       if(clip) item.script=clip.captions.map(cue=>cue[2]).join("\n");
     }

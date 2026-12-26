@@ -12,7 +12,7 @@ const createStoryButton = document.querySelector("#create-story");
 const createStoryOptions = document.querySelector("#create-story-options");
 const pages = {
   "watch-list": { title: "叙事列表" },
-  "release-demo": { title: "发行演示 · 货轮延期险", hash: "#watch/release-demo" },
+  "release-demo": { title: "发行演示 · 合约爆仓夜", hash: "#watch/release-demo" },
   "watch-detail": { title: "叙事详情" },
   "vote-list": { title: "投票", vote: true, hash: "#vote" },
   "vote-all": { title: "全部叙事", vote: true, hash: "#vote/all" },

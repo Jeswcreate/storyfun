@@ -278,8 +278,8 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 /* The Ninth Window has fixed audience progress and no player. */
 .ninth-still {
   position: absolute; inset: 0;
-  background: url("ninth-scenes.webp") no-repeat;
-  background-size: 424.07% 530.48%;
+  background: url("assets/route-posts.webp") no-repeat;
+  background-size: 428% 542%;
 }
 .route-description h3 small { font-size: 12px; font-weight: 400; color: var(--secondary); }
 .route-description p { max-width: 45em; text-wrap: pretty; }

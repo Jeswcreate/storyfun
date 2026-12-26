@@ -97,12 +97,21 @@ const previousSeriesNames = {
   "snow-beyond-the-hill": ["山那边还在下雪"],
   "spring-repair-station": ["春日维修站"]
 };
+const previousMarketSeries = {
+  "fog-harbor":"迟到的货轮",
+  "sunday-lost-and-found":"妈妈的保单",
+  "ninth-window":"九楼的三个房主",
+  "borrowed-wind":"跑一趟亏三百",
+  "silent-bronze-bell":"最后一箱银子",
+  "snow-beyond-the-hill":"爸的养老钱",
+  "spring-repair-station":"停机倒计时"
+};
 function seriesRecordName(id,name){
   const film=films.find(f=>f.id===id);
   if(!film)return name;
   const old=id===trainId?["平行时空版","检票员版","悬疑原版"]:["原版"];
   const prior=id===trainId?["最后一笔提现","提现白名单","假客服来电"]:[];
-  const slot=Math.max(old.indexOf(name),prior.indexOf(name),previousSeriesNames[id]?.indexOf(name)??-1);
+  const slot=Math.max(previousMarketSeries[id]===name?0:-1,old.indexOf(name),prior.indexOf(name),previousSeriesNames[id]?.indexOf(name)??-1);
   return editionNames(film)[slot]||name;
 }
 function editionName(state){
