@@ -319,7 +319,7 @@ function detailRows(rows){
 }
 function salePrice(film) {
   // Only the published examples have an opening price. Older demo sales used $0.01.
-  return saleFor(film)?.price ?? (phaseExamples[film.id] || film.id === trainId ? .01 : null);
+  return saleFor(film)?.price ?? demoMarkets[film.id]?.opening?.price ?? (phaseExamples[film.id] || film.id === trainId ? .01 : null);
 }
 
 function saleStage(film) {

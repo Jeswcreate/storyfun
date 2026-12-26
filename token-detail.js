@@ -23,6 +23,11 @@ function shortTokenAddress(address) {
   return address.slice(0, 6) + "…" + address.slice(-4);
 }
 
+function marketMove(first,last) {
+  const change = Number(((last / first - 1) * 100).toFixed(2));
+  return {direction:change>0?"up":change<0?"down":"flat",delta:(change>0?"+":"")+change.toFixed(2)};
+}
+
 function curvePriceAt(caps, minutesAgo) {
   if(caps.units)return caps.openPrice;
   const day = 1440;
@@ -32,6 +37,11 @@ function curvePriceAt(caps, minutesAgo) {
     const left = Math.floor(position);
     const right = Math.min(left + 1, caps.length - 1);
     cap = caps[left] + (caps[right] - caps[left]) * (position - left);
+  } else if (caps.daily) {
+    // Days 0–7 join the hourly series at exactly 24 hours ago.
+    const pos = Math.max(0, caps.daily.length - minutesAgo / day);
+    const i = Math.floor(pos);
+    cap = caps.daily[i] + (caps.daily[i+1] - caps.daily[i]) * (pos-i);
   } else {
     const elapsed = (minutesAgo - day) / (tokenPeriods.all.minutes - day);
     cap = caps[0] * (1 - .32 * elapsed + .05 * Math.sin(elapsed * 12) * elapsed);
@@ -45,7 +55,7 @@ function tokenChartPriceAt(caps, minutesAgo) {
   const day = tokenPeriods["1d"].minutes;
   if (minutesAgo > day) {
     const elapsed = minutesAgo - day;
-    const fade = Math.sin(Math.PI * elapsed / (tokenPeriods.all.minutes - day));
+    const fade = Math.sin(Math.PI * (caps.daily ? elapsed / day : elapsed / (tokenPeriods.all.minutes - day)));
     const swing = .024 * Math.sin(elapsed / 215) + .012 * Math.sin(elapsed / 93 + .5);
     return price * (1 + fade * swing);
   }
@@ -104,7 +114,7 @@ function tokenDetailData(film, market) {
 
 function marketTotals(film){
   const sale = saleFor(film);
-  const presale = sale?.status==="open" ? sale.base : film.id===trainId ? 500000 : null;
+  const presale = sale?.status==="open" ? sale.base : film.id===trainId ? 500000 : demoMarkets[film.id]?.opening?.base ?? null;
   const buys = book.orders.filter(r=>r.id===film.id && r.side==="buy").reduce((sum,o)=>sum+o.amount,0);
   return `<details><summary>开盘时的资金去向</summary>
     ${presale===null?"":detailRows([["开盘价 · 与预售价相同",cashAmount(salePrice(film))+" / 枚"],["本金转入回购储备",money(presale)],["创作费转入共创池",money(presale*.2)]])}
@@ -114,7 +124,7 @@ function marketTotals(film){
     <p>购币支持额已包含预售本金，仅计入有记录的买入。每个钱包首次完整观看该叙事下任一正片时，折算一次观影票房，不计入现金分账。</p></details>`;
 }
 
-function renderTokenDetailChart(caps, period) {
+function renderTokenDetailChart(caps, period, direction) {
   if(caps.units)return `<div class="sf-box sf-stack"><h3>开盘价 ${cashAmount(caps.openPrice)}</h3><p>开盘价与预售价相同。暂无历史行情，后续曲线参数待定。</p></div>`;
   const prices = Array.from({ length: 49 }, (_, i) => tokenChartPriceAt(caps, period.minutes * (1 - i / 48)));
   const min = Math.min(...prices);
@@ -132,7 +142,7 @@ function renderTokenDetailChart(caps, period) {
   const decimals = Math.min(10, Math.max(2, Math.ceil(-Math.log10(step)) + 1));
   const ticks = [0, 1, 2, 3].map(i => (high - step * i).toFixed(decimals));
   return `
-    <div class="token-detail-plot" role="img" aria-label="代币参考价格走势图，周期 ${period.label}，单位 USD">
+    <div class="token-detail-plot" data-direction="${direction}" role="img" aria-label="代币参考价格走势图，周期 ${period.label}，单位 USD">
       <div class="token-detail-y" aria-hidden="true">${ticks.map((tick) => "<span>" + tick + "</span>").join("")}</div>
       <svg viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true">
         <path class="token-plot-grid" d="M5 3H595M5 64H595M5 126H595M5 187H595M5 3V187M152.5 3V187M300 3V187M447.5 3V187M595 3V187"/>
@@ -177,6 +187,8 @@ function tokenHistoryTable(data, history, page) {
 
 function renderTokenDetail(data) {
   const { film, symbol } = data;
+  const opening = salePrice(film);
+  const since = opening ? marketMove(opening,data.price) : null;
   return `
     <section class="token-detail" data-stage="open" aria-labelledby="token-detail-title">
       <div class="section-line compact">
@@ -204,10 +216,11 @@ function renderTokenDetail(data) {
                 <strong>${data.price.toFixed(10).replace(/0+$/, "")}</strong><span>USD</span>
                 <span data-token-change></span>
               </div>
+              ${since && !data.caps.units?`<div class="opening-compare">开盘价 ${cashAmount(opening)}<span>较开盘 <b data-direction="${since.direction}">${since.delta}%</b></span></div>`:""}
             </div>
             <div class="token-segments token-periods" role="group" aria-label="走势图周期">
               ${Object.entries(tokenPeriods).map(([id, period]) => `
-                <button type="button" data-token-period="${id}" aria-pressed="${id === "1h"}">${period.label}</button>`).join("")}
+                <button type="button" data-token-period="${id}" aria-pressed="${id === "1d"}">${id==="all" && data.caps.daily ? "开盘至今" : period.label}</button>`).join("")}
             </div>
           </div>
           <dl class="token-metrics">
@@ -498,11 +511,11 @@ function mountTokenDetail(main, film) {
     const period = tokenPeriods[button.dataset.tokenPeriod];
     markPressed(periodButtons, button);
     const start = tokenChartPriceAt(data.caps, period.minutes);
-    const change = Number(((data.price / start - 1) * 100).toFixed(2));
+    const {direction,delta} = marketMove(start,data.price);
     const changeLabel = find("[data-token-change]");
-    changeLabel.dataset.direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
-    changeLabel.textContent = (change > 0 ? "+" : "") + change.toFixed(2) + "% · " + period.label;
-    find("[data-token-plot]").innerHTML = renderTokenDetailChart(data.caps, period);
+    changeLabel.dataset.direction = direction;
+    changeLabel.textContent = delta + "% · " + button.textContent;
+    find("[data-token-plot]").innerHTML = renderTokenDetailChart(data.caps, period, direction);
   }
 
   function showHistory() {
@@ -573,7 +586,7 @@ function mountTokenDetail(main, film) {
     page++;
     showHistory();
   };
-  showPeriod(periodButtons.find((button) => button.dataset.tokenPeriod === "1h"));
+  showPeriod(periodButtons.find(button => button.getAttribute("aria-pressed")==="true"));
   bindTradeForm(host, data, {
     ledger:book, position:account(film), connected:walletIsConnected(),
     confirmOrder:q=>confirmTrade(film,q),

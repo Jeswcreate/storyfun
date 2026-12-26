@@ -2,6 +2,7 @@
 
 // Editorial introductions use stills from the series itself, not proposal or audition footage.
 const storyNotes={
+  ...Object.fromEntries(openReleases.map(({id,series})=>[id,[series.notes]])),
   "after-last-train":[
     [
       ["doors","截稿前的一分钟","同事已经把标题打好，光标停在发送键上。许遥把手机贴到耳边，读者一遍又一遍地问，自己的钱什么时候能回来。她让对方把截图往上拖一点，想看看那笔扣款发生在什么时候。"],

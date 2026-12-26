@@ -11,9 +11,7 @@ function renderTokenMarket(film) {
   const { caps } = market;
   const first = caps[0];
   const last = caps[caps.length - 1];
-  const change = Number(((last / first - 1) * 100).toFixed(2));
-  const delta = change > 0 ? "+" + change.toFixed(2) : change.toFixed(2);
-  const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const {direction,delta} = marketMove(first,last);
   const low = Math.min(...caps);
   const high = Math.max(...caps);
   const span = high - low;
@@ -94,8 +92,12 @@ function renderFilmCard(film, state) {
   const teaser = local ? film.synopsis.slice(0, 60) + (film.synopsis.length > 60 ? "…" : "") : "";
   const market = local ? `<span class="token-symbol">$${htmlText(demoMarkets[film.id].symbol)}</span>` : renderTokenMarket(film);
   const shortcut = catalogShortcut(film);
-  const meta = isPresale(film) && saleStage(film)!=="refund"
-    ? "预售价 "+cashAmount(salePrice(film))+" / 枚" : "";
+  const {caps,symbol} = demoMarkets[film.id];
+  let meta = isPresale(film) && saleStage(film)!=="refund" ? "预售价 "+cashAmount(salePrice(film))+" / 枚" : "";
+  if (!local && !isPresale(film) && caps) {
+    const price = cashAmount(curvePriceAt(caps,0));
+    meta = `<a class="catalog-price" ${storySectionLink(film,"market")} aria-label="查看 $${symbol} 行情与交易，现价 ${price}">现价 <strong>${price}</strong>${icon("right")}</a>`;
+  }
   return `
     <article class="catalog-card film-card">
       <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="${saleStage(film)==="verification"?"eager":"lazy"}" decoding="async">
@@ -110,13 +112,13 @@ function renderFilmCard(film, state) {
         </div>
         ${local ? `<p>${htmlText(teaser)}</p>` : seriesLine(film)}
         ${market}
-        ${shortcut ? `<div class="catalog-meta">${meta}${shortcut}</div>` : ""}
+        ${meta || shortcut ? `<div class="catalog-meta">${meta}${shortcut}</div>` : ""}
       </div>
     </article>`;
 }
 
 function renderWatchList(main, catalog, filmStates) {
-  const rank = film => film.id === trainId ? 0 : film.id === "ftx-verdict" ? 1 : 2;
+  const rank = film => film.id === trainId ? 0 : film.id === "ftx-verdict" ? 1 : demoMarkets[film.id]?.opening ? 2 : 3;
   const films = [...catalog].sort((a,b) => rank(a)-rank(b));
   const featured = films.find((film) => film.id === trainId);
   const stages = {all:"全部", ...phaseNames};

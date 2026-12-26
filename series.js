@@ -3,6 +3,7 @@
 // Public audience counters are independent of the valid plays used for settlement.
 // Use the permanent edition index, never the position in the sorted list.
 const audienceSamples = {
+  bid:[[68352,3621]], bybit:[[82410,4218]], treasury:[[26348,1804]], listing:[[39108,2575]],
   "after-last-train": [[182436,8360],[63457,2458],[115809,5126]],
   "ftx-verdict": [[97960,4862],[153284,7210],[51820,2396]],
   "fog-harbor": [[37286,1557]],

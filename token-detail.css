@@ -1,5 +1,6 @@
 .token-detail {
   margin: clamp(36px, 5vw, 66px) 0 24px;
+  scroll-margin-block-start: max(16px, env(safe-area-inset-top));
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -10,8 +11,13 @@
 .token-detail p, .token-detail dl, .token-detail dd { margin: 0; }
 .token-detail dt { color: var(--muted); font-size: 12px; }
 .token-detail .token-note { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-.token-detail .token-positive, .token-price [data-direction="up"] { color: var(--positive); }
-.token-detail .token-negative, .token-price [data-direction="down"] { color: var(--negative); }
+.token-detail .token-positive, .token-detail [data-direction="up"] { color: var(--positive); }
+.token-detail .token-negative, .token-detail [data-direction="down"] { color: var(--negative); }
+.token-detail [data-direction="flat"] { color: var(--muted); }
+.opening-compare { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:4px; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.catalog-price { position:relative; z-index:2; display:inline-flex; align-items:center; gap:5px; min-height:44px; text-decoration:none; color:var(--muted); font-variant-numeric:tabular-nums; }
+.catalog-price strong { color:var(--text); font-weight:600; }
+.catalog-price:hover, .catalog-price:hover strong, .catalog-price:focus-visible { color:var(--accent); }
 
 .token-identity {
   display: grid;

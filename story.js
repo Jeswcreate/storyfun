@@ -341,7 +341,7 @@ function sampleFilm({ assets, choiceTitle, prompt, options, endings, ...film }) 
     story: {
       opening: { title: assets.opening.title, asset: "opening" },
       choice: {
-        title: choiceTitle, prompt,
+        title: choiceTitle, prompt, ...(assets.choice ? {asset:"choice"} : {}),
         options: options.map((label, index) => ({ label, target: endIds[index] }))
       },
       a: { title: assets.a.title, asset: "a", summary: endings[0] },
@@ -505,11 +505,13 @@ const seriesCatalog = [
     synopsis: ftxEpisodes[0].teaser, assets: ftxEpisodes[0].clips, story: ftxEpisodes[0].story,
     suggestions: [{ label: "核对凭证", prompt: "先查哪份材料？", labels: ["找当年转账凭证","读司法部通报"] }],
     comments: []
-  }
+  },
+  ...openReleases.map(openReleaseFilm)
 ];
 
 // 事实、出处、叙事封面与各剧组创作的剧情和海报分开保存。
 const topics = {
+  ...Object.fromEntries(openReleases.map(({id,topic})=>[id,{...topic,cover:"n-"+id+".webp"}])),
   ...Object.fromEntries(earlyReleases.map(({id,topic})=>[id,{...topic,cover:"n-"+id+".webp"}])),
   "shapella-exit": {
     title:"以太坊开放质押提款", brief:"Shapella 升级为验证者开启提款功能。",
@@ -756,6 +758,10 @@ const demoEthInUsd = 2_500;
 
 // Fictional 24-hour market-cap samples in millions of USD, in chronological order.
 const demoMarkets = {
+  ...Object.fromEntries(openReleases.map(({id,symbol,opening,daily,caps})=>[id,{
+    symbol,opening,balance:0,editMinimum:500_000,
+    caps:Object.assign([...caps],{daily:[...daily,caps[0]]})
+  }])),
   ...Object.fromEntries(earlyReleases.map(({id,symbol})=>[id,{symbol,balance:0,editMinimum:500_000}])),
   "shapella-exit": {symbol:"SHIFT",balance:0,editMinimum:500_000},
   "ico-notice": {symbol:"SLIP",balance:0,editMinimum:500_000},

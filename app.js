@@ -157,13 +157,13 @@ function resolveRoute(hash) {
     }
     return routes.get("#vote");
   }
-  const section = /^#watch\/([a-z0-9-]+)\/(trade|vote)(?:\/(create|lock|support|watch|sell))?$/.exec(hash);
+  const section = /^#watch\/([a-z0-9-]+)\/(market|trade|vote)(?:\/(create|lock|support|watch|sell))?$/.exec(hash);
   if (section) {
     const film = filmStates.get(section[1])?.film;
     if (!film) return;
     if (section[2] === "vote") return resolveRoute(routeHash("vote-detail", film));
     const detail = routes.get(routeHash("watch-detail", film)) ?? { ...pages["watch-detail"], view: "watch-detail", film };
-    return { ...detail, hash, section: section[2], tradeIntent:section[3] };
+    return { ...detail, hash, section: section[2], tradeIntent:section[2]==="trade" ? section[3] : undefined };
   }
   const project = filmStates.get(/^#watch\/(project-[a-z0-9-]+)$/.exec(hash)?.[1]);
   if (project?.film.localProject && hasPublicNodes(project)) {
@@ -194,7 +194,9 @@ function productionHash(film, node) {
 }
 
 function focusStorySection(page) {
-  const target = page.section === "trade" && main.querySelector(".release, .token-quote");
+  // Price links should land above the chart even when the order form stacks below it.
+  const target = page.section === "market" ? main.querySelector(".token-detail, .release")
+    : page.section === "trade" && main.querySelector(".release, .token-quote");
   if (!target || target.hidden) return;
   target.tabIndex = -1;
   target.focus({ preventScroll: true });
