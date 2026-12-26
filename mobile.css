@@ -110,8 +110,7 @@ body { padding: var(--safe-top) var(--safe-side) var(--safe-bottom); }
     grid-column: 1 / -1; width: 100%; min-width: 0; overscroll-behavior: auto;
     height: max(198px, calc(100svh - var(--safe-top) - var(--safe-bottom) - 54px));
   }
-  .workspace :is(.zoom-controls, .canvas-summary) { position: static; margin: 4px 8px; width: fit-content; }
-  .workspace .canvas-summary { justify-self: end; }
+  .workspace .zoom-controls { position: static; margin: 4px 8px; width: fit-content; }
   .workspace .zoom-controls button { min-width: 44px; height: 44px; }
   .workspace .inspector { inset-block: 4px; right: 4px; max-height: none; }
   .workspace .inspector .icon-button { width: 44px; height: 44px; }
@@ -270,10 +269,9 @@ body { padding: var(--safe-top) var(--safe-side) var(--safe-bottom); }
     scrollbar-width: none; border-bottom: 1px solid var(--line);
   }
   .canvas-window::-webkit-scrollbar { display: none; }
-  .zoom-controls, .canvas-summary {
+  .zoom-controls {
     position: static; margin: 8px; width: fit-content;
   }
-  .canvas-summary { justify-self: end; margin-inline-start: 0; padding-inline: 0; border: 0; }
   .zoom-controls button { min-width: 44px; height: 44px; }
   .branch-create-button {
     left: var(--mobile-x); top: calc(var(--mobile-y) + 112px);

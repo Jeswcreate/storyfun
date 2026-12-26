@@ -33,7 +33,7 @@ function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePag
   const selected=groups.find(g=>g.id===current&&permits(g))||groups.find(permits);
   const target=node??(activePage.view==="branch-detail"&&filmStates.get(activePage.film.id)===state?activePage.node:undefined);
   openSheet("选择剧组",`<div class="sf-stack hub-join">
-    <div><h3>${htmlText(state.film.title)} · ${applicant?"申请创作剧集":editionName(state)}</h3>
+    <div><h3>${htmlText(state.film.title)} · ${applicant?"提交剧集":editionName(state)}</h3>
       <p>${early?"预售期仅获批的首期剧组可以制作。":htmlText(reason)||"选择本次参与制作的剧组。可随时切换，原作品归属和分账不变。"}</p></div>
     <div class="hub-options">${groups.map(g=>`<label class="hub-identity">
       <input type="radio" name="crew" value="${g.id}" ${g===selected?"checked":""} ${permits(g)?"":"disabled"}>
@@ -67,25 +67,26 @@ function splitDisplay(rows,amount){
 }
 function publishedSplits(state,work=false,nodeId){
   const train=state.film.id===trainId;
-  const titles=editionNames(state.film);
-  const versions=Object.entries(state.elections).flatMap(([id,e])=>{
+  const available=work?[]:seriesList(state.film).filter(item=>!item.film.preproduction);
+  const versions=Object.entries(state.elections||{}).flatMap(([id,e])=>{
     const ver=state.production[id]?.versions[e.current?.version];
     if(ver?.ftxSample&&ver.sheet)return [`<details><summary>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</summary>${splitDisplay(ver.sheet.rows)}</details>`];
     return ver?.sheet?[`<h3>${htmlText(state.saved[id].title)} · ${htmlText(ver.sheet.name)}</h3>${splitDisplay(ver.sheet.rows)}`]:[];
   });
   const film=state.film;
-  openSheet(work?"作品与分账":"本集署名与分配表",`<div class="sf-stack">
-    ${titles.length>1&&!work ? `<div class="sf-tabs" aria-label="选择署名剧集">${titles.map((title,i)=>`<button data-credit-edition="${i}" aria-pressed="${state.edition===i}">${title}</button>`).join("")}</div>` : ""}
-    <h3>${htmlText(film.title)} · ${editionName(state)} · 第 1 集</h3>
-    <p>每部节点片按公开比例单独结算。已提交的分配表不会随人员变动而改变。</p>
+  openSheet(work?"作品与分账":"署名与分配",`<div class="sf-stack">
+    ${available.length>1 ? `<div class="sf-tabs" aria-label="选择署名剧集">${available.map(item=>`<button data-credit-edition="${item.edition}" aria-pressed="${state.edition===item.edition}">${htmlText(seriesName(item))}</button>`).join("")}</div>` : ""}
+    ${state.publication ? `<h3>${htmlText(seriesName(state))} · ${htmlText(state.publication.group)}</h3>${splitDisplay(state.publication.sheet.rows)}` : `
+    <h3>${htmlText(editionName(state))} · 第 1 集</h3>
     ${versions.join("")}
     ${Object.keys(state.saved).filter(id=>state.saved[id].asset&&!(train&&state.edition===1&&id==="train-choice")&&!state.production[id]?.versions[state.elections[id]?.current?.version]?.sheet).map(id=>`<details><summary>${htmlText(state.saved[id].title)} · 创作名单</summary>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}</details>`).join("")}
     ${train&&state.edition===1?`<details open><summary>${htmlText(editionName(state))} ·《${htmlText(state.saved["train-choice"].title)}》· 乙剧组</summary><p>分账示例 · 新片收入 $12,000，含跨组编剧 Alice。</p>${splitDisplay(exampleShares,12000)}</details>`:""}
+    `}
     ${work?`<a class="button outline" href="#wallet" data-route>查看我的收入</a>`:""}
   </div>`);
   for (const button of sheet.querySelectorAll("[data-credit-edition]")) {
     button.onclick = () => {
-      publishedSplits(editions.get(film.id)[button.dataset.creditEdition]);
+      publishedSplits(available.find(item=>item.edition===Number(button.dataset.creditEdition)));
       sheet.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
     };
   }
@@ -93,10 +94,10 @@ function publishedSplits(state,work=false,nodeId){
 function submissionNote(early){
   return early?"首期制作免提交费、保证金和锁仓投票，完整剧集仍需平台审核。":"提交费永久销毁，保证金另行质押。由当前账户支付，金额待定，本次不扣币。同稿退修不重复收费，正常结束原额退还保证金，仅确认恶意才没收。";
 }
-function splitEditor(state,id,g,board,v,refresh){
+function splitEditor(state,id,g,board,v,refresh,series){
   const {film}=state;
   const canSend=()=>boardMember(g.id)?.members[crewActor].includes("lead")&&covered(g.members)&&
-    v.stage==="accepted"&&board.versions.includes(v)&&crewCanEnter(state,g)&&validTarget(state,id,board,v);
+    v.stage==="accepted"&&board.versions.includes(v)&&crewCanEnter(state,g)&&(series?canSubmitSeries(film)&&!v.reference:validTarget(state,id,board,v));
   if(!canSend())return;
   const save=()=>storeBoard(g,board);
   const members=Object.entries(g.members).filter(([,jobs])=>jobs.length);
@@ -108,15 +109,15 @@ function splitEditor(state,id,g,board,v,refresh){
     rows.push({key,name:accountName(key),role:roleNames(jobs),pct,floor:0,ok:false});
   }
   function draw(){
-    openSheet("确认作品分配",`<div class="sf-stack"><h3>${htmlText(g.name)} → ${htmlText(editionName(state))} · ${htmlText(state.draft[id].title)}</h3>
+    openSheet("确认作品分配",`<div class="sf-stack"><h3>${htmlText(g.name)} → ${series?htmlText(series.title):htmlText(editionName(state))+" · "+htmlText(state.draft[id].title)}</h3>
       <p>由导演登记，逐个账户确认。兼岗只列一次，已确认的比例只能提高。其他成员可在本地代入演示。</p>
       ${rows.map((r,i)=>`<div class="sf-split"><div><b>${htmlText(r.name)}</b><p>${htmlText(r.role)}</p></div>
         <label><input type="number" class="sf-input" data-share="${i}" aria-label="${htmlText(r.name)}的比例" inputmode="decimal" min="${r.floor}" max="100" step="0.01" value="${r.pct}"> %</label>
         <button class="text-button" data-confirm="${i}" ${r.ok?"disabled":""}>${r.ok?"已确认":r.key===crewActor?"确认":"模拟确认"}</button></div>`).join("")}
       ${rows.some(r=>r.key==="alice")?"":'<button class="text-button" id="author">＋ 采用甲剧组剧本，加入原编剧 Alice</button>'}
       <label><input type="checkbox" id="rights" ${v.rights?"checked":""}> 已核实署名及素材许可</label>
-      <p>${submissionNote(isPresale(film))}</p>
-      <div class="sf-foot"><p id="split-total" role="status"></p><button class="button primary" id="to-review">确认投稿 · 送平台审核</button></div></div>`);
+      ${series?"":`<p>${submissionNote(isPresale(film))}</p>`}
+      <div class="sf-foot"><p id="split-total" role="status"></p><button class="button primary" id="to-review">${series?"提交并上架":"确认投稿 · 送平台审核"}</button></div></div>`);
     const inputs=[...sheet.querySelectorAll("[data-share]")],send=sheet.querySelector("#to-review");
     function sync(){
       const total=roundTo(rows.reduce((n,r)=>n+r.pct,0));
@@ -142,8 +143,9 @@ function splitEditor(state,id,g,board,v,refresh){
     sync();
     send.onclick=()=>{
       if(!sync()||send.disabled||!canSend())return;
-      if(!activateCrew(state,g,id))return;
+      if(!series&&!activateCrew(state,g,id))return;
       v.sheet={name:g.name,crewId:g.id,rows:rows.map(r=>[r.name,r.role,r.pct])};
+      if(series)return series.publish();
       v.target={filmId:film.id,edition:state.edition,node:id};
       v.cutId="cut-"+crypto.randomUUID();
       v.stage="platform";

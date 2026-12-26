@@ -184,7 +184,7 @@ function renderTokenDetail(data) {
         <span class="token-status">已开盘</span>
       </div>
       <details class="token-info">
-        <summary>发行与项目资料</summary>
+        <summary>发行资料</summary>
         ${releaseSteps("open")}
         <div class="token-contract">
             <span>合约地址 <code title="${data.address}">${shortTokenAddress(data.address)}</code></span>
@@ -193,11 +193,6 @@ function renderTokenDetail(data) {
             ${salePrice(film) ? `<span>预售价 = 开盘价 <strong>${cashAmount(salePrice(film))}</strong></span>`:""}
           </div>
 
-          <div class="token-links" role="group" aria-label="项目链接">
-            <button type="button" data-project-link="项目官网">项目官网</button>
-            <button type="button" data-project-link="X 主页">X 主页</button>
-            <button type="button" data-project-link="Telegram 群组">Telegram 群组</button>
-          </div>
       </details>
 
       <div class="token-detail-layout">
@@ -438,10 +433,6 @@ function mountTokenDetail(main, film) {
         if (host.isConnected) showAddress(address);
       }
       return;
-    }
-    const link = event.target.closest("[data-project-link]");
-    if (link) {
-      openSheet(link.dataset.projectLink, '<p class="dialog-intro">此演示项目暂无对应链接。</p>');
     }
   };
 

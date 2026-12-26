@@ -1,6 +1,7 @@
 "use strict";
 
 function cutProgress(v){
+  if(v.stage==="series")return {status:"current",label:"剧集已上架"};
   if(v.stage!=="published"){
     const label={accepted:"待导演投稿",platform:"平台审核中",revision:"待修改"}[v.stage];
     return {status:v.stage||"pending",label:label||"待监制验收"};
@@ -35,13 +36,16 @@ function cutControls(group,v){
   const {status,label,detail}=cutProgress(v);
   const targetName=target?`<p>${htmlText(editionName(target))} · ${htmlText(target.draft[v.target.node]?.title||"")}</p>`:"";
   let actions;
-  if(v.stage==="published"){
+  if(v.stage==="series"){
+    const r=book.requests.find(t=>t.entryId===v.entryId);
+    actions=r?`<a class="text-button" data-route href="#watch/${r.film}">查看《${htmlText(r.title)}》</a>`:"";
+  }else if(v.stage==="published"){
     actions=target?'<button class="button outline" data-cut="branch">查看分支详情</button>':"";
   }else if(v.stage==="platform"){
     actions=`<button class="button outline" data-cut="approve">模拟平台审核通过</button>
       <button class="text-button" data-cut="reject">模拟平台退修</button>`;
   }else if(v.stage==="accepted"){
-    actions=roles.includes("lead")?`<button class="button primary" data-cut="submit">选择投稿节点</button>`:"<p>已验收，等待本组导演投稿。</p>";
+    actions=roles.includes("lead")?`<button class="button primary" data-cut="submit">选择投稿节点</button>${v.reference?"":'<button class="button outline" data-cut="series">提交剧集</button>'}`:"<p>已验收，等待本组导演投稿。</p>";
   }else if(v.stage==="revision"){
     actions="<p>请由制作修改后生成新版本。</p>";
   }else{
@@ -76,6 +80,9 @@ function performCutAction(action,group,board,v,refresh){
     bindClipPlayers(sheet,[v.clip]);
     sheet.querySelector("#accept-cut").onclick=()=>change("accepted");
     sheet.querySelector("#revise-cut").onclick=()=>change("revision");
+  }else if(action==="series"&&roles.includes("lead")&&v.stage==="accepted"&&!v.reference){
+    const pick={crewId:group.id,key:board.id+":"+board.versions.indexOf(v),filmId:board.legacy?.film};
+    navigate({...routes.get("#edition"),pick});
   }else if(action==="submit"&&roles.includes("lead")&&v.stage==="accepted"){
     chooseTarget(group,board,v,refresh);
   }else if(action==="reject"&&v.stage==="platform"){

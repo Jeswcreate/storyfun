@@ -199,8 +199,6 @@ a.holding-asset:hover { color: var(--accent); }
 .episode-title { color: #d9dcdd; }
 .episode-description { color: var(--muted); }
 .episode-resume { color: var(--accent); font-variant-numeric: tabular-nums; }
-.episode-endings { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--secondary); }
-.episode-endings .icon { width: 16px; }
 .episode-play { display: grid; place-items: center; width: 42px; height: 42px; margin-left: auto; background: var(--accent-wash); border-radius: 50%; color: var(--accent); }
 .episode:hover .episode-play { background: var(--accent); color: var(--ink); }
 .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 38px; padding: 17px 1px 20px; font-size: 12px; letter-spacing: .09em; color: var(--muted); }
@@ -389,7 +387,7 @@ a.holding-asset:hover { color: var(--accent); }
 .panel-heading h2 { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
 .panel-heading h2 .icon { color: var(--secondary); }
 .canvas-meta { display: flex; align-items: center; gap: 15px; }
-.canvas-count, .canvas-summary { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.canvas-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .workspace { --inspector-inset: 352px; position: relative; isolation: isolate; }
 .team-presence { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 47px; padding: 5px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .team-presence-members { display: flex; align-items: center; padding-inline-end: 4px; }
@@ -538,13 +536,12 @@ a.holding-asset:hover { color: var(--accent); }
 .edge-label { position: absolute; left: 636px; transform: translate(-50%, -50%); pointer-events: none; }
 .edge-a { top: 195px; }
 .edge-b { top: 325px; }
-.zoom-controls, .canvas-summary { position: absolute; bottom: 13px; border-radius: 8px; background: var(--panel); }
+.zoom-controls { position: absolute; bottom: 13px; border-radius: 8px; background: var(--panel); }
 .zoom-controls { left: 15px; display: flex; align-items: center; }
 .zoom-controls button { width: auto; min-width: 40px; height: 37px; border: 0; padding: 0 5px; background: none; }
 .zoom-controls button:hover:not(:disabled) { color: var(--accent); background: var(--raised); }
 .zoom-controls button .icon { width: 16px; height: 16px; }
 .zoom-controls #zoom-reset { font: 13px var(--sans); min-width: 62px; border-inline: 1px solid var(--line); }
-.canvas-summary { right: 15px; padding: 9px 10px; pointer-events: none; }
 .inspector { position: absolute; z-index: 2; top: 13px; right: 13px; width: min(326px, calc(100% - 26px)); max-height: calc(100% - 70px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius); background: var(--panel); box-shadow: 0 14px 36px #0008; }
 .inspector .panel-heading { flex: 0 0 auto; padding: 5px 9px 5px 15px; }
 .inspector .icon-button { flex: 0 0 auto; }
@@ -647,8 +644,6 @@ dialog::backdrop { background: #090a0bc9; backdrop-filter: blur(4px); }
   .episode-copy { font-size: 12px; line-height: 1.4; }
   .episode-copy strong { font-size: 17px; gap: 6px; flex-wrap: wrap; }
   .episode-copy small { font-size: 11px; }
-  .episode-endings { grid-area: 2/2; font-size: 12px; gap: 3px; }
-  .episode-endings .icon { width: 13px; height: 13px; }
   .episode-description { display: none; }
   .episode-play { grid-area: 1/3/3; width: 31px; height: 31px; }
   .episode-play .icon { width: 15px; height: 15px; }
@@ -727,7 +722,6 @@ dialog::backdrop { background: #090a0bc9; backdrop-filter: blur(4px); }
   .edge-a { left: 134px; }
   .edge-b { left: 286px; }
   .zoom-controls { left: 8px; bottom: 9px; }
-  .canvas-summary { right: 8px; bottom: 9px; }
   .inspector { top: auto; right: 8px; bottom: 55px; width: min(326px, calc(100% - 16px)); max-height: calc(100% - 66px); }
 
   .dialog-body { padding: 13px; }
@@ -756,7 +750,6 @@ dialog::backdrop { background: #090a0bc9; backdrop-filter: blur(4px); }
 }
 
 @media (max-width: 340px) {
-  .canvas-summary { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

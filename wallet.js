@@ -92,7 +92,7 @@ function renderWalletStoryNodes(){
       <div class="node-actions">
       ${projectEditAccess(film).canEdit?workNodeButton(film,state.edition,row.id,"查看分支详情"):""}
       ${assigned?.members[crewActor]?`<a class="text-button" data-route href="#studio/crews/${assigned.id}">查看所属剧组 ${icon("right")}</a>`:""}
-      <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属项目 ${icon("right")}</a></div>
+      <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属叙事 ${icon("right")}</a></div>
     </details>`;
   }));
   return `<div class="sf-stack"><p>现金收入来自共创池已释放的创作费和交易手续费的 70%。点击作品查看结算。</p>${rows.join("")||"暂无参与的节点"}</div>`;

@@ -39,7 +39,7 @@ function rememberCrew(group){
 function studioSectionTabs(mine){
   return `<header class="hub-header"><h1>故事中心</h1>
     <nav class="sf-tabs hub-tabs" aria-label="故事中心">
-      <a ${routeLink("studio-list")} ${mine?"":'aria-current="page"'}>项目列表</a>
+      <a ${routeLink("studio-list")} ${mine?"":'aria-current="page"'}>叙事列表</a>
       <a ${routeLink("crew-list")} ${mine?'aria-current="page"':""}>我的剧组</a>
     </nav></header>`;
 }
@@ -101,7 +101,9 @@ function collectCrews(){
   return [...entries.values()].map(({group,projects})=>{
     const works=[...projects.values()];
     const nodes=works.flatMap(item=>[...item.nodes.values()]);
-    return {group,works,nodes,created:group.createdBy===crewActor,stories:new Set(works.map(item=>item.state.film.id)).size};
+    const posted=book.requests.filter(r=>r.entryId&&r.status==="已上架"&&r.crewId===group.id);
+    const stories=new Set([...works.map(item=>item.state.film.id),...posted.map(r=>r.film)]).size;
+    return {group,works,nodes,posted,created:group.createdBy===crewActor,stories};
   });
 }
 
@@ -122,6 +124,7 @@ function memberAvatar(person){
   return `<span class="hub-avatar" aria-hidden="true" style="--avatar:${person.color}">${htmlText(person.name[0])}</span>`;
 }
 function crewArt(entry){
+  if(entry.posted[0]?.cover)return `<img src="${htmlText(entry.posted[0].cover)}" alt="">`;
   if(!entry.works.length)return '<div class="hub-blank-art" aria-hidden="true">'+icon("film")+'</div>';
   const first=entry.works[0].state;
   const src=first.film.seriesCover||first.film.cover;
@@ -138,7 +141,7 @@ function crewCard(entry){
     <div class="hub-card-body">
       <div class="hub-line"><div class="hub-faces">${people.slice(0,5).map(memberAvatar).join("")}<span>${people.length} 人</span></div>
         <span>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</span></div>
-      <p>${stories?stories+" 个叙事　·　"+nodes.length+" 个节点":"尚未参与制作"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
+      <p>${stories?stories+" 个叙事":"尚未参与制作"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
     </div></a>`;
 }
@@ -405,13 +408,13 @@ function crewWork(part,i){
   const nodes=[...part.nodes.values()],totals=crewTotals(nodes);
   return `<article class="hub-work">
     <div class="hub-story"><img src="${htmlText(film.cover)}" alt=""><div><h3>${htmlText(editionName(state))}</h3><p>${htmlText(film.title)} · 第 1 集 · ${nodes.length} 个节点</p></div>
-      <button class="text-button" data-work="${i}">${access.canEdit?"进入项目":"查看门槛"}${icon("right")}</button></div>
+      <button class="text-button" data-work="${i}">${access.canEdit?"进入叙事":"查看门槛"}${icon("right")}</button></div>
     <div class="hub-summary"><span>作品总收益 <b>${crewAmount(totals.total)}</b></span><span>我的收益 <b>${crewAmount(totals.own)}</b></span></div>
     ${nodes.map(row=>crewNode(part,row,i)).join("")||'<p class="sf-note">暂未参与节点制作</p>'}
   </article>`;
 }
 function renderCrewDetail(host,entry){
-  const {group,works,nodes,stories,created}=entry;
+  const {group,works,nodes,posted,created}=entry;
   const members=crewMembers(group);
   const {own,total}=crewTotals(nodes);
   host.innerHTML=`${detailBar("crew-list","返回我的剧组","剧组详情")}
@@ -435,8 +438,12 @@ function renderCrewDetail(host,entry){
           <p>${htmlText(m.role)}</p></div></li>`).join("")}</ul>
         ${pendingMembers(group)}
       </section>
-      <section class="hub-stories"><h2>参与制作 <small>${stories} 个叙事 · ${nodes.length} 个节点</small></h2>
-        ${works.length?works.map(crewWork).join("")+'<p class="sf-note">收益按已结算作品汇总。暂无整片结算数据的作品标为待统计。</p>':
+      <section class="hub-stories"><h2>参与制作</h2>
+        ${posted.map((r,i)=>`<article class="hub-work">
+          <div class="hub-story"><img src="${htmlText(r.cover)}" alt=""><div><h3>${htmlText(r.title)}</h3><p>${htmlText(filmStates.get(r.film).film.title)}</p></div>
+            <button class="text-button" data-posted="${i}">查看剧集${icon("right")}</button></div>
+          <details><summary>署名与分配 · 收益待统计</summary>${splitDisplay(r.sheet.rows)}</details></article>`).join("")}
+        ${works.length||posted.length?works.map(crewWork).join(""):
           `<div class="hub-blank hub-no-work">${icon("film")}<h3>尚未参与制作</h3><p>点击「参与制作」，选择剧集或具体节点。</p></div>`}
       </section>
     </div>`;
@@ -462,6 +469,11 @@ function renderCrewDetail(host,entry){
       }
     });
   }
+  host.querySelectorAll("[data-posted]").forEach(b=>b.onclick=()=>{
+    const r=posted[b.dataset.posted];
+    navigate(routes.get("#watch/"+r.film));
+    locateSeries(r.entryId);
+  });
   host.querySelectorAll("[data-work]").forEach(b=>b.onclick=()=>{
     enterCrewWork(group,works[+b.dataset.work].state,b.dataset.openNode);
   });

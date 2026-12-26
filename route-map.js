@@ -220,7 +220,6 @@ function showRoutes(film, story, progress, onJump, picker) {
       <small class="route-pan-hint" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M2 12h20m-20 0 3-3m-3 3 3 3m17-3-3-3m3 3-3 3M12 2v20m0-20-3 3m3-3 3 3m-3 17-3-3m3 3 3-3"/>
       </svg>滑动查看</small>
-      <span><span class="route-unlocked">已解锁</span>结局 <b>${watched.length}</b> / ${storyEndingIds(story).length}</span>
       <button type="button" class="route-locate" aria-label="定位当前节点" title="定位当前节点">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
           <circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>

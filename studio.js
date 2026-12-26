@@ -126,11 +126,10 @@ function renderStudio(main, state) {
   const showBranchCreate = expanded && !!extraSeries[film.id];
   main.innerHTML = `
     <div class="studio-page page">
-      ${detailBar("studio-list", "返回项目列表", "项目详情")}
+      ${detailBar("studio-list", "返回叙事列表", "叙事详情")}
       <div class="studio-heading">
         <div>
           <h1>${htmlText(film.title)}</h1>
-          <p>${icon("branch")}剧情与选片${film.preproduction ? " · 剧情草稿" : ""}</p>
           ${film.localProject ? `<p class="studio-project-synopsis">${htmlText(film.synopsis)}</p>` : ""}
           ${renderProjectAccess(access)}
         </div>
@@ -159,7 +158,6 @@ function renderStudio(main, state) {
             <button type="button" id="zoom-reset" aria-label="重置画布缩放">100%</button>
             <button class="icon-button" type="button" id="zoom-in" aria-label="放大画布">${icon("plus")}</button>
           </div>
-          <span class="canvas-summary">${choices.length} 个选择 · ${endings.length} 个结局</span>
           ${showBranchCreate ? `<span class="branch-cost-tooltip" id="branch-create-cost" role="tooltip" hidden>免费创建剧情分支草稿</span>` : ""}
           <aside class="inspector" id="inspector" aria-labelledby="inspector-title" hidden>
             <div class="panel-heading">

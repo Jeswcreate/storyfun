@@ -14,7 +14,7 @@ function latestEpisode(film) {
   const list = editions.get(film.id);
   if (!list) return;
   return list.reduce((last, item) => item.progress.started &&
-    (!last.progress.started || item.progress.updatedAt > last.progress.updatedAt) ? item : last);
+    (!last.progress.started || item.progress.updatedAt > last.progress.updatedAt) ? item : last, seriesList(film).find(item=>!item.entryId));
 }
 
 function playEpisode(state, node) {
@@ -37,68 +37,6 @@ function playbackLabel({ saved, progress }) {
   return title + (progress.seconds >= 1 ? " · " + mediaTime(progress.seconds) : "");
 }
 
-function episodeRow(state, latest, multiple) {
-  const { film, saved, progress, watched } = state;
-  const name = editionName(state);
-  const crew = film.id===ftxId ? ftxCrews[state.edition]?.name : film.id===trainId ? [crewHistory.light.name, crewHistory.ticket.name, "星野剧组"][state.edition] : "";
-  const title = episodeLabel(state);
-  const description = film.teaser;
-  const action = progress.started ? "继续观看" : "开始观看";
-  const resume = progress.started ? playbackLabel(state) : "";
-  const label = [action, name, title, resume].filter(Boolean).join("，");
-  return `<button class="episode" type="button" data-play-edition="${state.edition}"
-      ${state === latest ? 'id="episode-link"' : ""} aria-label="${htmlText(label)}">
-    <span class="episode-art">
-      <img src="${htmlText(film.seriesCover || film.assets[saved.opening.asset].poster)}" alt="">
-      <span class="episode-time">${mediaTime(episodeDuration(film, saved))}</span>
-    </span>
-    <span class="episode-copy">
-      <strong>${htmlText(name)}${state === latest && progress.started && multiple ? "<small>最近观看</small>" : ""}</strong>
-      <span class="episode-title">${film.perspective ? htmlText(film.perspective)+"视角 · " : ""}${crew ? htmlText(crew) : htmlText(title)}</span>
-      <span class="episode-description">${htmlText(description)}</span>
-      ${resume ? `<span class="episode-resume">${htmlText(resume)}</span>`
-        : ""}
-    </span>
-    <span class="episode-endings">${icon("flag")}<span>${watched.length} / ${storyEndingIds(saved).length} 个结局</span></span>
-    <span class="episode-play">${icon("play")}</span>
-  </button>`;
-}
-
-function renderWatchDetail(main, state) {
-  const { film, progress } = state;
-  const list = editions.get(film.id);
-  const multiple = list.length > 1;
-  const action = (progress.started ? "继续观看" : "开始观看") + " · " + htmlText(editionName(state));
-  main.innerHTML = `
-    <div class="watch-page page">
-      ${detailBar("watch-list", "返回叙事列表", "叙事详情")}
-      ${filmHero(film, `
-        <div class="actions">
-          <button class="button primary" id="start-film" type="button">${icon("play")}${action}</button>
-          <button class="button outline" id="story-routes" type="button" aria-haspopup="dialog">${icon("branch")}剧情路线</button>
-        </div>
-        <p class="sf-view-cost"><span>${gateMessage(film)} · 观看不扣币</span>${releaseLink(film)}</p>`)}
-      ${topicRules(film)}
-      <section class="episodes" aria-labelledby="episode-heading">
-        <div class="section-line compact episode-heading">
-          <h2 id="episode-heading">剧集<small>${list.length} 部</small></h2>
-          <button type="button" class="text-button" id="public-share" aria-haspopup="dialog">${icon("people")}署名与分配</button>
-        </div>
-        ${list.map(item => episodeRow(item, state, multiple)).join("")}
-      </section>
-      <div data-extras></div>
-      <div data-token-detail></div>
-      <footer class="site-footer"><span>StoryFun</span><span>原创互动短片</span></footer>
-    </div>`;
-  mountTokenDetail(main, film);
-  main.querySelector("#start-film").onclick = () => playEpisode(state);
-  for (const button of main.querySelectorAll("[data-play-edition]")) {
-    button.onclick = () => playEpisode(list[button.dataset.playEdition]);
-  }
-  main.querySelector("#story-routes").onclick = () => showEpisodeRoutes(state);
-  main.querySelector("#public-share").onclick = () => publishedSplits(state);
-}
-
 function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, onVisit, progress, initialNode, onPlay, onExtra }) {
   const { watched } = progress;
   const abort = new AbortController();
@@ -115,7 +53,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
   main.innerHTML = `
     <div class="player-page page${preview ? "" : " audience-player"}">
       <div class="player-heading">
-        <button class="text-button" id="player-back" type="button">${icon("left")}${preview ? "返回项目详情" : "返回叙事详情"}</button>
+        <button class="text-button" id="player-back" type="button">${icon("left")}返回叙事详情</button>
         <h1>${htmlText(editionName(state))}</h1>
         <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state))}</span>
       </div>
@@ -235,12 +173,11 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     const ending = story[scene];
     const extras = publishedExtras(state).filter((id) => story[id]?.parent === scene);
     const asset = mediaAssets[ending.asset];
-    const reached = watched.length;
     video = null;
     area.innerHTML = `
       <img class="scene-art" src="${asset.poster}" alt="">
       <div class="ending scene-overlay">
-        <div class="scene-label">${icon("flag")}结局 ${endLetter(scene)} · 已解锁 ${reached} / ${endings.length}</div>
+        <div class="scene-label">${icon("flag")}结局 ${endLetter(scene)}</div>
         <h2 id="ending-title" tabindex="-1">${htmlText(ending.title)}</h2>
         <p>${htmlText(ending.summary)}</p>
         ${extras.length ? `<div class="actions">${extras.map((id) => `<button class="button outline" type="button" data-extra="${id}">${icon("play")}继续观看 · ${htmlText(story[id].title)}</button>`).join("")}</div>` : ""}
@@ -268,7 +205,6 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
     const asset = mediaAssets[node.asset];
     area.innerHTML = `
       <video class="scene-video" preload="auto" playsinline src="${asset.file}" poster="${asset.poster}" aria-label="${htmlText(node.title)}"></video>
-      ${preview ? "" : '<span class="current-branch-label playback-current-branch">当前分支视频</span>'}
       <div class="caption" hidden></div>
       <div class="scene-error" role="status" hidden>片段暂时无法加载。请选择「${id === "opening" || node.options ? "跳到选择" : "查看结局"}」继续。</div>
       ${id === "opening" || node.options ? "" : '<button class="button outline scene-skip" type="button">查看结局</button>'}`;
@@ -330,7 +266,12 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
           onVisit(id, "video", current.currentTime);
         }
       }
-      current.addEventListener("playing", () => { started = true; saveTime(); });
+      current.addEventListener("playing", () => {
+        if (video !== current || abort.signal.aborted) return;
+        if (!started) countSeriesPlay(state);
+        started = true;
+        saveTime();
+      });
       current.addEventListener("timeupdate", () => {
         if (Math.abs(current.currentTime - progress.seconds) >= 1) saveTime();
       });

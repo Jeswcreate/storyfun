@@ -113,24 +113,26 @@ function lockDialog(film){
 function supportNumbers(film){
   const a=account(film);
   const seed=film.id===trainId?[500000,300000,200000]:film.id===ftxId?ftxCases.map(x=>x.support):[];
-  const amounts=editionNames(film).map((_,i)=>(seed[i]||0)+(a.support[i]||0));
+  const titles=publicSeries(film).map(seriesName);
+  const amounts=titles.map((_,i)=>(seed[i]||0)+(a.support[i]||0));
   const total=amounts.reduce((sum,n)=>sum+n,0);
-  return amounts.map((n,i)=>({name:editionNames(film)[i],n,pct:total?n/total:null}));
+  return amounts.map((n,i)=>({name:titles[i],n,pct:total?n/total:null}));
 }
 function recordAllocation(film,amount,source){
   book.receipts.push({id:film.id,source,amount,time:Date.now(),versions:supportNumbers(film)});
 }
 function versionSupport(host,film=films[0]){
   const list=films.filter(f=>!isPresale(f));
+  const entries=publicSeries(film);
   const a=account(film),connected=walletIsConnected(),symbol=demoMarkets[film.id].symbol;
   const free=available(film)-Object.values(a.support).reduce((n,x)=>n+x,0);
   host.innerHTML=`<div class="sf-stack"><div class="sf-head"><h2>用剧币支持剧集</h2>
     <select aria-label="选择叙事" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
     <p>各剧集按剧币支持占比分配收益，已分配的收益不变。</p>
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
-      <img class="sf-cover" src="${editions.get(film.id)[i].film.seriesCover||film.cover}" alt="">
-      <div class="sf-head"><h3>${name}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
-      <p>${film.id===ftxId&&ftxCrews[i]?ftxCrews[i].name+" · ":""}${htmlText(editions.get(film.id)[i].film.teaser)}</p>
+      <img class="sf-cover" src="${htmlText(entries[i].film.seriesCover||film.cover)}" alt="">
+      <div class="sf-head"><h3>${htmlText(name)}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
+      <p>${film.id===ftxId&&ftxCrews[i]?ftxCrews[i].name+" · ":""}${htmlText(entries[i].film.teaser)}</p>
       <progress max="1" value="${pct||0}"></progress>
       <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
       <button class="button outline" data-support="${i}">支持这部剧集</button></article>`).join("")}</div>
@@ -142,14 +144,14 @@ function versionSupport(host,film=films[0]){
       versionSupport(body,film);
       body.querySelector(`[data-support="${i}"]`).click();
     });
-    openSheet("支持"+editionNames(film)[i],`<div class="sf-stack"><p>可追加支持 ${tokenNumber(free)} $${symbol} · 不按锁期放大</p>
+    openSheet("支持"+seriesName(entries[i]),`<div class="sf-stack"><p>可追加支持 ${tokenNumber(free)} $${symbol} · 不按锁期放大</p>
       <input class="sf-input" aria-label="支持数量" id="support-qty" type="number" inputmode="decimal" placeholder="输入剧币数量">
       <button class="button primary" id="do-support">确认支持</button>
       <a class="text-button" ${storySectionLink(film,"trade")}>购买剧币</a></div>`);
     sheet.querySelector("#do-support").onclick=()=>{
       const input=sheet.querySelector("#support-qty"),n=input.valueAsNumber;
       if(!(n>0&&n<=free)){input.setCustomValidity("请检查支持数量和可用余额");input.reportValidity();input.oninput=()=>input.setCustomValidity("");return;}
-      a.support[i]=(a.support[i]||0)+n;book.support.push({id:film.id,name:editionNames(film)[i],n,time:Date.now()});
+      a.support[i]=(a.support[i]||0)+n;book.support.push({id:film.id,name:seriesName(entries[i]),n,time:Date.now()});
       persistModel();sheet.close();versionSupport(host,film);notify("剧集支持已记录");
     };
   });

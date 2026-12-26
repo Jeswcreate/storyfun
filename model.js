@@ -74,7 +74,7 @@ function watchGate(state,resume){
   const direct=quote && quote.payment<=book.cash && Number.isFinite(quote.quantity);
   openSheet("观影资格",`<div class="sf-stack"><h3>${gateMessage(f)}</h3>
     <p>持有的 $${demoMarkets[f.id].symbol} 购入本金满 5 美元，即可观看该叙事下的全部剧集。费用不计入本金，观看不扣币，市价涨跌不影响资格。</p>
-    ${direct?`<button type="button" class="button primary" id="watch-buy">模拟买入 $5 并观看《${htmlText(editionName(state))}》</button>`:""}
+    ${direct?`<button type="button" class="button primary" id="watch-buy">模拟买入 $5 并观看《${htmlText(seriesName(state))}》</button>`:""}
     <a class="button ${direct?"outline":"primary"}" ${storySectionLink(f,"trade")}>${isPresale(f)?"查看预售":"前往交易区"}</a></div>`);
   if(direct) sheet.querySelector("#watch-buy").onclick=()=>confirmTrade(f,quote,resume);
 }
@@ -118,7 +118,7 @@ function editionPicker(state){
   if(!film.topic)return "";
   const titles=editionNames(film);
   const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择剧集">${titles.map((name,i)=>`<button data-edition="${i}" aria-pressed="${edition===i}">${name}</button>`).join("")}</div>` : `<b>${htmlText(editionName(state))}</b>`;
-  return `${topicRules(film,{includeNews:true})}<section class="sf-editions">${tabs}<p>${htmlText(film.teaser)}</p>${ftxWork(state)}</section>`;
+  return `${topicRules(film)}<section class="sf-editions">${tabs}<p>${htmlText(film.teaser)}</p>${ftxWork(state)}</section>`;
 }
 function mountEdition(state){
   const el=main.querySelector(".crew-toolbar");

@@ -20,9 +20,9 @@ const pages = {
   player: { title: "播放短片", suffix: "/play" },
   "studio-list": { title: "故事中心", studio: true },
   "crew-list": { title: "我的剧组", studio: true, hash:"#studio/crews" },
-  "studio-detail": { title: "项目详情", studio: true },
+  "studio-detail": { title: "叙事详情", studio: true },
   "project-create": {title:"提报叙事",hash:"#create"},
-  "edition-create": {title:"申请创作剧集",hash:"#edition"},
+  "edition-create": {title:"提交剧集",hash:"#edition"},
   "support": {title:"支持剧集",vote:true,hash:"#vote/support"},
   preview: { title: "预览作品", studio: true, suffix: "/preview" },
   holdings: { title: "我的资产", hash: "#wallet" }
@@ -110,7 +110,7 @@ function resolveRoute(hash) {
   const topicId = /^#edition\/([a-z0-9-]+)$/.exec(hash)?.[1];
   if (topicId) {
     const topic = films.find(f=>f.id===topicId);
-    if (topic && !isPresale(topic)) return {...routes.get("#edition"),hash,topicId};
+    if (topic && canSubmitSeries(topic)) return {...routes.get("#edition"),hash,topicId};
     return routes.get(topic ? routeHash("watch-detail",topic) : "#edition");
   }
   const board=/^#studio\/crews\/([a-z0-9-]+)\/canvas\/([a-z0-9-]+)$/.exec(hash);
@@ -156,7 +156,7 @@ function resolveRoute(hash) {
 
 function pageFromHash() {
   const page = resolveRoute(location.hash);
-  if (page?.vote && page.hash !== location.hash) history.replaceState(history.state, "", page.hash);
+  if ((page?.vote || page && location.hash.startsWith("#edition/")) && page.hash !== location.hash) history.replaceState(history.state, "", page.hash);
   return page ?? routes.get(location.hash.startsWith("#studio/") ? "#studio" : "#watch");
 }
 
@@ -231,16 +231,13 @@ function renderPage(page, focus = true, initialNode) {
   } else if (view === "holdings") {
     renderHoldings(main, { filmStates, onConnect: showWalletConnect, onDisconnect: () => changeWallet(false) });
   } else if (view === "project-create" || view==="edition-create") {
-    renderCreateProject(main,view==="edition-create",page.topicId);
+    renderCreateProject(main,view==="edition-create",page.topicId,page.pick);
   } else if (page.vote) {
     renderVoting(main, view, state);
-  } else if (film && !state) {
-    renderCoverDetail(main, film, page.studio);
   } else if (view === "watch-list") {
     renderWatchList(main, projectFilms.filter((item) => !item.localProject || publishedExtras(filmStates.get(item.id)).length), filmStates);
   } else if (view === "watch-detail") {
-    if (state.film.preproduction) renderCoverDetail(main, film, false);
-    else if (film.localProject) renderCommunityDetail(main, state);
+    if (film.localProject) renderCommunityDetail(main, state);
     else renderWatchDetail(main, state);
     mountPublishedExtras(main, state);
   } else if (view === "crew-list" || view === "crew-detail") {
@@ -315,7 +312,7 @@ function showCreateStoryNode() {
   }
   const editable = projectFilms.filter((film) => filmStates.has(film.id) && projectEditAccess(film).canEdit);
   if (!editable.length) {
-    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的项目。</p><a class="button primary" ${routeLink("project-create")}>提报叙事</a>`);
+    openSheet("创建故事节点", `<p class="dialog-intro">当前没有可编辑的叙事。</p><a class="button primary" ${routeLink("project-create")}>提报叙事</a>`);
     return;
   }
   const preferred=editable.find(f=>f.id===activePage.film?.id) || editable[0];

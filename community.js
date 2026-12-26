@@ -23,7 +23,7 @@ function showCrewGate(main, state) {
   const { symbol, balance, editMinimum } = access;
   const publicStory = (!film.localProject && !film.preproduction) || hasPublicNodes(state);
   main.innerHTML = `<div class="page crew-entry">
-    ${detailBar("studio-list", "返回故事中心", "剧组招募")}
+    ${detailBar("studio-list", "返回叙事列表", "叙事详情")}
     <section class="crew-banner">
       <img src="${htmlText(film.cover)}" alt="">
       <div><h1>${htmlText(film.title)}</h1>
@@ -32,7 +32,7 @@ function showCrewGate(main, state) {
     </section>
     ${ftxLineup(film)}
     <section class="crew-blocked"><p>${balance === null ? "连接钱包，查看共创资格。" : access.stage==="refund"?"本次发行已结束，暂未开放共创。":access.stage==="announced"?"预售尚未开始。":access.early?"预购订单暂不计入共创持仓。": `还差 ${tokenNumber(editMinimum - balance)} $${symbol} 即可参与共创。`}
-      ${publicStory ? `观影看购入本金，选片看 ve 票权。两者均无需共创资格。` : ""}</p>
+      </p>
       <div class="actions">${balance === null ? '<button type="button" class="button primary" id="join-connect">连接钱包</button>' : buyTokenLink(film)}
       ${voteLink(state)}
       ${ftxTry(film,"studio-detail")}
