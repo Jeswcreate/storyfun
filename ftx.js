@@ -269,15 +269,16 @@ function pitchText(state,proposal){
   return text.startsWith(prefix)?text.slice(prefix.length):text;
 }
 function ftxWork(state){
-  if(state.film.id!==ftxId||!ftxCases[state.edition])return "";
-  const {edition,film,elections,draft}=state,crew=ftxCrews[edition];
-  const {node,sourceNode}=ftxCases[edition];
+  const sample=episodeCase(state);
+  if(!sample)return "";
+  const {edition,film,elections,draft}=state,crew=ftxCrews[state.head??edition];
+  const {sourceNode}=sample;
   const pitches=Object.entries(elections).filter(([id,e])=>draft[id]&&e.proposal?.sourceNode===sourceNode);
   function contest(node){
     const round=elections[node]?.round;
     if(!round||!draft[node])return "";
     const participants=branchEntries(round,true).map(([k])=>state.production[node]?.versions[k]).filter(v=>v?.sheet);
-    return `<div><span>成片投票</span>${workNodeButton(film,edition,node,draft[node].title)}<small>${round.phase==="voting"?"投票中":round.phase==="review"?"审核中":"已结束"}</small></div>
+    return `<div class="contest-line"><span>成片投票</span>${workNodeButton(film,edition,node,draft[node].title)}<small>${round.phase==="voting"?"投票中":round.phase==="review"?"审核中":"已结束"}</small></div>
     ${participants.length?`<details class="ftx-guest"><summary>参选片分工 · ${participants.map(v=>htmlText(v.sheet.name)).join("、")}</summary>
       <div class="ftx-shares">${participants.map(v=>`<div>
         <b>${htmlText(v.sheet.name)}</b> · ${htmlText(film.assets[v.asset]?.title||"参选片")}
@@ -285,21 +286,24 @@ function ftxWork(state){
     </details>`:""}`;
   }
   return `<section class="ftx-work">
-    <div><b>${crew.name} · 主创</b><a class="text-button" ${seriesVoteLink(state)}>查看本剧投票 ${icon("right")}</a></div>
+    <div class="work-caption"><b>${htmlText(editionName(state))}</b><small>${crew.name} · 主创</small><a class="text-button" ${seriesVoteLink(state)}>本集投票 ${icon("right")}</a></div>
     <div class="pitch-branch"><span>「${htmlText(pitchSource(state,{sourceNode}))}」之后 · ${pitches.length} 条剧情提案</span><button class="text-button" id="add-pitch">${icon("plus")} 提出新走向</button></div>
     <section class="pitch-list">${pitches.map(([id,{proposal:p}])=>`<div>
       ${workNodeButton(film,edition,id,p.title)}
       <small>${htmlText(p.crew)} · ${pitchStatus(p)}</small>
     </div>`).join("")}</section>
-    ${contest(node)}
-    ${Object.keys(elections).filter(id=>id!==node&&elections[id].demoContest).map(contest).join("")}
+    ${Object.keys(elections).filter(id=>elections[id].round).map(contest).join("")}
   </section>`;
 }
 
 function voteSeriesTabs(film,selected){
   if(film.id!==ftxId)return "";
+  const current=editions.get(film.id)[selected];
+  const all=publicSeries(film).filter(s=>!s.publication||activeRounds(film).some(a=>seriesKey(a.state)===seriesKey(s))||current&&seriesKey(current)===seriesKey(s));
+  const parts=current?chapterList(current):[];
   return `<nav class="sf-tabs ftx-tabs" aria-label="按剧集查看投票">
-    <a ${routeLink("vote-detail",film)} aria-current="${selected==null?"page":"false"}">全部</a>
-    ${editions.get(film.id).filter(s=>!s.compiled||activeRounds(film).some(a=>a.state===s)||s.edition===selected).map(s=>`<a ${seriesVoteLink(s)} aria-current="${selected===s.edition?"page":"false"}">${htmlText(editionName(s))}</a>`).join("")}
-  </nav>`;
+    <a ${routeLink("vote-detail",film)} aria-current="${!current?"page":"false"}">全部</a>
+    ${all.map(s=>`<a ${seriesVoteLink(s)} aria-current="${current&&seriesKey(current)===seriesKey(s)?"page":"false"}">${htmlText(seriesName(s))}</a>`).join("")}
+  </nav>
+  ${parts.length>1?`<nav class="sf-tabs ballot-parts" aria-label="按集数查看投票">${parts.map(p=>`<a ${seriesVoteLink(p)} aria-current="${p===current?"page":"false"}">第 ${episodeNo(p)} 集 <span>${htmlText(episodeTitle(p))}</span></a>`).join("")}</nav>`:""}`;
 }

@@ -16,13 +16,14 @@ function sceneGraph(part,cuts,selected,studio){
   const width=Math.max(...positions.map(p=>p.x))+210,height=rows*166+22;
   return `<div class="graph-scroll" tabindex="0"><div class="graph-bounds" style="width:${width}px;height:${height}px">
     <div class="scene-graph" style="width:${width}px;height:${height}px">
-    <svg width="${width}" height="${height}" aria-hidden="true">${positions.filter(p=>p.parent).map(({x,y,parent:p})=>
-      `<path d="M${p.x+184} ${p.y+68} C${x-22} ${p.y+68} ${x-34} ${y+68} ${x} ${y+68}"/>`).join("")}</svg>
+    <svg width="${width}" height="${height}" aria-hidden="true">${positions.filter(p=>p.parent).map(({x,y,parent:p,n})=>
+      `<path class="${n.proposal?"pitch-line":""}" d="M${p.x+184} ${p.y+68} C${x-22} ${p.y+68} ${x-34} ${y+68} ${x} ${y+68}"/>`).join("")}</svg>
     ${positions.map(({x,y,n},i)=>{
       const cut=cuts.get(n.key),clip=cut?.v.clip;
-      return `<button type="button" class="assembly-node" data-scene="${n.id}" aria-pressed="${selected===n.id}" style="left:${x}px;top:${y}px">
+      return `<button type="button" class="assembly-node${n.proposal?" chapter-pitch":n.contest?" clip-poll":""}" data-scene="${n.id}" aria-pressed="${selected===n.id}" style="left:${x}px;top:${y}px">
         <small>${htmlText(n.label||(!i?"开场":part.nodes.some(s=>s.parentId===n.id)?"剧情":"结尾"))}</small>
-        ${clip?`<img src="${htmlText(clip.poster)}" alt="">`:`<span>${icon("plus")}选择成片</span>`}
+        ${n.contest?'<span class="clip-badge">投票中</span>':""}
+        ${n.proposal?`<span class="pitch-copy">${htmlText(pitchText(studio,n.proposal))}</span>`:clip?`<img src="${htmlText(clip.poster)}" alt="">`:`<span>${icon("plus")}选择成片</span>`}
         <b>${htmlText(n.title||clip?.title||"未命名节点")}</b>
         ${!studio&&sceneReady(cut)?`<i aria-label="分配已确认">${icon("check")}</i>`:""}</button>`;
     }).join("")}
@@ -51,23 +52,37 @@ function wireGraph(host,activate,scale=initialGraphScale(),onScale){
 function renderChapterStudio(host,s){
   const nodes=[];
   function visit(id,parentId,label){
-    const n=s.saved[id];nodes.push({id,key:id,title:n.title,parentId,label});
+    const n=s.saved[id];nodes.push({id,key:id,title:n.title,parentId,label,contest:s.elections[id]?.round?.phase==="voting"});
     for(const o of n.options||[])visit(o.target,id,o.label);
   }
   visit("opening");
+  const published=nodes.slice();
+  for(const [id,{proposal:p}] of Object.entries(s.elections)){
+    if(!p||!s.draft[id]||!published.some(n=>n.id===p.sourceNode)||s.saved[id])continue;
+    nodes.push({id,title:p.title,parentId:p.sourceNode,proposal:p,label:p.crew+" · "+pitchStatus(p)});
+  }
   const others=Object.keys(s.draft).filter(id=>!nodes.some(n=>n.id===id));
-  const cuts=new Map(nodes.map(n=>[n.id,{v:{clip:s.film.assets[s.saved[n.id].asset]}}]));
-  host.innerHTML=`<div class="page studio-page">${detailBar("studio-list","返回叙事列表","叙事详情")}
+  const cuts=new Map(published.map(n=>[n.id,{v:{clip:s.film.assets[s.saved[n.id].asset]}}]));
+  host.innerHTML=`<div class="page studio-page chapter-view">${detailBar("studio-list","返回叙事列表","叙事详情")}
     <div class="sf-head"><h1>${htmlText(s.film.title)}</h1><button id="chapter-preview" class="button primary">预览作品</button></div>
     <div class="crew-toolbar"><button class="button outline" id="active-crew">${icon("people")}选择参演剧组</button></div>
-    <div class="sf-head"><h2>剧情分支</h2>${zoomTools()}</div>
-    ${sceneGraph({nodes},cuts,null,true)}
-    <div class="sf-head"><button class="button outline" id="chapter-idea">提出新走向</button><select class="sf-input" id="idea-source" aria-label="承接节点">${nodes.map(n=>`<option value="${n.id}">接在「${htmlText(n.title)}」之后</option>`).join("")}</select></div>
+    <div class="sf-head"><h2>剧情分支</h2><div class="map-tools">${nodes.length>published.length?'<button class="text-button" id="locate-ideas">定位提案</button>':""}${zoomTools()}</div></div>
+    ${sceneGraph({nodes},cuts,null,s)}
+    <div class="sf-head"><button class="button outline" id="chapter-idea">提出新走向</button><select class="sf-input" id="idea-source" aria-label="承接节点">${published.map(n=>`<option value="${n.id}">接在「${htmlText(n.title)}」之后</option>`).join("")}</select></div>
     <div class="drama-grid">${others.map(id=>{
       const p=s.elections[id]?.proposal;
       return `<a class="draft-link" href="${productionHash(s.film,id)}" data-route><span>${htmlText(s.draft[id].title||"新节点")}<small>${p?htmlText([pitchSource(s,p),p.crew,pitchStatus(p)].join(" · ")):"草稿"}</small></span>${icon("right")}</a>`;
     }).join("")}</div></div>`;
   wireGraph(host,id=>navigate(resolveRoute(productionHash(s.film,id))));
+  const scroller=host.querySelector(".graph-scroll");
+  const start=scroller.querySelector(".assembly-node");
+  const rect=start.getBoundingClientRect();
+  scroller.scrollTop+=rect.top-scroller.getBoundingClientRect().top+(rect.height-scroller.clientHeight)/2;
+  host.querySelector("#locate-ideas")?.addEventListener("click",()=>{
+    const el=host.querySelector(".chapter-pitch");
+    el.scrollIntoView({block:"center",inline:"center"});
+    el.focus({preventScroll:true});
+  });
   host.querySelector("#chapter-preview").onclick=()=>navigate(routes.get(routeHash("preview",s.film)));
   host.querySelector("#active-crew").onclick=()=>showCrewRoles(s);
   host.querySelector("#chapter-idea").onclick=()=>proposalDialog(s,null,host.querySelector("#idea-source").value);

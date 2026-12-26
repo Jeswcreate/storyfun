@@ -53,6 +53,7 @@ function scriptedChapter(root,rows){
   const names=["opening","a","b","c","d"];
   const scenes=rows.map(([asset,title,text,prompt,labels],i)=>{
     const clip=clipForLine(root.film.assets[asset],title,text.split("|"));
+    delete clip.editStyle;
     const node={title,asset:names[i]};
     if(labels){
       node.prompt=prompt;
@@ -106,7 +107,9 @@ function loadChapters(){
   const list=editions.get(ftxId);
   for(const [head,title,intro,rows] of continuations){
     const root=list[head],part=chapterList(root).length;
-    list.push(chapterState(root.film,head,part,{title,intro,scenes:scriptedChapter(root,rows)},ftxCrews[head]));
+    const s=chapterState(root.film,head,part,{title,intro,scenes:scriptedChapter(root,rows)},ftxCrews[head]);
+    seedChapterVotes(s,root);
+    list.push(s);
   }
   for(const r of [...book.requests].reverse())if(r.status==="已上架"&&r.entryId)loadSeriesPublication(r);
 }
@@ -114,8 +117,8 @@ function loadChapters(){
 const dramaIntros={
   "after-last-train":[
     "离截稿只剩一分钟。编辑许遥的两块屏幕，一块是平台公告，一块是读者发来的转账截图。先核对哪个数字，先相信哪一个人，都将改变数万人醒来看到的第一条消息。",
-    "追踪一笔链上转账时，屏幕上的数字每隔几秒就会变动。有人在等待冻结通知，有人只想知道钱什么时候回来。你要决定，哪些进展已经可以对外公布。",
-    "一通追问赔付的电话，把客服拉进了两个截然不同的时间线。对方记得的是钱离开账户的那一分钟，工单上记录的却是平台发布公告的时刻。"],
+    "周恺刚向同事报出第一笔冻结金额，第二份通知又到了。两笔钱加起来正好够交差，可他总觉得那串编号在哪里见过。",
+    "平台失窃的消息传来，陈远接到一通自称来自客服的电话。他等了很久的赔付终于有了下文，条件却是先转两千元。"],
   "ftx-verdict":[
     "宣判当天，周然接到一个两年没联系的朋友打来的电话。当初他们共用一个账户入金，如今只剩一封打不开的邮件。两个人翻找旧回单，也不得不重新谈起当初那句「出了事算我的」。",
     "法庭外，直播倒计时开始了。一名客户愿意讲出自己的经历，却不希望家人从电视上认出他的声音。你将和驻庭记者叶青一起，在每一次切回直播间前决定哪些话可以播出。",
@@ -153,24 +156,32 @@ function seriesBylines(state){
   return [...result.values()];
 }
 
+function episodePoster(p){
+  const opening=p.film.assets[p.saved.opening.asset].poster;
+  return p.film.id===ftxId&&!p.publication&&!p.part?p.film.seriesCover:opening;
+}
+
 function mountDramaInfo(host,state,pause,select){
   const parts=chapterList(state),teams=seriesBylines(state);
   const description=state.publication?.synopsis||dramaIntros[state.film.id]?.[state.head??state.edition]||state.film.teaser;
   host.innerHTML=`<div class="drama-intro">
     <h2>剧集介绍</h2><p>${htmlText(description)}</p>
+    <div class="story-notes">${illustratedNotes(state)}</div>
+    </div><aside class="drama-tools">
     ${parts.length>1?`<div class="chapter-heading"><h2>选集</h2><span>第 ${episodeNo(state)} 集 / 共 ${parts.length} 集</span></div>
       <div class="chapter-strip">${parts.map((p,i)=>`<button type="button" data-part="${i}" aria-pressed="${p===state}">
-        <img src="${htmlText(p.film.assets[p.saved.opening.asset].poster)}" alt="">
+        <img src="${htmlText(episodePoster(p))}" alt="">
         <span><small>第 ${i+1} 集</small><b>${htmlText(episodeTitle(p))}</b>
         <small>${p===state?"正在观看":p.progress.started?htmlText(playbackLabel(p)):"未观看"}</small></span></button>`).join("")}</div>`:""}
-    </div><div class="drama-cast"><h2>参与剧组</h2>
-    ${teams.map((c,i)=>`<button data-team-info="${i}" type="button"><span class="team-stamp">${htmlText(c.name.slice(0,1))}</span><b>${htmlText(c.name)}</b>${icon("right")}</button>`).join("")}</div>`;
+    <div class="drama-cast"><h2>参与剧组</h2>
+    ${teams.map((c,i)=>`<button data-team-info="${i}" type="button"><span class="crew-faces">${[...new Set([...c.people.values()].map(person=>person[0]))].slice(0,3).map(crewPortrait).join("")}</span><b>${htmlText(c.name)}</b>${icon("right")}</button>`).join("")}</div>
+    </aside>`;
   for(const button of host.querySelectorAll("[data-part]"))button.onclick=()=>select(parts[button.dataset.part]);
   for(const button of host.querySelectorAll("[data-team-info]"))button.onclick=()=>{
     pause();
     const c=teams[button.dataset.teamInfo];
     openSheet(c.name,`<div class="sf-stack"><h3>剧组分工</h3>
-      ${detailRows([...c.people.values()].map(([name,job])=>[job,name]))}
+      ${castGrid(c)}
       <details><summary>参与制作</summary><p>${[...c.work].map(htmlText).join("、")}</p></details></div>`);
   };
 }

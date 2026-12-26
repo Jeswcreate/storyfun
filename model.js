@@ -107,7 +107,7 @@ function seriesRecordName(id,name){
 }
 function editionName(state){
   const title=seriesName(state);
-  return state.compiled?title+" · 第 "+episodeNo(state)+" 集":title;
+  return state.compiled||state.film.id===ftxId?title+" · 第 "+episodeNo(state)+" 集":title;
 }
 function selectEdition(film,index){
   const state=editions.get(film.id)[index];
@@ -122,7 +122,7 @@ function editionPicker(state){
   const titles=publicSeries(film);
   const parts=chapterList(state);
   const tabs=titles.length>1 ? `<div class="sf-tabs" aria-label="选择剧集">${titles.map(item=>`<button data-edition="${item.edition}" aria-pressed="${seriesKey(item)===seriesKey(state)}">${htmlText(seriesName(item))}</button>`).join("")}</div>` : `<b>${htmlText(seriesName(state))}</b>`;
-  const chapters=parts.length>1?`<div class="sf-tabs" aria-label="选择集数">${parts.map(p=>`<button data-edition="${p.edition}" aria-pressed="${edition===p.edition}">第 ${episodeNo(p)} 集 · ${htmlText(episodeTitle(p))}</button>`).join("")}</div>`:"";
+  const chapters=parts.length>1?`<div class="sf-tabs studio-parts" aria-label="选择集数">${parts.map(p=>`<button data-edition="${p.edition}" aria-pressed="${edition===p.edition}">第 ${episodeNo(p)} 集 <span>${htmlText(episodeTitle(p))}</span></button>`).join("")}</div>`:"";
   return `${topicRules(film)}<section class="sf-editions">${tabs}${chapters}<p>${htmlText(state.chapterIntro||film.teaser)}</p>${ftxWork(state)}</section>`;
 }
 function mountEdition(state){
@@ -130,9 +130,14 @@ function mountEdition(state){
   if(!el)return;
   el.insertAdjacentHTML("beforebegin",editionPicker(state));
   const addPitch=main.querySelector("#add-pitch");
-  if(addPitch)addPitch.onclick=()=>proposalDialog(state,null,ftxCases[state.edition].sourceNode);
+  if(addPitch)addPitch.onclick=()=>proposalDialog(state,null,episodeCase(state).sourceNode);
   main.querySelectorAll("[data-edition]").forEach(b=>b.onclick=()=>{
     selectEdition(state.film,Number(b.dataset.edition));
+    if(state.film.id===ftxId){
+      const hash=studioChapterPath(filmStates.get(ftxId));
+      history.replaceState(history.state,"",hash);
+      activePage=resolveRoute(hash);
+    }
     const y=scrollY;
     renderPage(activePage,false);
     window.scrollTo(0,y);

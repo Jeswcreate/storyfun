@@ -133,11 +133,6 @@ a.ftx-try,.ftx-work a.text-button {color:var(--accent)}
 .ftx-work .ftx-guest summary {cursor:pointer}
 .ftx-work .ftx-guest summary:hover {color:var(--accent)}
 @media(min-width:900px){
-  .sf-editions .ftx-work {grid-template-columns:1fr auto;align-items:center;column-gap:24px}
-  .sf-editions .ftx-work>div:first-child {justify-content:start;gap:24px}
-  .sf-editions .ftx-work>div:first-child a {margin-left:0}
-  .sf-editions .ftx-work>div:not(:first-child,.pitch-branch) {grid-row:1;grid-column:2}
-  .sf-editions .ftx-work .pitch-branch,.ftx-work .pitch-list,.ftx-work .ftx-guest {grid-column:1/-1}
   .ftx-lineup a {min-width:0}
 }
 @media(max-width:620px){
@@ -164,4 +159,57 @@ a.ftx-try,.ftx-work a.text-button {color:var(--accent)}
   .ftx-series img {width:76px}
   .ftx-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .ftx-mode {gap:10px;font-size:12px}
+}
+.ftx-work {grid-template-columns:minmax(0,1fr);min-width:0;overflow-wrap:anywhere}
+.ftx-work .work-caption b {color:var(--accent)}
+.ftx-work .contest-line {border-top:1px solid #303336;margin-top:6px}
+.ftx-work .contest-line .work-node {min-width:0;white-space:normal;text-align:left}
+.ftx-work .ftx-guest {min-width:0;overflow-wrap:anywhere}
+.sf-editions:has(.ftx-work) {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.ballot-parts,.studio-parts {padding-block:2px}
+.sf-tabs.ballot-parts a,.sf-tabs.studio-parts button {gap:8px;font-size:14px;background:#222527;color:var(--secondary)}
+.sf-tabs.ballot-parts a[aria-current=page],.sf-tabs.studio-parts button[aria-pressed=true] {color:var(--accent);background:#2c3521}
+.sf-tabs.ballot-parts a span {font-size:13px}
+.ftx-series div {min-width:0;overflow-wrap:anywhere}
+.ftx-series b {line-height:1.5}
+.sf-voting .ftx-series {margin-bottom:6px}
+.sf-voting .ftx-series img {width:96px}
+#ballot-body .sf-voting {scroll-margin-top:12px}
+.studio-page .scene-graph .pitch-line {stroke:#eeb853;stroke-dasharray:6 5}
+.assembly-node.chapter-pitch {background:#28241b;border:1px dashed #d9b45c;color:#fee5ad}
+.assembly-node.chapter-pitch small {color:#edc26e}
+.assembly-node .pitch-copy {color:#d0c4aa;white-space:normal;overflow:hidden;font-size:13px;background:transparent;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-height:1.6;max-height:63px;align-self:center}
+.assembly-node .clip-badge {font-size:12px;color:var(--accent);background:#202325;position:absolute;right:8px;top:6px;padding-left:5px}
+.scene-graph .clip-poll small {padding-right:50px}
+.map-tools {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.map-tools #locate-ideas {color:#edc26e;min-height:44px}
+.chapter-view .sf-head {flex-wrap:wrap}
+.chapter-view #idea-source {max-width:100%}
+@media(max-width:780px){
+  .sf-tabs.ballot-parts,.sf-tabs.studio-parts {display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));width:100%}
+  .sf-tabs.ballot-parts a,.sf-tabs.studio-parts button {min-width:0;padding:8px 4px;flex-direction:column;gap:4px;text-align:center;font-size:13px;overflow-wrap:anywhere;white-space:normal}
+  .sf-tabs.ballot-parts a span,.sf-tabs.studio-parts button span {font-size:12px}
+  .ftx-work .work-caption b {flex-basis:100%;padding-top:5px;line-height:1.6}
+  .ftx-work .ftx-guest summary {font-size:12px}
+  .sf-voting .ftx-series img {width:72px}
+  .sf-voting .ftx-series b {font-size:16px}
+  .chapter-view .map-tools {gap:8px}
+  .chapter-view .sf-head {gap:8px}
+  .chapter-view .sf-head h2 {font-size:18px}
+}
+.ballot-toolbar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ballot-types {display:flex;gap:18px;flex-wrap:wrap}
+.ballot-types button {font-size:14px;min-height:44px;padding:0 0 5px;border:0;background:none;color:var(--secondary);border-bottom:2px solid transparent}
+.ballot-types button[aria-pressed=true] {color:var(--accent);border-bottom-color:currentColor;font-weight:700}
+#ballot-body .ballot-toolbar .poll-rules {margin:0;max-width:100%}
+#ballot-body .ballot-toolbar .poll-rules[open] {flex-basis:100%}
+#ballot-body .ftx-agenda {gap:10px}
+#ballot-body .ftx-agenda .sf-head {margin-bottom:0}
+.ftx-agenda .sf-voting .sf-head h3 {overflow-wrap:anywhere;min-width:0}
+.sf-voting [data-proposal-id] {scroll-margin-top:12px}
+@media(max-width:620px){
+  .ballot-types {gap:12px}
+  .ballot-types button {font-size:13px}
+  #ballot-body .ballot-toolbar {row-gap:0}
+  #ballot-body .ballot-toolbar summary {font-size:12px}
 }

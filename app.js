@@ -105,7 +105,16 @@ function storySectionLink(film, section) {
   return `href="${routeHash("watch-detail", film)}/${section}" data-route`;
 }
 
+function studioChapterPath(state){
+  return "#studio/"+ftxId+"/episode/"+(state.edition+1);
+}
+
 function resolveRoute(hash) {
+  const chapter=/^#studio\/ftx-verdict\/episode\/(\d+)$/.exec(hash);
+  if(chapter){
+    const s=editions.get(ftxId)[+chapter[1]-1];
+    if(s)return {...routes.get("#studio/"+ftxId),hash,studioEdition:s.edition};
+  }
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
   if (routes.has(hash)) return routes.get(hash);
   const draft=/^#studio\/crews\/([a-z0-9-]+)\/series\/([a-z0-9-]+)$/.exec(hash);
@@ -213,6 +222,7 @@ function renderPage(page, focus = true, initialNode) {
   viewCleanup?.();
   viewCleanup = undefined;
   const { view, film } = page;
+  if(page.studioEdition!=null&&filmStates.get(film.id).edition!==page.studioEdition)selectEdition(film,page.studioEdition);
   if(page.vote||film||view.startsWith("crew-"))for(const list of editions.values())for(const item of list)closeExpiredRounds(item);
   const state = film && (view === "player" || view === "watch-detail"
     ? editions.get(film.id)?.[page.edition] ?? latestEpisode(film)

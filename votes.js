@@ -198,8 +198,8 @@ function proposalCards(group,connected){
   const deadline=p=>new Date(p.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+
     " 截止"+(connected?(p.snapshot?" · 我的票权 "+tokenNumber(p.snapshot):" · 本轮无票权"):"");
   return `<div>
-      <div class="sf-head"><h3>「${htmlText(pitchSource(state,r))}」之后</h3><span class="sf-mark">${group.length} 条剧情提案</span></div>
-      <p class="pitch-premise">${htmlText(ftxCases[state.edition]?.premise||state.chapterIntro||state.film.teaser)}</p>
+      <div class="sf-head"><h3>承接节点 · ${htmlText(pitchSource(state,r))}</h3><span class="sf-mark">${group.length} 条剧情提案</span></div>
+      <p class="pitch-premise">${htmlText(episodeCase(state)?.premise||state.chapterIntro||state.film.teaser)}</p>
       <p>每条提案独立表决，可同时支持多条，截止后揭票。</p>
       ${common?`<p>${deadline(r)}</p>`:""}
     </div>
@@ -234,26 +234,33 @@ function votingBlocks(items){
   });
   return blocks;
 }
-function renderVoteStory(host,state){
+function renderVoteStory(host,state,kind="all"){
   const film=state.film,selected=activePage.voteEdition,connected=walletIsConnected();
-  const items=activeRounds(film).filter(x=>selected==null||x.state.edition===selected);
+  const rounds=activeRounds(film).filter(x=>selected==null||x.state.edition===selected);
+  const ideas=rounds.filter(x=>x.idea).length;
+  const both=film.id===ftxId&&ideas&&rounds.length>ideas;
+  if(!both)kind="all";
+  const items=rounds.filter(x=>kind==="all"||x.idea===(kind==="ideas"));
   const ftx=film.id===ftxId;
   const blocks=votingBlocks(items),ballotClips=[];
-  host.innerHTML=`<div class="sf-stack">
+  const types=both?`<nav class="ballot-types" aria-label="投票类型">
+    ${[["all","全部"],["ideas","剧情提案 "+ideas],["films","成片投票 "+(rounds.length-ideas)]].map(([k,label])=>
+      `<button data-kind="${k}" type="button" aria-pressed="${kind===k}">${label}</button>`).join("")}</nav>`:"";
+  host.innerHTML=`<div class="sf-stack${ftx?" ftx-agenda":""}">
     <div class="sf-head"><a href="#vote" data-route class="text-button">${icon("left")}返回投票列表</a><a class="text-button" ${historyLink(film)}>历史结果 ${icon("right")}</a></div>
     <div class="sf-head"><h2>${htmlText(film.title)}</h2>${!isPresale(film)?`<button class="button outline" id="ve">${connected?"管理 ve 锁仓":"连接钱包"}</button>`:""}</div>
-    ${ftx?`<div class="sf-head"><a class="text-button" id="vote-to-studio" ${routeLink("studio-detail",film)}>故事中心 · 查看剧组 ${icon("right")}</a>
+    ${ftx?`<div class="sf-head"><a class="text-button" id="vote-to-studio" ${selected==null?routeLink("studio-detail",film):`href="${studioChapterPath(editions.get(film.id)[selected])}" data-route`}>故事中心 · 查看剧组 ${icon("right")}</a>
       ${ftxTry(film,"vote-detail",activePage.hash)}</div>${voteSeriesTabs(film,selected)}`:""}
-    ${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}
-    ${blocks.map(({id,state:s,r,idea,index:i,group},position)=>{
-      const heading=ftx&&blocks[position-1]?.state!==s?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${htmlText(editionName(s))}</b><small>${htmlText(seriesCrew(s))}${s.film.perspective?" · "+htmlText(s.film.perspective)+"视角":""}</small></div></div>`:"";
+    <div class="ballot-toolbar">${types}${items.length?`<details class="poll-rules"><summary>投票规则</summary><p>每周投票 48 小时，按开票时的 ve 票权计票，截止后揭票。正片保护 14 天，最后 48 小时选片，到期才替换。</p></details>`:"<p>暂无投票</p>"}</div>
+    ${blocks.map(({id,state:s,r,idea,index:i,group})=>{
+      const heading=ftx?`<div class="ftx-series"><img src="${s.film.seriesCover}" alt=""><div><b>${htmlText(editionName(s))}</b><small>${htmlText(episodeTitle(s))} · ${htmlText(seriesCrew(s))}</small></div></div>`:"";
       if(group)return `<section class="sf-voting sf-stack pitch-section">${heading}${proposalCards(group,connected)}</section>`;
       const picked=connected?r.votes[demoWallet.address]:undefined;
       const candidates=branchEntries(r,true);
       const contest=ftx&&!idea;
       const crews=contest?new Set(candidates.map(([k])=>s.production[id]?.versions[k]?.sheet?.crewId).filter(Boolean)):null;
-      return `<section class="sf-voting sf-stack" data-ballot="${i}">${heading}<div class="sf-head"><h3>${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":ftx?"成片投票":"节点选片"} · 第 ${r.number} 轮</span></div>
-        <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${heading?"":htmlText(editionName(s))+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
+      return `<section class="sf-voting sf-stack" data-ballot="${i}">${heading}<div class="sf-head"><h3>${contest?"节点 · ":""}${htmlText(idea?r.title:s.draft[id].title)}</h3><span class="sf-mark">${idea?"剧情提案":ftx?"成片投票":"节点选片"} · 第 ${r.number} 轮</span></div>
+        <p>${idea&&r.crew?htmlText(r.crew)+" 提案 · ":""}${ftx?"":htmlText(editionName(s))+" · "}${new Date(r.started+48*3600000).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 截止 · ${connected?(r.snapshot?"我的票权 "+tokenNumber(r.snapshot):"本轮无票权"):"截止后揭票"}</p>
         ${r.outline||r.focus?`<p class="vote-outline">${htmlText(r.outline||r.focus)}</p>`:""}
         ${crews?.size?`<b class="ftx-count">${crews.size} 个剧组参选</b>`:""}
         <div class="${idea?"":contest?"sf-grid ftx-contest":"sf-grid"}">${candidates.map(([k,entry])=>{
@@ -268,7 +275,10 @@ function renderVoteStory(host,state){
         <button class="text-button" data-finish="${i}">演示截止${idea?"":"与保护期到期"} ${icon("right")}</button>
       </section>`;
     }).join("")}</div>`;
-  if(ftx&&selected!=null)host.querySelector("#vote-to-studio").onclick=()=>selectEdition(film,selected);
+  host.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
+    renderVoteStory(host,state,b.dataset.kind);
+    host.querySelector('[data-kind="'+b.dataset.kind+'"]').focus({preventScroll:true});
+  });
   // Captions belong to the chosen edit. Previewing a ballot does not count as a watch.
   bindClipPlayers(host,ballotClips);
   if(host.querySelector("#ve"))host.querySelector("#ve").onclick=()=>connected?lockDialog(film):showWalletConnect();
@@ -279,7 +289,7 @@ function renderVoteStory(host,state){
     if(!r.snapshot)return lockDialog(film);
     if(castBranchVote(s,id,+b.dataset.item,demoWallet.address,idea)){
       const card=b.closest("[data-ballot]"),top=card.getBoundingClientRect().top;
-      renderVoteStory(host,state);
+      renderVoteStory(host,state,kind);
       const nextCard=host.querySelector(`[data-ballot="${b.dataset.poll}"]`);
       window.scrollBy(0,nextCard.getBoundingClientRect().top-top);
       notify("已记录 "+tokenNumber(r.snapshot)+" 票，截止后公开结果");
@@ -290,7 +300,8 @@ function renderVoteStory(host,state){
     const notice=idea?`<strong>${htmlText(r.title)}${r.crew?" · "+htmlText(r.crew):""}</strong>
       <p>只揭晓这条提案。有有效支持票即可进入制作，零票暂缓。其他提案继续独立投票。</p>`:
       "<p>按已有票权揭票。最高票当选，平票或零票暂缓。结果保留在当前浏览器。</p>";
-    openSheet("演示本轮截止",`<div class="sf-stack">${notice}<button class="button primary" id="finish-round">揭票并查看历史</button></div>`);
+    const anchor=idea?pitchSource(s,r):s.saved[id]?.title;
+    openSheet("演示本轮截止",`<div class="sf-stack"><p>${htmlText(editionName(s))}${anchor?" · "+htmlText(anchor):""}</p>${notice}<button class="button primary" id="finish-round">揭票并查看历史</button></div>`);
     sheet.querySelector("#finish-round").onclick=()=>{
       closeBallot(s,id,idea);navigate(resolveRoute("#vote/history/"+film.id));
     };
