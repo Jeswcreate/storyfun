@@ -42,12 +42,62 @@ const crewHistory={
   ticket:{id:"ticket",name:"乙剧组",createdBy:"alex",members:{alex:["lead","manager"],self:["script"],david:["video"],bob:["video"],lily:["review"]},
     names:{alex:"Alex",self:"Alice",david:"David",bob:"Bob",lily:"Lily"}}
 };
-function crewReceipt(state,id){
-  if(state.film.id===trainId&&state.edition===1&&id==="train-choice"){
-    return {group:crewHistory.ticket,own:2400,total:12000,percent:20,rows:exampleShares};
+// Fixed sample allocations, not a platform payout schedule. Key by series head and
+// episode, since inserting a user's own series can change the edition array index.
+// Each row contains the allocation date, source, status and the clip's share in USD.
+const clipAllocations={
+  "fog-harbor":{
+    "0/2/opening":[["12-22","creation","settled",1920],["12-26","fees","pending",452]],
+    "0/2/b":[["12-20","fees","settled",728]],
+    "0/3/a":[["12-25","creation","pending",1480]],
+    "0/3/d":[["12-24","fees","settled",876]]
+  },
+  "sunday-lost-and-found":{
+    "0/2/opening":[["12-26","creation","settled",2240]],
+    "0/2/c":[["12-25","fees","pending",644]],
+    "0/3/b":[["12-23","creation","pending",1680],["12-21","fees","settled",960]],
+    "0/3/d":[["12-24","fees","pending",380]]
+  },
+  "ftx-verdict":{
+    "0/2/opening":[["12-23","creation","settled",3200]],
+    "0/3/a":[["12-26","fees","pending",1250]],
+    "1/2/b":[["12-25","creation","pending",2100]],
+    "1/2/d":[["12-22","fees","settled",840]],
+    "2/2/opening":[["12-26","fees","pending",1350]],
+    "2/2/c":[["12-24","fees","settled",900]]
   }
-  const own=!state.edition&&demoNodeIncome[state.film.id]?.[id];
-  return own?{group:crewHistory.light,own,percent:25}:null;
+};
+const incomeSources={creation:"预售创作费",fees:"交易手续费分成"};
+const incomeStates={settled:"已结算",pending:"待结算"};
+function receiptForClip(group,rows,role,percent,entries,version){
+  const lines=entries.map(([date,source,status,total,personal])=>({
+    date,source,status,total,amount:personal??roundTo(total*percent/100)
+  }));
+  const settled=lines.filter(l=>l.status==="settled");
+  const sum=items=>roundTo(items.reduce((n,item)=>n+item.amount,0));
+  return {group,rows,role,percent,version,lines,
+    own:sum(settled),pending:sum(lines.filter(l=>l.status==="pending")),
+    total:settled.length&&settled.every(l=>l.total!=null)?settled.reduce((n,l)=>n+l.total,0):null};
+}
+function crewReceipt(state,id){
+  if(state.publication||isPresale(state.film))return null;
+  if(state.film.id===trainId&&state.edition===1&&id==="train-choice"){
+    return receiptForClip(crewHistory.ticket,exampleShares,"编剧 · Alice",20,[
+      ["12-18","fees","settled",12000],["12-26","fees","pending",980]
+    ]);
+  }
+  // Older examples only recorded a personal payment. Never backfill the gross amount.
+  const old=!state.edition&&demoNodeIncome[state.film.id]?.[id];
+  if(old)return receiptForClip(crewHistory.light,null,"镜头制作",25,[[old.date,old.source,"settled",null,old.amount]]);
+  const head=state.head??state.edition;
+  const entries=clipAllocations[state.film.id]?.[[head,episodeNo(state),id].join("/")];
+  if(!entries)return null;
+  // Use the credited original clip even after a later ballot or roster change.
+  const group=sampleDirector(state.film,head);
+  const version=state.production[id]?.versions?.find(v=>v.initialScene&&v.sheet?.crewId===group?.id);
+  const share=version?.sheet.rows.find(([name])=>name===accountName("self"));
+  if(!share||!group.members.self)return null;
+  return receiptForClip(group,version.sheet.rows,share[1],share[2],entries,version);
 }
 function crewForVersion(state,v){
   return v.sheet?.crewId||v.crewId||state.team.data.groups[v.owner]?.id;
@@ -101,7 +151,7 @@ function collectCrews(){
 }
 
 function crewTotals(nodes){
-  const receipts=nodes.map(n=>n.receipt).filter(Boolean);
+  const receipts=nodes.map(n=>n.receipt).filter(r=>r?.own);
   const own=receipts.length?receipts.reduce((sum,row)=>sum+row.own,0):null;
   const total=receipts.length&&receipts.every(row=>row.total!=null)?receipts.reduce((sum,row)=>sum+row.total,0):null;
   return {own,total};
@@ -135,7 +185,7 @@ function crewCard(entry){
       <div class="hub-line"><div class="hub-faces">${people.slice(0,5).map(memberAvatar).join("")}<span>${people.length} 人</span></div>
         <span>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</span></div>
       <p>${stories?stories+" 个叙事":"尚未参与制作"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
-      <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
+      <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的已结算<b>${crewAmount(own)}</b></div></div>
     </div></a>`;
 }
 
@@ -377,16 +427,20 @@ function crewNode(part,row,workIndex){
   const node=state.saved[id]||state.draft[id];
   const title=(access?state.draft[id]?.title:state.saved[id]?.title)||(access?"未命名节点":"未发布节点");
   const poster=state.film.assets[state.saved[id]?.asset]?.poster||state.film.seriesCover||state.film.cover;
-  const status=receipt?"已结算":versions.length?branchVersionStatus(state.elections[id]||{},versions.at(-1).index).label:
+  const paymentStatus=receipt?.pending?(receipt.own?"部分已结算":"待结算"):"已结算";
+  const status=receipt?paymentStatus:versions.length?branchVersionStatus(state.elections[id]||{},versions.at(-1).index).label:
     proposal?"提案"+pitchStatus(proposal):"制作中";
-  const mine=receipt?money(receipt.own):"待统计";
+  const mine=receipt?money(receipt.own||receipt.pending):"待统计";
   return `<details class="hub-node" data-crew-node="${id}">
     <summary><img src="${htmlText(poster)}" alt=""><span><b>${htmlText(title)}</b><small>${status}${versions.length?" · "+versions.length+" 个版本":""}</small></span>
-    <span class="hub-pay"><small>我的收益</small><b>${mine}</b></span>${icon("right")}</summary>
+    <span class="hub-pay"><small>${receipt?.pending&&!receipt.own?"我的待结算":"我的收益"}</small><b>${mine}</b></span>${icon("right")}</summary>
     <div class="hub-node-body">
-      ${detailRows([["作品总收益",crewAmount(receipt?.total)],["我的已结算收益",mine],...(receipt?[["我的分配比例",receipt.percent+"%"]]:[])])}
-      ${receipt?.rows?`<details><summary>查看本片分配表</summary>${splitDisplay(receipt.rows,receipt.total)}</details>`:""}
+      ${receipt?`${detailRows([["作品已结算",crewAmount(receipt.total)],["我的已结算",money(receipt.own)],["我的分配比例",receipt.percent+"%"]])}
+        ${detailRows(receipt.lines.map(l=>[l.date+" · "+incomeSources[l.source]+" · "+incomeStates[l.status],money(l.amount)]))}
+        ${receipt.rows?`<details><summary>查看本片分配表</summary>${splitDisplay(receipt.rows,receipt.total)}</details>`:""}`:
+        detailRows([["作品总收益","待统计"],["我的收益","待统计"]])}
       ${versions.map(({v,index})=>{
+        if(v===receipt?.version)return "";
         const status=branchVersionStatus(state.elections[id]||{},index);
         const personal=v.sheet?.rows.find(([name])=>name===accountName(crewActor));
         return `<div class="hub-version"><b>${branchVersionLabel(index)} · ${status.label}</b>
@@ -401,9 +455,9 @@ function crewWork(part,i){
   const {state}=part,{film}=state,access=projectEditAccess(film);
   const nodes=[...part.nodes.values()],totals=crewTotals(nodes);
   return `<article class="hub-work">
-    <div class="hub-story"><img src="${htmlText(film.cover)}" alt=""><div><h3>${htmlText(editionName(state))}</h3><p>${htmlText(film.title)} · 第 ${episodeNo(state)} 集 · ${nodes.length} 个节点</p></div>
+    <div class="hub-story"><img src="${htmlText(film.cover)}" alt=""><div><h3>${htmlText(seriesName(state))}</h3><p>${htmlText(film.title)} · 第 ${episodeNo(state)} 集 · ${nodes.length} 个节点</p></div>
       <button class="text-button" data-work="${i}">${access.canEdit?"进入叙事":"查看门槛"}${icon("right")}</button></div>
-    <div class="hub-summary"><span>作品总收益 <b>${crewAmount(totals.total)}</b></span><span>我的收益 <b>${crewAmount(totals.own)}</b></span></div>
+    <div class="hub-summary"><span>作品总收益 <b>${crewAmount(totals.total)}</b></span><span>我的已结算 <b>${crewAmount(totals.own)}</b></span></div>
     ${nodes.map(row=>crewNode(part,row,i)).join("")||'<p class="sf-note">暂未参与节点制作</p>'}
   </article>`;
 }
@@ -415,7 +469,7 @@ function renderCrewDetail(host,entry){
     <section class="hub-hero">${crewArt(entry)}
       <div><span class="hub-label">${created?"我创建的":"我加入的"}</span><h1>${htmlText(group.name)}</h1>
       <p>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</p></div>
-      <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
+      <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的已结算<b>${crewAmount(own)}</b></div></div>
     </section>
     <div class="hub-tools">
       ${crewOwner(group)?`<button class="button outline" id="invite-members">${icon("people")}邀请成员</button>

@@ -263,10 +263,10 @@ function renderProjectEarnings(film, state, { balance, canEdit }) {
         <span>我的节点 · ${nodes.length} ${icon("right")}</span>
         <span>累计收入 <strong>${total?money(total):"正在统计"}</strong></span>
       </summary>
-      <dl>${nodes.map(({ id, edition, title, income, isDraft, plays }) => `
+      <dl>${nodes.map(({ id, edition, title, income, receipt, isDraft, plays }) => `
         <div>
           <dt>${canEdit?workNodeButton(film,edition,id,title):htmlText(title)}${isDraft ? '<span class="project-node-draft">草稿</span>' : ""}</dt>
-          <dd>${income?money(income):"正在统计"}${plays.length ? "<small>新增播放待结算</small>" : ""}</dd>
+          <dd>${income?money(income):receipt?.pending?"":"正在统计"}${receipt?.pending?`<small>待结算 ${money(receipt.pending)}</small>`:plays.length?"<small>新增播放待结算</small>":""}</dd>
         </div>`).join("")}</dl>
     </details>`;
 }

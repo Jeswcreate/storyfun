@@ -13,9 +13,15 @@ function applyDemoPurchase(order) {
 }
 
 const demoNodeIncome = {
-  "after-last-train": {opening:360,c:246},
-  "fog-harbor":{opening:184,b:326},
-  "sunday-lost-and-found":{choice:128,a:72}
+  "after-last-train": {
+    opening:{amount:360,source:"creation",date:"12-16"},c:{amount:246,source:"fees",date:"12-19"}
+  },
+  "fog-harbor":{
+    opening:{amount:184,source:"fees",date:"12-15"},b:{amount:326,source:"creation",date:"12-17"}
+  },
+  "sunday-lost-and-found":{
+    choice:{amount:128,source:"creation",date:"12-14"},a:{amount:72,source:"fees",date:"12-13"}
+  }
 };
 const usdFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 let walletConnected = readLocal(walletSessionKey, ftxSession) === true;
@@ -49,7 +55,7 @@ function walletStoryNodes(filmId, state) {
     const roles = new Set();
     if (node.creator === demoWallet.address || (!node.creator && node.parent === "a")) roles.add("节点创建");
     const receipt=crewReceipt(state,id);
-    if(receipt)roles.add(state.edition===1?"编剧":"镜头制作");
+    if(receipt)roles.add(receipt.role);
     if (node.writer === "self" || data?.writer === "self") roles.add("编剧");
     if (Object.values(data?.sources ?? {}).includes("self")) roles.add("素材编辑");
     function collect(credits) {
@@ -69,29 +75,109 @@ function walletStoryNodes(filmId, state) {
   });
 }
 
+function incomeLinks(state,row,group){
+  const {film}=state;
+  return `<div class="node-actions">
+    ${projectEditAccess(film).canEdit?workNodeButton(film,state.edition,row.id,"查看分支详情"):""}
+    ${group&&(book.crewProfiles?.[group.id]||group).members[crewActor]?`<a class="text-button" data-route href="#studio/crews/${group.id}">查看所属剧组 ${icon("right")}</a>`:""}
+    <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属叙事 ${icon("right")}</a></div>`;
+}
+
+function incomeCard({state,row,line}){
+  const {film}=state;
+  const {group,role,percent,rows,version}=row.receipt;
+  const {date,source,status,total,amount}=line;
+  const image=film.assets[version?.asset||film.story?.[row.id]?.asset]?.poster||film.seriesCover||film.cover;
+  const paid=status==="settled";
+  const historical=group.id==="ticket" && paid;
+  return `<details class="sf-box wallet-order earning" data-crew-id="${group.id}" data-income-source="${source}" data-income-status="${status}" data-amount="${amount}">
+    <summary>
+      <img src="${htmlText(image)}" loading="lazy" width="64" height="48" alt="">
+      <span class="order-name"><b>${htmlText(seriesName(state))} · 第 ${episodeNo(state)} 集</b>
+        <span>${htmlText(row.title)}</span>
+        <small>${htmlText(group.name)} · ${incomeSources[source]}</small>
+      </span>
+      <span class="order-status">${incomeStates[status]}</span>
+      <strong>${money(amount)}</strong>${icon("right")}
+    </summary>
+    <div class="order-info">
+      ${detailRows([["所属叙事",film.title],["分账日期","2026-"+date],["我的岗位",role],
+        ["本片分账金额",crewAmount(total)],["我的分配比例",percent+"%"],
+        [paid?"已结算金额":"待结算金额",money(amount)],
+        historical&&["收款凭证","LAST · 001 · Alice"]].filter(Boolean))}
+      ${rows?`<details class="income-sheet"><summary>查看本片分配表</summary>${splitDisplay(rows,total)}</details>`:""}
+      ${incomeLinks(state,row,group)}
+    </div>
+  </details>`;
+}
+
+function unpricedNode(state,row){
+  const version=state.production[row.id]?.versions.findLast(item=>item.sheet?.rows.some(([name])=>name===accountName("self")));
+  const draft=state.draft[row.id];
+  const key=crewForVersion(state,version||{})||draft.crewId||draft.writerCrewId;
+  const group=state.team.data.groups.find(g=>g.id===key);
+  const pct=version?.sheet.rows.find(r=>r[0]===accountName("self"))?.[2];
+  return `<details class="sf-box">
+    <summary>${htmlText(seriesName(state))} · 第 ${episodeNo(state)} 集 · ${htmlText(row.title)} · ${row.isDraft?"草稿":"正在统计"}</summary>
+    <p>${htmlText(state.film.title)} · ${htmlText(group?.name||version?.sheet.name||"剧组待确认")}</p>
+    ${detailRows([["我的岗位",row.roles.join("、")],["本片比例",pct!==undefined?pct+"%":"待确认"]])}
+    ${version?splitDisplay(version.sheet.rows):""}
+    ${incomeLinks(state,row,group)}
+  </details>`;
+}
+
 function renderWalletStoryNodes(){
-  const rows=[...editions.values()].flat().flatMap(state=>walletStoryNodes(state.film.id,state).map(row=>{
-    const {film}=state;
-    const v=state.production[row.id]?.versions.findLast(item=>item.sheet?.rows.some(([name])=>name===accountName("self")));
-    const sample=row.receipt?.group.id==="ticket";
-    const draft=state.draft[row.id];
-    const key=row.receipt?.group.id||crewForVersion(state,v||{})||draft.crewId||draft.writerCrewId;
-    const assigned=state.team.data.groups.find(g=>g.id===key);
-    const pct=v?.sheet.rows.find(r=>r[0]===accountName("self"))?.[2];
-    return `<details class="sf-box">
-      <summary>${htmlText(row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
-      <p>${htmlText(film.title)} · ${htmlText(seriesName(state))} · 第 ${episodeNo(state)} 集 · ${htmlText(assigned?.name||v?.sheet.name||"剧组待确认")}</p>
-      ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",row.receipt?row.receipt.percent+"%":pct!==undefined?pct+"%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
-      ${sample?`<p>历史结算示例 · 沿用原始凭证</p>
-        ${detailRows([["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
-        ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}
-      <div class="node-actions">
-      ${projectEditAccess(film).canEdit?workNodeButton(film,state.edition,row.id,"查看分支详情"):""}
-      ${assigned?.members[crewActor]?`<a class="text-button" data-route href="#studio/crews/${assigned.id}">查看所属剧组 ${icon("right")}</a>`:""}
-      <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属叙事 ${icon("right")}</a></div>
-    </details>`;
-  }));
-  return `<div class="sf-stack"><p>以下为我参与的作品，展开可查看分配比例与支付记录。</p>${rows.join("")||"暂无参与的节点"}</div>`;
+  const records=[],other=[],groups=new Map();
+  for(const list of editions.values())for(const state of list){
+    for(const row of walletStoryNodes(state.film.id,state)){
+      if(!row.receipt){other.push(unpricedNode(state,row));continue;}
+      const {group,lines}=row.receipt;
+      groups.set(group.id,group.name);
+      for(const line of lines)records.push({state,row,line});
+    }
+  }
+  records.sort((a,b)=>b.line.date.localeCompare(a.line.date));
+  const select=(name,label,items)=>`<select name="${name}" aria-label="按${label}筛选">
+    <option value="">全部${label}</option>${items.map(([value,text])=>`<option value="${value}">${htmlText(text)}</option>`).join("")}
+  </select>`;
+  return `<div class="earnings sf-stack">
+    <div class="income-totals" aria-live="polite"></div>
+    <div class="income-filters">
+      ${select("incomeSource","来源",Object.entries(incomeSources))}
+      ${select("crewId","剧组",[...groups])}
+      ${select("incomeStatus","状态",Object.entries(incomeStates))}
+    </div>
+    <p class="income-empty" role="status" hidden>暂无符合条件的分账记录</p>
+    ${records.map(incomeCard).join("")}
+  </div>
+  ${other.length?`<details class="unpriced"><summary>其他参与节点 · ${other.length}</summary><div class="sf-stack">${other.join("")}</div></details>`:""}`;
+}
+
+function bindIncomeFilters(root){
+  const filters=root.querySelector(".income-filters");
+  const records=root.querySelectorAll(".earning");
+  const totals=root.querySelector(".income-totals");
+  function apply(){
+    const source=filters.querySelector("[name=incomeSource]").value;
+    const crew=filters.querySelector("[name=crewId]").value;
+    const status=filters.querySelector("[name=incomeStatus]").value;
+    const amounts={settled:[],pending:[]};
+    let count=0;
+    for(const row of records){
+      const {incomeSource,crewId,incomeStatus,amount}=row.dataset;
+      const match=(!source||source===incomeSource)&&(!crew||crew===crewId);
+      // Keep both subtotals for the selected source and crew when browsing a single status.
+      if(match)amounts[incomeStatus].push(Number(amount));
+      row.hidden=!match||!!status&&status!==incomeStatus;
+      if(!row.hidden)count++;
+    }
+    totals.innerHTML=Object.entries(incomeStates).map(([key,label])=>
+      `<div class="${status&&status!==key?"muted":""}"><span>${label} · ${amounts[key].length} 笔</span>
+        <strong>${money(amounts[key].reduce((sum,n)=>sum+n,0))}</strong></div>`).join("");
+    root.querySelector(".income-empty").hidden=count>0;
+  }
+  filters.onchange=apply;
+  apply();
 }
 // Only recorded trades have a fee and a realizable sale basis. Demo starting balances are not trades.
 function tradingStats(id) {
@@ -196,7 +282,7 @@ function settlementGuide(){
 }
 function walletRevenue(){
   const legacy=book.receipts.filter(row=>row.versions).reverse();
-  return `<div class="sf-stack">${settlementGuide()}${renderWalletStoryNodes()}
+  return `<div class="sf-stack">${renderWalletStoryNodes()}${settlementGuide()}
     ${book.credits.length?`<p>AI 制作额度已领取 ${book.credits.length} 次，仅用于制作。</p>`:""}
     ${legacy.length?`<details class="sf-box"><summary>历史支持快照 · ${legacy.length} 笔</summary>
       <p>保留原有支持记录，仅供回看。</p>
@@ -320,6 +406,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
       </section><section id="wallet-orders" role="tabpanel" aria-labelledby="wallet-orders-tab" hidden>${walletOrders()}</section>
     </div>`;
   main.querySelector("#wallet-disconnect").onclick = onDisconnect;
+  bindIncomeFilters(main.querySelector("#wallet-nodes"));
   for(const group of main.querySelectorAll(".wallet-filters")){
     const list=group.parentElement;
     const buttons=group.querySelectorAll("button");
@@ -341,7 +428,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
     panel: main.querySelector("#" + id)
   }));
   function showTab(index) {
-    const hash = index === 2 ? "#wallet/orders" : "#wallet";
+    const hash = ["#wallet","#wallet/revenue","#wallet/orders"][index];
     if (hash !== activePage.hash) {
       history.replaceState(history.state,"",hash);
       activePage = resolveRoute(hash);
@@ -355,7 +442,7 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
     });
   }
   if (activePage.orders) showTab(2);
-  else if(history.state?.walletTab===1)showTab(1);
+  else if(activePage.revenue||history.state?.walletTab===1)showTab(1);
   tabs.forEach(({ button }, index) => {
     button.onclick = () => showTab(index);
     button.onkeydown = (event) => {

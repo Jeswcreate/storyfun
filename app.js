@@ -117,6 +117,7 @@ function resolveRoute(hash) {
     if(s&&hasChapterBallots(s.film))return {...routes.get("#studio/"+chapter[1]),hash,studioEdition:s.edition};
   }
   if (hash === "#watch/release-demo/verification") return { ...routes.get("#watch/release-demo"), hash, verification:true };
+  if (hash === "#wallet/revenue") return { ...routes.get("#wallet"), hash, revenue: true };
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
   const supportedFilm = /^#vote\/support\/([a-z0-9-]+)$/.exec(hash);
   if (supportedFilm) {
