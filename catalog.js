@@ -54,7 +54,12 @@ function catalogShortcut(film,featured=false) {
 }
 
 function seriesLine(film) {
-  if(earlyPhase(film))return `<div class="series-line"><span>${saleStage(film)==="verification"?"参与剧集":"首期策划"}</span><div>${plansFor(film).filter(p=>applicationsOpen(film)||p.approved).slice(0,3).map(p=>`<span>《${htmlText(p.title)}》</span>`).join("")}</div></div>`;
+  if(earlyPhase(film)){
+    const plans=plansFor(film), participating=plans.filter(p=>p.approved);
+    if(applicationsOpen(film))return `<div class="series-line"><span>首期剧集</span><div>
+      <span>参与 ${participating.length} 部 · 意向 ${plans.length-participating.length} 部</span></div></div>`;
+    return `<div class="series-line"><span>参与剧集</span><div>${participating.slice(0,3).map(p=>`<span>《${htmlText(p.title)}》</span>`).join("")}</div></div>`;
+  }
   return `<div class="series-line"><span>剧集</span><div>${seriesList(film).map(s=>`<span>《${htmlText(seriesName(s))}》</span>`).join("")}</div></div>`;
 }
 

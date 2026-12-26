@@ -435,6 +435,10 @@ const seriesCatalog = [
     seriesCover: "assets/s-mine.webp",
     synopsis: "矿机已经停了，账单却没停。电工许望要查清，客户预付的电费去了哪儿。"
   },
+  ...earlyReleases.map(({id,genre,plans})=>{
+    const [title,,perspective,,synopsis,,art]=plans[0];
+    return {id,title,genre,perspective,synopsis,seriesCover:"assets/"+art+".webp"};
+  }),
   {
     id: "borrowed-wind", title: "披萨送到了，币呢？", genre: "比特币往事", perspective: "外送员",
     seriesCover: "assets/s-pizza.webp",
@@ -506,6 +510,7 @@ const seriesCatalog = [
 
 // 事实、出处、叙事封面与各剧组创作的剧情和海报分开保存。
 const topics = {
+  ...Object.fromEntries(earlyReleases.map(({id,topic})=>[id,{...topic,cover:"n-"+id+".webp"}])),
   "shapella-exit": {
     title:"以太坊开放质押提款", brief:"Shapella 升级为验证者开启提款功能。",
     cover:"assets/s-validator.webp",
@@ -656,6 +661,7 @@ const films = seriesCatalog.map(({title:seriesTitle, ...film}) => ({
 }));
 
 const studioOutlines = {
+  ...Object.fromEntries(earlyReleases.map(({id,outline})=>[id,outline])),
   "shapella-exit": {
     opening:"交班前",choice:"一笔小额入账",prompt:"唐芮先核对哪份记录？",
     paths:[["查验证者状态","仍在值班","验证者仍在运行。合伙人收回那条本金已到账的群消息。"],
@@ -750,6 +756,7 @@ const demoEthInUsd = 2_500;
 
 // Fictional 24-hour market-cap samples in millions of USD, in chronological order.
 const demoMarkets = {
+  ...Object.fromEntries(earlyReleases.map(({id,symbol})=>[id,{symbol,balance:0,editMinimum:500_000}])),
   "shapella-exit": {symbol:"SHIFT",balance:0,editMinimum:500_000},
   "ico-notice": {symbol:"SLIP",balance:0,editMinimum:500_000},
   "norway-power": {symbol:"GRID",balance:0,editMinimum:500_000},

@@ -1,5 +1,21 @@
 /* Series planning, chapter credits and the crew workspace share the site palette. */
 .plan-section + .plan-section {margin-top:38px}
+.plan-section {scroll-margin-top:18px}
+.plan-links {display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
+.plan-links h2 {white-space:nowrap}
+.plan-count {margin-left:6px;color:var(--muted);font:500 14px var(--sans)}
+.plan-links .text-button {min-height:44px;color:var(--secondary);font-size:14px}
+.plan-links .text-button:hover,.plan-links .text-button:focus-visible {color:var(--accent)}
+.plan-section #apply-plan {flex:none}
+@media (max-width:520px) {
+  .plan-links {gap:0 12px}
+  .plan-links .text-button {font-size:13px}
+  .plan-section #apply-plan {min-height:42px;padding:0 12px}
+}
+@media (max-width:370px) {
+  .plan-section .plan-links h2 {font-size:18px}
+  .plan-section #apply-plan .icon {display:none}
+}
 .plan-card {display:grid;grid-template-columns: minmax(230px,36%) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:center;background:#191b1d;padding:16px 32px 16px 16px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere}
 .plan-card>img {width:100%;border-radius:12px;aspect-ratio:1.64;object-fit:cover}
 .plan-byline,.director-note b {color:var(--accent);font-size:13px;font-weight:650}

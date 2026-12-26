@@ -5,6 +5,7 @@ const trainId = "after-last-train";
 const modelKey = "storyfun-model-021";
 const book = readLocal(modelKey, { accounts:{}, sales:{}, orders:[], requests:[], credits:[], box:{}, choices:{}, support:[], receipts:[] });
 const phaseExamples = {
+  ...Object.fromEntries(earlyReleases.map(({id,sale,plans})=>[id,{...sale,sampleCrew:plans[0][1]}])),
   "celsius-freeze": {status:"verification", base:108000, min:100000, date:"1 月 12 日 20:00", approved:true, sampleCrew:"青禾剧组"},
   "quadriga-ledger": {status:"verification", base:96400, min:80000, date:"1 月 14 日 20:00", approved:true, sampleCrew:"寻迹剧组", sampleReview:true},
   "circle-weekend": {status:"verification", base:150000, min:120000, date:"1 月 16 日 20:00", sampleCrew:"时针剧组", complete:true},
@@ -354,12 +355,19 @@ function refundSummary({base,min,complete,reason}, compact=false) {
   return checks.map(([ok,label])=>`<span class="refund-check ${ok?"met":"failed"}">${icon(ok?"check":"close")}${label}</span>`).join("");
 }
 
+// A sub-dollar shortfall must not round up to a displayed 100%.
+function ticketProgress(base,min) {
+  const pct=100*base/min;
+  return tokenNumber(base<min?Math.min(99.99,pct):pct,2);
+}
+
 function saleCard(f) {
   const sale = saleFor(f);
   const live = sale.status === "presale";
   const following=!!book.saleReminders?.[f.id];
+  const progressLabel=live?(sale.base>=sale.min?"已达标 · ":"还差 "+money(sale.min-sale.base)+" · "):"票房 ";
   return `<div class="sf-offer"><span class="token-symbol">剧币 $${demoMarkets[f.id].symbol}</span>
-    ${live || sale.status==="verification" ? `<div class="sale-meter"><span>${live?(following?"已开售 · ":"")+"预售票房 "+money(sale.base):verificationProgress(sale)}</span><b>${live?"":"票房 "}${tokenNumber(100 * sale.base / sale.min, 2)}%</b></div>
+    ${live || sale.status==="verification" ? `<div class="sale-meter"><span>${live?(following?"已开售 · ":"")+"预售票房 "+money(sale.base):verificationProgress(sale)}</span><b>${progressLabel}${ticketProgress(sale.base,sale.min)}%</b></div>
     <progress aria-label="最低预售票房达成进度" value="${Math.min(sale.base, sale.min)}" max="${sale.min}"></progress>` :
     `<p>${sale.status === "refund" ? refundSummary(sale,true) : (following?"已关注 · ":"预计开盘 · ") + sale.date}</p>`}</div>`;
 }
@@ -411,7 +419,7 @@ function releaseOverview(sale, price, firstCrewFilm, film) {
     ${announced ? `<h3>预售安排</h3>
       ${detailRows([["统一预售价",cashAmount(price)+" / 枚"],["最低预售票房",money(min)]])}` :
     `<div class="sale-meter"><h3>${closed?"截止时预售票房":"预售票房"}</h3>
-      <span class="goal-status">${tokenNumber(100 * base / min,2)}%</span></div>
+      <span class="goal-status">${ticketProgress(base,min)}%</span></div>
       <div class="sale-amount">${money(base)}</div>
       <progress aria-label="最低预售票房达成进度" value="${Math.min(base,min)}" max="${min}"></progress>
       <div class="sale-meter sale-goal"><span>最低票房 ${money(min)}</span>
@@ -513,7 +521,7 @@ function mountSale(root, f) {
     </div>
   </section>`;
   const jump=host.querySelector("[data-plans]");
-  if(jump)jump.onclick=()=>root.querySelector(".episodes")?.scrollIntoView({block:"start"});
+  if(jump)jump.onclick=()=>root.querySelector("#plans-participating")?.scrollIntoView({block:"start"});
   const reminder=host.querySelector("#sale-reminder");
   if(reminder){
     const sync=()=>{
