@@ -70,6 +70,32 @@ function openingMarket(film){
   caps.units=roundTo(sale.base/caps.openPrice);
   demoMarkets[film.id].caps=caps;
 }
+// Historical orders are already reflected in the demo cash balance and box office.
+// A stored order (including a sale down to zero) always takes precedence.
+function addWalletExamples(){
+  const examples=[
+    ["norway-power",30,"12-05"], ["ico-notice",60,"12-07"], ["shapella-exit",120,"12-09"],
+    ["treasury",500,"12-11"], ["listing",1250,"12-12"], ["bybit",2400,"12-13"], ["bid",3200,"12-14"],
+    ["circle-weekend",20,"12-19"], ["quadriga-ledger",80,"12-20"], ["celsius-freeze",200,"12-21"],
+    ["pyusd",20,"12-22"], ["dencun",50,"12-23"], ["halving",100,"12-24"]
+  ];
+  const history=[];
+  for(const [id,amount,date] of examples){
+    const f=films.find(item=>item.id===id), a=book.accounts[id];
+    if(!f || !a || book.sales[id] || book.orders.some(o=>o.id===id))continue;
+    if(a.units || a.lots || a.cost!==0 || a.locked || a.bond || a.proven || Object.values(a.support).some(Boolean))continue;
+    const market=demoMarkets[id], price=salePrice(f);
+    const status={presale:"held",verification:"held",refund:"refund",open:"issued"}[saleStage(f)];
+    if(!status || !price || (status==="issued" && !market.opening))continue;
+    const {fee,quantity}=presaleQuote(price,amount);
+    history.push({id,time:Date.parse("2026-"+date+"T10:30:00+08:00"),amount,fee,quantity,status});
+    if(status==="issued"){
+      Object.assign(a,{units:quantity,cost:amount,lots:1});
+      market.balance=quantity;
+    }
+  }
+  book.orders.unshift(...history);
+}
 function setupWallet(){
   for(const film of projectFilms){
     openingMarket(film);
@@ -87,6 +113,7 @@ function setupWallet(){
     };
     m.balance=a.units;
   }
+  addWalletExamples();
   book.cash ??= demoWallet.ethBalance*demoEthInUsd;
   demoWallet.ethBalance=book.cash/demoEthInUsd;
 }

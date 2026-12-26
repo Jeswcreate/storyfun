@@ -165,3 +165,52 @@ button.position-line:hover {background:var(--panel)}
 }
 .trade-confirm .sf-rows dd,.token-quote .token-quote-summary dd {word-break:normal}
 
+/* Personal holdings and orders */
+.wallet-page .section-line {align-items:center;margin-bottom:12px}
+.wallet-page #wallet-disconnect {font-size:13px;color:var(--secondary)}
+.wallet-page .wallet-tabs {margin-top:12px}
+.wallet-filters {display:flex;gap:6px;margin:4px 0;font-size:13px}
+.wallet-filters button {display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:6px 15px;border:none;border-radius:10px;background:var(--panel);color:var(--secondary);font-weight:600}
+.wallet-filters button span {font-size:12px;opacity:.78;font-variant-numeric:tabular-nums}
+.wallet-filters button[aria-pressed=true] {background:var(--accent-wash);color:var(--accent)}
+.wallet-filters button:hover {filter:brightness(1.18)}
+.positions .wallet-filters {margin-bottom:14px}
+.pnl-rate {display:block;font-size:12px;margin-top:3px}
+.order-list {gap:10px;container-type:inline-size;font-variant-numeric:tabular-nums}
+.order-list .wallet-order {padding:0 18px}
+.wallet-order>summary {display:grid;grid-template-columns:40px minmax(0,1fr) auto minmax(105px,auto) 16px;align-items:center;column-gap:14px;padding:15px 0;list-style:none;font-size:15px}
+.wallet-order>summary::-webkit-details-marker {display:none}
+.wallet-order img {border-radius:9px;object-fit:cover}
+.order-name {line-height:1.4}
+.order-name small {display:block;margin-top:3px;font-weight:400;font-size:12px;line-height:1.35;color:var(--muted)}
+.wallet-order>summary strong {text-align:right;overflow-wrap:anywhere}
+.wallet-order>summary>.icon {width:16px;height:16px;color:var(--muted)}
+.wallet-order[open]>summary>.icon {transform:rotate(90deg);color:var(--accent)}
+.order-status {font-size:12px;padding:4px 9px;border-radius:7px;color:var(--secondary);background:var(--raised)}
+[data-wallet-kind="presale"] .order-status {color:var(--accent);background:var(--accent-wash)}
+[data-wallet-kind="verification"] .order-status {color:#ffca86;background:#ffbe7714}
+[data-wallet-kind="issued"] .order-status {color:var(--positive);background:#55ce8915}
+[data-wallet-kind="refund"] .order-status {color:#a9caff;background:#82acff16}
+.order-info {padding:4px 0 8px;border-top:1px solid var(--line)}
+.order-info>p {margin-top:9px}
+@container (max-width:600px) {
+  .order-list .wallet-order {padding:0 12px}
+  .wallet-order>summary {grid-template-columns:34px minmax(0,1fr) fit-content(42%) 16px;grid-template-areas:"cover name total arrow" "cover name state arrow";gap:3px 9px;padding:13px 0;font-size:14px}
+  .wallet-order img {grid-area:cover;width:34px;height:34px}
+  .order-name {grid-area:name}
+  .order-name small {font-size:11px}
+  .wallet-order>summary strong {grid-area:total}
+  .wallet-order>summary>.icon {grid-area:arrow}
+  .order-status {grid-area:state;justify-self:end;padding:2px 6px;font-size:11px}
+}
+@media(max-width:650px) {
+  .wallet-filters {gap:5px}
+  .wallet-filters button {flex:1;min-height:44px;padding:6px 1px}
+  .order-list .wallet-filters button {flex-direction:column;gap:2px}
+}
+@media(max-width:360px) {
+  .wallet-filters {font-size:12px;gap:3px}
+  .wallet-order>summary {grid-template-columns:minmax(0,1fr) fit-content(44%) 16px;grid-template-areas:"name total arrow" "name state arrow";font-size:13px}
+  .wallet-order>summary img {display:none}
+}
+

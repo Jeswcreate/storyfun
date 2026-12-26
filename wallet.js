@@ -115,20 +115,44 @@ function tradeSummary(id) {
   </div>`;
 }
 
-function walletOrder(o) {
-  const f = films.find(item=>item.id===o.id);
-  if (!f) return "";
+function walletFilters(label,labels,types){
+  const counts={all:types.length};
+  for(const type of types)if(type)counts[type]=(counts[type]||0)+1;
+  const buttons=Object.entries({all:"全部",...labels}).filter(([type])=>counts[type]);
+  if(buttons.length<2)return "";
+  return `<div class="wallet-filters" role="group" aria-label="${label}">
+    ${buttons.map(([type,name])=>`<button type="button" data-wallet-filter="${type}" aria-pressed="${type==="all"}">${name}${type==="all" && types.some(t=>!t)?"":`<span>${counts[type]}</span>`}</button>`).join("")}
+  </div>`;
+}
+function orderType(o,f){
+  if(o.side)return "trade";
+  if(o.status==="held")return saleStage(f)==="verification"?"verification":"presale";
+  return o.status;
+}
+const orderLabels={presale:"预售中",verification:"待核验",refund:"已退款",issued:"已交付",trade:"买卖"};
+function walletOrder(o, f, type) {
   const sell = o.side==="sell";
   const receipt=book.receipts[o.receipt];
   const creatorFee=receipt?.amount??roundTo(o.fee*.7);
-  const status = o.side ? (sell?"卖出":"买入") : {held:saleStage(f)==="verification"?"待核验":"托管中",refund:"已退款",issued:"已交付"}[o.status];
+  const status = o.side ? (sell?"卖出":"买入") : orderLabels[type];
   const total = cashAmount(roundTo(o.amount+(sell?-o.fee:o.fee)));
   const amountLabel = o.side ? (sell?"实收":"实付") : {held:"合计托管",refund:"原路退回",issued:"实付"}[o.status];
   const unitsLabel = o.side ? status+"数量" : {held:"开盘后交付",refund:"未交付",issued:"已交付"}[o.status];
-  return `<details class="sf-box">
-    <summary>${htmlText(f.title)} · ${o.side?"":"预售"}${status} · ${total}</summary>
-    <p>${new Date(o.time).toLocaleString("zh-CN")}</p>
-    ${detailRows([[o.side?"成交额":"购币本金",cashAmount(o.amount)],[o.side?"手续费 · 1%":"创作费 · 20%",cashAmount(o.fee)],
+  const sale=saleFor(f);
+  const progress=type==="presale" ? `预售票房 ${ticketProgress(sale.base,sale.min)}% · ${sale.base>=sale.min?"票房已达标":"还差 "+money(sale.min-sale.base)}` :
+    type==="verification" ? verificationProgress(sale) :
+    type==="refund" && sale ? refundSummary(sale) : "";
+  const date=new Date(o.time);
+  return `<details class="sf-box wallet-order" data-wallet-kind="${type}">
+    <summary>
+      <img src="${htmlText(f.cover)}" width="40" height="40" loading="lazy" alt="">
+      <span class="order-name">${htmlText(f.title)}<small>$${demoMarkets[f.id].symbol} · ${date.toLocaleDateString("zh-CN")}</small></span>
+      <span class="order-status">${status}</span>
+      <strong>${total}</strong>${icon("right")}
+    </summary>
+    <div class="order-info">
+    ${progress?`<p>${progress}</p>`:""}
+    ${detailRows([["下单时间",date.toLocaleString("zh-CN")],[o.side?"成交额":"购币本金",cashAmount(o.amount)],[o.side?"手续费 · 1%":"创作费 · 20%",cashAmount(o.fee)],
       [amountLabel,total],[unitsLabel,tokenNumber(o.quantity,10)+" $"+demoMarkets[f.id].symbol],
       o.side&&["成交均价",cashAmount(roundTo(o.amount/o.quantity))+" / 枚"],
       sell&&["已实现盈亏 · 未扣费",tradePnl(o.realized??null)],
@@ -138,15 +162,20 @@ function walletOrder(o) {
       ${detailRows([["创作者 · 70%",cashAmount(creatorFee)],["平台 · 30%",cashAmount(roundTo(o.fee-creatorFee))]])}
       <p>${receipt?.status==="pending"?"创作者份额待结算。":""}按支持度和有效观看时长分给符合条件的剧集。</p>
     </details>`:""}
-    ${o.status==="held"?"<p>款项已托管，暂未计入持仓。若核验未通过，本金和创作费全额原路退回。</p>":""}
+    ${o.status==="held"?"<p>托管中的款项暂未计入持仓。若核验未通过，本金和创作费全额原路退回。</p>":""}
     ${releaseLink(f)}
+    </div>
   </details>`;
 }
 
 function walletOrders(filmId){
-  const orders=book.orders.filter(o=>!filmId || o.id===filmId).reverse();
-  if(filmId && !orders.length)return '<p class="sf-note">暂无本叙事的交易记录</p>';
-  return `<div class="sf-stack">${tradeSummary(filmId)}${orders.map(walletOrder).join("")||
+  const rows=book.orders.filter(o=>!filmId || o.id===filmId).sort((a,b)=>b.time-a.time).flatMap(o=>{
+    const f=films.find(item=>item.id===o.id);
+    return f?[{o,f,type:orderType(o,f)}]:[];
+  });
+  if(filmId && !rows.length)return '<p class="sf-note">暂无本叙事的交易记录</p>';
+  const filters=filmId?"":walletFilters("按订单状态筛选",orderLabels,rows.map(row=>row.type));
+  return `<div class="sf-stack order-list">${filters}${tradeSummary(filmId)}${rows.map(({o,f,type})=>walletOrder(o,f,type)).join("")||
     `<p>暂无交易记录</p><a class="text-button" ${routeLink("watch-list")}>浏览叙事 ${icon("right")}</a>`}</div>`;
 }
 
@@ -182,6 +211,7 @@ function positionInfo(f){
   return {
     basis:a.cost===null?"待核对":accessMoney(a.cost),
     change:profit===null?"—":tradePnl(profit),
+    rate:profit!==null&&a.cost>0 ? (profit>0?"+":"")+(profit/a.cost*100).toFixed(2)+"%" : "",
     direction:profit>0?"gain":profit<0?"loss":"",
     rights:[mayWatch(f)?"观影":"",projectEditAccess(f).canEdit?"共创":""].filter(Boolean).join(" · ")||(a.cost===null?"待核对":"未达标")
   };
@@ -210,7 +240,7 @@ function assetDetail(f){
     <div class="holding-title"><img src="${htmlText(f.cover)}" alt="">${htmlText(f.title)}</div>
     <div class="balance-pair">
       <span>持仓市值<strong>${value}</strong></span>
-      <span>浮动盈亏 · 未扣费<strong class="pos-change ${info.direction}">${info.change}</strong></span>
+      <span>浮动盈亏 · 未扣费<strong class="pos-change ${info.direction}">${info.change}${info.rate?" · "+info.rate:""}</strong></span>
     </div>
     ${detailRows([["持仓数量",tokenNumber(a.units,10)+" 枚"],["剩余购入本金",info.basis],
       a.cost!==null&&a.units&&["平均购入成本",cashAmount(roundTo(a.cost/a.units))+" / 枚"]].filter(Boolean))}
@@ -230,30 +260,33 @@ function assetDetail(f){
 }
 
 function positionList(assets){
-  return `<div class="positions">
+  const rows=assets.map(asset=>({...asset,info:asset.film?positionInfo(asset.film):null}));
+  const filters=walletFilters("按持仓盈亏筛选",{gain:"浮盈",loss:"浮亏"},rows.map(row=>row.info?.direction));
+  return `<div class="positions">${filters}
     <div class="position-line position-head"><span>资产</span><span>持仓数量</span><span>市值</span><span>剩余本金</span><span>浮动盈亏</span><span>资格</span></div>
-    ${assets.map(({symbol,name,quantity,valueUsd,film})=>{
-      const info=film?positionInfo(film):null;
+    ${rows.map(({symbol,name,quantity,valueUsd,film,info})=>{
       const label=`<span class="holding-asset">${film?`<img src="${htmlText(film.cover)}" width="38" height="38" alt="" loading="lazy">`:'<span class="native-asset-mark">ETH</span>'}
         <span class="holding-label"><strong>${film?"$":""}${htmlText(symbol)}</strong><small>${htmlText(name)}</small></span></span>`;
       const values=`<span class="pos-qty"><small>持仓</small>${tokenNumber(quantity,8)}</span>
         <span class="pos-value"><small>市值</small>${valueUsd===null?"暂无报价":money(valueUsd)}</span>`;
-      if(!film)return `<div class="position-line currency">${label}${values}<span>—</span><span>—</span><span>—</span></div>`;
-      return `<button class="position-line" data-asset-id="${film.id}" aria-haspopup="dialog">${label}${values}
+      if(!film)return `<div class="position-line currency" data-wallet-kind="">${label}${values}<span>—</span><span>—</span><span>—</span></div>`;
+      return `<button class="position-line" data-wallet-kind="${info.direction}" data-asset-id="${film.id}" aria-haspopup="dialog">${label}${values}
         <span class="pos-basis"><small>本金</small>${info.basis}</span>
-        <span class="pos-change ${info.direction}"><small>浮盈亏</small>${info.change}</span>
+        <span class="pos-change ${info.direction}"><small>浮动盈亏</small>${info.change}${info.rate?`<span class="pnl-rate">${info.rate}</span>`:""}</span>
         <span class="pos-rights">${info.rights}${icon("right")}</span></button>`;
     }).join("")}
     <p>浮动盈亏按参考市值减剩余本金展示，未计费用。成本待核对时不估算。</p></div>`;
 }
 function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
-  const heading = '<header class="section-line"><h1>我的资产</h1></header>';
+  const heading = `<header class="section-line"><h1>我的资产</h1>
+    ${walletIsConnected()?'<button class="button outline" id="wallet-disconnect" type="button">断开钱包</button>':""}
+  </header>`;
   if (!walletIsConnected()) {
     main.innerHTML = `
       <div class="page wallet-page">
         ${heading}
         <section class="wallet-overview">
-          <div><h2>连接钱包查看资产</h2><p>连接后可查看持仓明细和故事节点收益。</p></div>
+          <div><h2>连接钱包查看资产</h2><p>查看持仓、创作收益和交易记录。</p></div>
           <button class="button primary" id="wallet-page-connect" type="button">${icon("wallet")}连接钱包</button>
         </section>
       </div>`;
@@ -270,10 +303,9 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
         <div>
           <h2>总资产折合</h2>
           <strong class="wallet-total">${usdFormatter.format(totalUsd)}</strong>
-          <p>可用余额 ${cashAmount(book.cash)}${held.amount ? ` · 另有 ${cashAmount(held.amount+held.fee)} 预售托管中` : ""}</p>
+          <p>可用余额 ${cashAmount(book.cash)}${held.amount ? ` · 托管中 ${cashAmount(roundTo(held.amount+held.fee))}` : ""}</p>
           <p>演示钱包 <span class="wallet-address" title="${demoWallet.address}">${demoWallet.address.slice(0, 6)}…${demoWallet.address.slice(-4)}</span></p>
         </div>
-        <button class="button outline" id="wallet-disconnect" type="button">断开钱包</button>
       </section>
       <div class="wallet-tabs" role="tablist" aria-label="资产明细">
         <button type="button" role="tab" id="wallet-positions-tab" aria-controls="wallet-positions" aria-selected="true">持仓明细</button>
@@ -288,6 +320,19 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
       </section><section id="wallet-orders" role="tabpanel" aria-labelledby="wallet-orders-tab" hidden>${walletOrders()}</section>
     </div>`;
   main.querySelector("#wallet-disconnect").onclick = onDisconnect;
+  for(const group of main.querySelectorAll(".wallet-filters")){
+    const list=group.parentElement;
+    const buttons=group.querySelectorAll("button");
+    for(const button of buttons)button.onclick=()=>{
+      const filter=button.dataset.walletFilter;
+      for(const b of buttons)b.setAttribute("aria-pressed",String(b===button));
+      for(const row of list.querySelectorAll("[data-wallet-kind]")){
+        row.hidden=filter!=="all" && filter!==row.dataset.walletKind;
+      }
+      const trades=list.querySelector(".trade-totals");
+      if(trades)trades.hidden=filter!=="all" && filter!=="trade";
+    };
+  }
 
   main.querySelectorAll("[data-asset-id]").forEach(b=>b.onclick=()=>assetDetail(filmStates.get(b.dataset.assetId).film));
   main.querySelectorAll("[data-story-id]").forEach(link=>link.onclick=()=>selectEdition(filmStates.get(link.dataset.storyId).film,+link.dataset.storyEdition));
