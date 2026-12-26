@@ -89,24 +89,48 @@ function nextPower(film){
 }
 function lockDialog(film){
   if(!walletIsConnected())return showWalletConnect(()=>lockDialog(film));
-  const a=account(film);
-  openSheet("管理 ve 锁仓",`<div class="sf-stack">
-    ${detailRows([["可用剧币",tokenNumber(available(film))],["已锁仓",tokenNumber(a.locked)],["当前锁仓对应票权",tokenNumber(nextPower(film))]])}
-    <p>每笔票权 = 锁仓数量 × 开票时剩余天数 ÷ 180。最长 180 天，不可提前解锁或转让。追加和延期从下一轮生效。</p>
-    <label>追加数量<input class="sf-input" id="lock-amount" type="number" value="0" inputmode="decimal"></label>
+  const a=account(film),{free,backed}=positionLimits(a);
+  openSheet("管理 ve 锁仓",`<div class="sf-stack lock-manage">
+    <div class="balance-pair">
+      <span>可追加锁仓<strong>${tokenNumber(free,10)} $${htmlText(demoMarkets[film.id].symbol)}</strong></span>
+      <span>已锁仓<strong>${tokenNumber(a.locked,10)} 枚</strong></span>
+    </div>
+    ${backed||a.bond?`<p>${[backed&&"已支持剧集 "+tokenNumber(backed,10)+" 枚",a.bond&&"保证金 "+tokenNumber(a.bond,10)+" 枚"].filter(Boolean).join("、")}，已从可锁仓数量中扣除。</p>`:""}
+    <div class="qty-input"><label for="lock-amount">追加数量</label><input class="sf-input" id="lock-amount" type="number" value="0" min="0" step="any" inputmode="decimal">
+      <button class="text-button" id="max-lock" type="button" ${free?"":"disabled"}>全部</button></div>
     <label>锁期（天）<input class="sf-input" id="lock-days" type="number" value="90" min="1" max="180" inputmode="numeric"></label>
-    <label><input type="checkbox" id="extend"> 同时将较短的已有锁仓延长至此天数</label>
-    <a class="text-button" ${storySectionLink(film,"trade/lock")}>购买剧币用于锁仓 ${icon("right")}</a>
-    <p id="lock-msg"></p><button class="button primary" id="do-lock">确认锁仓 / 延期</button></div>`);
-  sheet.querySelector("#do-lock").onclick=()=>{
-    const units=sheet.querySelector("#lock-amount").valueAsNumber,days=sheet.querySelector("#lock-days").valueAsNumber;
-    const extend=sheet.querySelector("#extend").checked;
+    ${a.locked?`<label><input type="checkbox" id="extend"> 将较短的已有锁仓同时延长至此天数</label>`:""}
+    <div class="power-preview"><span>按当前锁期折算</span><b id="lock-preview" aria-live="polite"></b></div>
+    <p>变更从下一轮生效，本轮票权不变。锁仓后不能提前解锁或转让。</p>
+    <details><summary>如何计算票权？</summary><p>每笔锁仓数量 × 开票时剩余天数 ÷ 180，按钱包合计。最长锁期 180 天。</p></details>
+    <p class="trade-error" id="lock-msg" role="alert" hidden></p>
+    <button class="button primary" id="do-lock">确认锁仓</button>
+    <a class="text-button" ${storySectionLink(film,"trade/lock")}>购买剧币用于锁仓 ${icon("right")}</a></div>`);
+  const qty=sheet.querySelector("#lock-amount"),daysField=sheet.querySelector("#lock-days");
+  const msg=sheet.querySelector("#lock-msg"),submit=sheet.querySelector("#do-lock");
+  function previewLock(){
+    const units=qty.valueAsNumber,days=daysField.valueAsNumber;
+    const extend=!!sheet.querySelector("#extend")?.checked;
     const locks=structuredClone(a.locks||[{units:a.locked,days:a.days}]);
-    if(!Number.isInteger(days)||days<1||days>180||!(units>=0&&units<=available(film))||(!units&&!(extend&&locks.some(l=>l.units&&l.days<days)))||units>available(film)-Object.values(a.support).reduce((n,x)=>n+x,0)){
-      sheet.querySelector("#lock-msg").textContent="请检查锁期和数量。已支持剧集的剧币能否兼用待定。";return;
-    }
+    const extending=extend&&locks.some(l=>l.units&&l.days<days);
+    const error=!Number.isInteger(days)||days<1||days>180?"锁期需为 1 至 180 天的整数。":
+      !(units>=0)?"请输入有效数量。":units>free?"最多可追加 "+tokenNumber(free,10)+" 枚。":"";
+    msg.textContent=error;msg.hidden=!error;
+    submit.disabled=!!error||(!units&&!extending);
+    submit.textContent=extending?(units?"确认锁仓并延期":"确认延期"):"确认锁仓";
     if(extend)locks.forEach(l=>l.days=Math.max(l.days,days));
     if(units)locks.push({units,days});
+    const power=locks.reduce((n,l)=>n+l.units*l.days/180,0);
+    sheet.querySelector("#lock-preview").textContent=error?"—":
+      (units||extending?tokenNumber(nextPower(film))+" → ":"")+tokenNumber(power)+" 票";
+    return {units,locks};
+  }
+  sheet.querySelector(".lock-manage").oninput=previewLock;
+  sheet.querySelector("#max-lock").onclick=()=>{qty.value=String(free);previewLock();};
+  previewLock();
+  submit.onclick=()=>{
+    const {units,locks}=previewLock();
+    if(submit.disabled)return;
     a.locks=locks;a.locked+=units;persistModel();renderPage(activePage,false);
     notify("下一轮生效 · 按当前剩余天数折算 "+tokenNumber(nextPower(film))+" 票");
   };
@@ -119,25 +143,32 @@ function supportNumbers(film){
   const total=amounts.reduce((sum,n)=>sum+n,0);
   return amounts.map((n,i)=>({name:titles[i],n,pct:total?n/total:null}));
 }
-function recordAllocation(film,amount,source){
-  book.receipts.push({id:film.id,source,amount,time:Date.now(),versions:supportNumbers(film)});
+function recordCreatorFee(film,amount,source){
+  // This is a fee receipt. The eligible shows and both weights are evaluated at settlement.
+  return book.receipts.push({id:film.id,source,amount,time:Date.now(),status:"pending"})-1;
 }
 function versionSupport(host,film=films[0]){
   const list=films.filter(f=>!isPresale(f));
   const entries=publicSeries(film);
   const a=account(film),connected=walletIsConnected(),symbol=demoMarkets[film.id].symbol;
-  const free=available(film)-Object.values(a.support).reduce((n,x)=>n+x,0);
+  const {free,backed}=positionLimits(a);
   host.innerHTML=`<div class="sf-stack"><div class="sf-head"><h2>用剧币支持剧集</h2>
     <select aria-label="选择叙事" class="sf-input" id="support-film">${list.map(f=>`<option value="${f.id}" ${f===film?"selected":""}>${f.title} · $${demoMarkets[f.id].symbol}</option>`).join("")}</select></div>
-    <p>各剧集按剧币支持占比分配收益，已分配的收益不变。</p>
+    <p>支持度与有效观看时长共同决定剧集分账。支持数量按实际投入的剧币计算。</p>
+    ${connected?`<div class="support-overview">
+      <span>可支持 <strong>${tokenNumber(free,10)} $${htmlText(symbol)}</strong></span>
+      <span>已支持 <strong>${tokenNumber(backed,10)} 枚</strong></span>
+      ${a.locked?`<span>已锁仓 ${tokenNumber(a.locked,10)} 枚</span>`:""}
+      ${a.bond?`<span>保证金 ${tokenNumber(a.bond,10)} 枚</span>`:""}
+    </div>`:""}
     <div class="sf-grid">${supportNumbers(film).map(({name,n,pct},i)=>`<article class="sf-box sf-stack">
       <img class="sf-cover" src="${htmlText(entries[i].film.seriesCover||film.cover)}" alt="">
-      <div class="sf-head"><h3>${htmlText(name)}</h3><strong class="accent">${pct===null?"暂无支持":(pct*100).toFixed(2)+"%"}</strong></div>
+      <div class="sf-head"><h3>${htmlText(name)}</h3><strong class="accent">${pct===null?"暂无支持":"支持度 "+(pct*100).toFixed(2)+"%"}</strong></div>
       <p>${seriesCrew(entries[i])?htmlText(seriesCrew(entries[i]))+" · ":""}${htmlText(entries[i].film.teaser)}</p>
       <progress max="1" value="${pct||0}"></progress>
       <p>${tokenNumber(n)} 枚${connected&&a.support[i]?" · 我已支持 "+tokenNumber(a.support[i])+" 枚":""}</p>
-      <button class="button outline" data-support="${i}">支持这部剧集</button></article>`).join("")}</div>
-    <p>本次仅使用可用余额。锁仓币能否同时支持、改投与卖出的生效时间待定。</p></div>`;
+      <button class="button outline" data-support="${i}">${connected&&a.support[i]?"追加支持":"支持这部剧集"}</button></article>`).join("")}</div>
+    <p>锁仓和保证金暂不能用于支持。支持后暂不能撤回、改投或卖出该叙事的剧币。</p></div>`;
   host.querySelector("#support-film").onchange=e=>navigate(resolveRoute("#vote/support/"+e.target.value));
   host.querySelectorAll("[data-support]").forEach((b,i)=>b.onclick=()=>{
     if(!connected)return showWalletConnect(()=>{
@@ -145,10 +176,20 @@ function versionSupport(host,film=films[0]){
       versionSupport(body,film);
       body.querySelector(`[data-support="${i}"]`).click();
     });
-    openSheet("支持"+seriesName(entries[i]),`<div class="sf-stack"><p>可追加支持 ${tokenNumber(free)} $${symbol} · 不按锁期放大</p>
-      <input class="sf-input" aria-label="支持数量" id="support-qty" type="number" inputmode="decimal" placeholder="输入剧币数量">
-      <button class="button primary" id="do-support">确认支持</button>
-      <a class="text-button" ${storySectionLink(film,"trade/support")}>购买剧币支持剧集</a></div>`);
+    openSheet("支持《"+seriesName(entries[i])+"》",`<div class="sf-stack support-amount">
+      <p>可支持 <b>${tokenNumber(free,10)} $${htmlText(symbol)}</b>${a.support[i]?" · 本剧已支持 "+tokenNumber(a.support[i],10)+" 枚":""}</p>
+      ${free?`<div class="qty-input"><label for="support-qty">支持数量</label>
+        <input class="sf-input" id="support-qty" type="number" min="0" step="any" inputmode="decimal" placeholder="输入剧币数量">
+        <button class="text-button" id="support-max" type="button">全部</button></div>
+        <p class="trade-notice">支持暂不可撤回或改投。确认后，该叙事全部持仓暂停卖出，已支持的数量不能再锁仓。</p>
+        <button class="button primary" id="do-support">确认支持</button>`:
+        `<p>${a.units?"持仓已用于支持、锁仓或保证金，暂无可追加数量。":"需持有本叙事的剧币才能支持剧集。"}</p>`}
+      <a class="${free?"text-button":"button primary"}" ${storySectionLink(film,"trade/support")}>购买剧币支持剧集</a></div>`);
+    if(!free)return;
+    sheet.querySelector("#support-max").onclick=()=>{
+      const input=sheet.querySelector("#support-qty");
+      input.value=String(free);input.setCustomValidity("");
+    };
     sheet.querySelector("#do-support").onclick=()=>{
       const input=sheet.querySelector("#support-qty"),n=input.valueAsNumber;
       if(!(n>0&&n<=free)){input.setCustomValidity("请检查支持数量和可用余额");input.reportValidity();input.oninput=()=>input.setCustomValidity("");return;}

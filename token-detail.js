@@ -223,7 +223,7 @@ function renderTokenDetail(data) {
           ${tradeBox(data)}
           <section class="token-panel sf-stack">
             <a class="text-button" href="#wallet/orders" data-route>交易记录 ${icon("right")}</a>
-            <details><summary>交易费分配</summary><p>普通买卖各收 1% 手续费，70% 归创作者，30% 归平台。卖出不退预售创作费。</p></details>
+            <details><summary>交易费分配</summary><p>普通买卖各收 1% 手续费，70% 归创作者，30% 归平台。已上架剧集按支持度和有效观看时长分账。卖出不退预售创作费。</p></details>
             ${marketTotals(film)}
         <details><summary>回购储备</summary>
           ${salePrice(film)?detailRows([["预售价",cashAmount(salePrice(film))+" / 枚"]]):""}
@@ -268,8 +268,8 @@ function showQuoteAccess(host, film, fill) {
   panel.innerHTML=`<div><span>当前持仓</span><strong>${tokenNumber(balance)} $${symbol}</strong></div>
     <div class="goal-line"><span>观影<small>${a.cost===null?(watch?"已达标":"成本待核对"):watch?"本金 "+accessMoney(a.cost):"本金还差 "+accessMoney(roundTo(5-a.cost))}</small></span>
     ${play?`<button type="button" data-watch-access>${icon("play")}${play.progress.started?"继续观看":"开始观看"}</button>`:
-      watch?'<strong class="accent">已达标</strong>':!balance?'<button type="button" data-fill-watch>买入观影 · $5</button>':'<small>多笔成本规则待定</small>'}</div>
-    <div class="goal-line"><span>共创<small>${canEdit?"门槛 "+tokenNumber(editMinimum)+" 枚":"还差 "+tokenNumber(gap,10)+" 枚"}</small></span>
+      watch?'<strong class="accent">已达标</strong>':!balance?'<button type="button" data-fill-watch>买入观影 · $5</button>':`<small>${a.cost===null?"暂无法核验":"追加规则待定"}</small>`}</div>
+    <div class="goal-line"><span>共创<small>${canEdit?"门槛 "+tokenNumber(editMinimum)+" 枚":"还差 "+tokenNumber(gap,gap<.0001?10:4)+" 枚"}</small></span>
     ${canEdit?`<a ${routeLink("studio-detail",film)}>进入共创${icon("right")}</a>`:'<button type="button" data-fill-gap>补齐共创持仓</button>'}</div>
     ${prompt?`<p class="trade-purpose">${prompt}</p>`:""}`;
   if(play)panel.querySelector("[data-watch-access]").onclick=()=>playEpisode(play);
@@ -327,6 +327,7 @@ function tradeBox({symbol,price}) {
       <button type="button" data-token-side="buy" aria-pressed="true">买入</button>
       <button type="button" data-token-side="sell" aria-pressed="false">卖出</button>
     </div>
+    <p class="trade-notice" data-sale-limit hidden></p>
     <div class="token-quote-box">
       <div class="token-quote-line"><label for="token-amount" data-token-amount-label>你支付</label><span data-token-balance>余额 —</span></div>
       <div class="token-quote-amount">
@@ -375,7 +376,8 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
   const minimum=data.editMinimum;
   const fixed=[...host.querySelectorAll("[data-buy-usd]")];
   const keep=find("[data-keep-options]");
-  if(connected && position.cost!==null && position.lots<=1 && !Object.values(position.support).some(Boolean)){
+  const limits=positionLimits(position);
+  if(connected && position.cost!==null && position.lots<=1 && !limits.backed){
     const max=liquidUnits(position);
     const add=(label,quantity)=>{
       const n=Math.min(max,quantity);
@@ -403,26 +405,32 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
     const invalid=!Number.isFinite(payment)||!Number.isFinite(quantity)||quantity<=0||principal<=0||fee<=0;
     const over=buying?payment>ledger.cash:quantity>balance;
     const a=position;
-    const supported=!buying && Object.values(a.support).some(Boolean);
-    const unresolved=!buying && (supported || ((a.lots>1||a.cost===null)&&value!==a.units));
+    const unresolved=!buying && (limits.quoteOnly || (limits.wholeOnly && value!==a.units));
+    const limitNote=find("[data-sale-limit]");
+    limitNote.hidden=buying||!connected||!limits.reason;
+    limitNote.textContent=limitNote.hidden?"":limits.reason;
     for(const b of fixed)b.setAttribute("aria-pressed",String(Number(b.dataset.buyUsd)===value));
     find("[data-sell-impact]").innerHTML=!buying&&connected&&!invalid&&!over&&!unresolved?sellPreview(a,quantity,minimum):"";
     const payUnit=buying?"USD":data.symbol;
     find("[data-token-amount-label]").textContent=buying?"买入本金":"卖出数量";
-    find("[data-token-balance]").textContent=connected?"可用 "+tokenNumber(buying?ledger.cash:balance,8)+" "+payUnit:"未连接";
+    const label=buying?"可用":limits.quoteOnly?"未锁定":limits.wholeOnly?"整仓":"可卖";
+    find("[data-token-balance]").textContent=connected?label+" "+tokenNumber(buying?ledger.cash:balance,balance<.0001?10:6)+" "+payUnit:"未连接";
     find("[data-token-pay-unit]").textContent=payUnit;
-    find("[data-token-estimate-label]").textContent=buying?"预计买入":"卖出成交额";
+    find("[data-token-estimate-label]").textContent=buying?"预计买入":unresolved?"参考成交额":"预计成交额";
     find("[data-token-estimate]").textContent=invalid?"—":buying?tokenNumber(quantity,quantity<.01?10:4)+" "+data.symbol:cashAmount(principal);
     find("[data-token-fee]").textContent=invalid?"—":cashAmount(fee);
-    find("[data-token-total-label]").textContent=buying?"合计支付":"卖出实收";
+    find("[data-token-total-label]").textContent=buying?"合计支付":unresolved?"预计实收":"卖出实收";
     find("[data-token-pay-summary]").textContent=invalid?"—":cashAmount(buying?payment:net);
     const note=find("[data-token-wallet-note]");
-    note.textContent=!connected?"连接演示钱包后可交易。":over?"超过可用余额。":invalid&&amount.value?"请输入有效的正数。":
-      supported?"此持仓已支持剧集，卖出生效规则待定。当前仅可查看报价。":
-      unresolved?"多笔购入或成本待核对，部分卖出的成本规则待定，仅展示报价。":
-      buying?(a.units?"多笔购入后，成本和部分卖出规则待定。":"本金满 $5 可观影，手续费另计。"):"普通卖出不退预售创作费。锁仓和保证金不可卖出。";
+    const locked=[a.locked&&"ve 锁仓 "+tokenNumber(a.locked,10)+" 枚",a.bond&&"保证金 "+tokenNumber(a.bond,10)+" 枚"].filter(Boolean).join("、");
+    note.textContent=!connected?"连接演示钱包后可交易。":over?(buying?"余额不足，实付金额包含手续费。":"超过未锁定数量。"):
+      invalid&&amount.value?"请输入有效的正数。":buying?purchaseNotice(a):
+      !a.units?"当前没有持仓，可输入数量查看参考报价。":
+      locked?locked+"，不可卖出。":unresolved?"":"普通卖出不退预售创作费。";
+    note.hidden=!note.textContent;
     note.classList.toggle("trade-error",connected && (over || invalid && !!amount.value));
-    wallet.textContent=!connected?"连接钱包":unresolved?"仅可查看报价":invalid||over?(buying?"买入 $":"卖出 $")+data.symbol:
+    wallet.textContent=!connected?"连接钱包":!buying&&!balance?"暂无可卖数量":
+      unresolved?(limits.wholeOnly&&!amount.value?"仅支持全部卖出":"仅可查看报价"):invalid||over?(buying?"买入 $":"卖出 $")+data.symbol:
       (buying?"买入 · 实付 ":"卖出 · 实收 ")+cashAmount(buying?payment:net);
     wallet.disabled=connected&&(over||invalid||unresolved);
     for(const b of presets)b.disabled=!connected||balance<=0;
@@ -435,6 +443,9 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
     find(".deal-presets").hidden=side!=="buy";
     find(".sell-presets").hidden=side!=="sell";
     keep.hidden=side!=="sell"||!keep.children.length;
+    const maxSell=find('.sell-presets [data-token-share="1"]');
+    maxSell.textContent=connected&&limits.wholeOnly?"全部":"最大";
+    maxSell.classList.toggle("full-exit",connected&&limits.wholeOnly);
     markPressed(sideButtons, sideButtons.find((button) => button.dataset.tokenSide === side));
     showQuote();
   }

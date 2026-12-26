@@ -26,6 +26,27 @@ function available(film){
 function liquidUnits(a){
   return Math.max(0,roundTo(a.units-a.locked-a.bond));
 }
+// Describe the existing demo limits. A support allocation is part of the unlocked
+// balance, but the current demo cannot sell ANY of this position after supporting.
+function positionLimits(a){
+  const unlocked=liquidUnits(a);
+  const backed=Object.values(a.support).reduce((sum,n)=>sum+n,0);
+  const free=Math.max(0,unlocked-backed);
+  const mixed=a.lots>1 || a.cost===null;
+  const quoteOnly=backed>0 || (mixed && unlocked<a.units);
+  const wholeOnly=mixed && !quoteOnly && a.units>0;
+  let reason="";
+  if(backed>0)reason=`已支持剧集 ${tokenNumber(backed,10)} 枚，该叙事全部持仓暂停卖出，仅可查看报价。`;
+  else if(quoteOnly)reason="购入成本待核对，暂不支持部分卖出。持仓中有锁定数量，目前仅可查看报价。";
+  else if(wholeOnly)reason=a.lots>1?"多笔购入的成本待核对，部分卖出仅显示报价。选择「全部」可卖出全部持仓。":"持仓成本待核对，部分卖出仅显示报价。选择「全部」可卖出全部持仓。";
+  else if(!unlocked && a.units)reason="全部持仓已锁定，暂无可卖数量。";
+  return {unlocked,backed,free,quoteOnly,wholeOnly,reason};
+}
+function purchaseNotice(a){
+  if(!a.units)return "购入本金满 $5 可观影，手续费另计。";
+  if(a.lots>1 || a.cost===null)return "持仓成本待核对，暂不支持部分卖出。";
+  return "追加买入后，持仓本金和浮动盈亏将显示为待核对，暂不支持部分卖出。";
+}
 function openingMarket(film){
   const sale=saleFor(film);
   if(sale?.status!=="open")return;
@@ -186,7 +207,7 @@ function updateBalance(f){
   persistModel();
   renderPage(activePage,false);
 }
-function transactionResult(f,q,intent) {
+function transactionResult(f,q,intent,realized) {
   const buy=q.side==="buy", symbol=demoMarkets[f.id].symbol;
   const studio=projectEditAccess(f).canEdit;
   const watch=mayWatch(f)&&routes.has(routeHash("player",f));
@@ -199,7 +220,8 @@ function transactionResult(f,q,intent) {
   const next=[...new Set([intent,"watch","create","support","lock"])].map(key=>actions[key]).filter(Boolean);
   openSheet(buy?"买入成功":"卖出成功",`<div class="sf-stack trade-result">
     <h3>${buy?"买入":"卖出"} ${tokenNumber(q.quantity,10)} $${symbol}</h3>
-    ${detailRows([[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)],["当前持仓",tokenNumber(account(f).units,10)+" $"+symbol]])}
+    ${detailRows([[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)],["当前持仓",tokenNumber(account(f).units,10)+" $"+symbol],
+      !buy&&["已实现盈亏 · 未扣费",tradePnl(realized)]].filter(Boolean))}
     <p>${gateMessage(f)} · ${studio?"可参与共创":"共创持仓未达标"}</p>
     ${buy?`<div class="trade-next">${next.join("")}</div>`:""}
     <a class="text-button" href="#wallet/orders" data-route>查看交易记录 ${icon("right")}</a></div>`);
@@ -213,9 +235,10 @@ function confirmTrade(f,q,afterTrade){
   const symbol=demoMarkets[f.id].symbol;
   tradeConfirmation({title:f.title, symbol, ledger:book, position:account(f), minimum:demoMarkets[f.id].editMinimum,
     canTrade:()=>walletIsConnected()&&!isPresale(f),
-    onTrade(creators){
-      book.orders.push({id:f.id,side:q.side,time:Date.now(),amount:q.principal,fee:q.fee,quantity:q.quantity});
-      recordAllocation(f,creators,"交易手续费");
+    onTrade(creators,realized){
+      const position=account(f);
+      book.orders.push({id:f.id,side:q.side,time:Date.now(),amount:q.principal,fee:q.fee,quantity:q.quantity,
+        balanceAfter:position.units,costAfter:position.cost,realized,receipt:recordCreatorFee(f,creators,"交易手续费")});
       const intent=activePage.tradeIntent;
       if(intent){
         const url=routeHash("watch-detail",f)+"/trade";
@@ -225,7 +248,7 @@ function confirmTrade(f,q,afterTrade){
       updateBalance(f);
       if(afterTrade && mayWatch(f))return afterTrade();
       if(!activePage.section)focusStorySection({section:"trade"});
-      transactionResult(f,q,intent);
+      transactionResult(f,q,intent,realized);
     }
   },q);
 }
@@ -255,12 +278,13 @@ function tradeConfirmation({title,symbol,ledger,position:a,minimum,canTrade,onTr
     <h3>${htmlText(title)}</h3>
     ${detailRows([["数量",tokenNumber(q.quantity,10)+" $"+symbol],["成交额",cashAmount(q.principal)],["手续费 · 1%",cashAmount(q.fee)],[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)]])}
     ${buy?"":sellPreview(a,q.quantity,minimum)}
-    <p>${buy?"手续费不计入观影本金。"+(a.units?"多笔买入后，成本核算与部分卖出暂不支持。":""):"普通卖出不退预售创作费。"}</p>
+    <p${buy&&a.units?' class="trade-notice"':""}>${buy?purchaseNotice(a):"普通卖出不退预售创作费。"}</p>
     <details><summary>手续费去向</summary><p>创作者 ${cashAmount(creators)}，平台 ${cashAmount(roundTo(q.fee-creators))}。</p></details>
     <button class="button primary" id="execute">确认模拟${buy?"买入":"卖出"} · ${cashAmount(buy?q.payment:q.net)}</button></div>`);
   sheet.querySelector("#execute").onclick=event=>{
     if(!canTrade() || (buy?q.payment>ledger.cash:q.quantity>liquidUnits(a)||remainingCost===null||Object.values(a.support).some(Boolean)))return;
     event.currentTarget.disabled=true;
+    const realized=buy||a.cost===null||remainingCost===null?null:roundTo(q.principal-(a.cost-remainingCost));
     if(buy){
       // Preserve already proven access. Do not estimate a mixed-lot basis.
       if(!a.units){a.cost=q.principal;a.lots=1;a.proven=false;}
@@ -272,7 +296,7 @@ function tradeConfirmation({title,symbol,ledger,position:a,minimum,canTrade,onTr
       if(!remaining){a.lots=0;a.proven=false;}
     }
     ledger.cash=roundTo(ledger.cash+(buy?-q.payment:q.net));
-    onTrade(creators);
+    onTrade(creators,realized);
   };
 }
 function detailRows(rows){

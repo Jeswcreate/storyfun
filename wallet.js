@@ -82,12 +82,8 @@ function renderWalletStoryNodes(){
       <summary>${htmlText(row.title)} · ${row.income?money(row.income):row.isDraft?"草稿":"正在统计"}</summary>
       <p>${htmlText(film.title)} · ${htmlText(seriesName(state))} · 第 ${episodeNo(state)} 集 · ${htmlText(assigned?.name||v?.sheet.name||"剧组待确认")}</p>
       ${detailRows([["我的岗位",sample?"编剧 · Alice":row.roles.join("、")],["本片比例",row.receipt?row.receipt.percent+"%":pct!==undefined?pct+"%":"待确认"],["应收现金",row.income?money(row.income):"正在统计"],["已支付",money(row.income)]])}
-      ${sample?`<p>已结算示例 · 两项现金收入合计 $240,000。冻结之后按 30% 获得 $72,000。</p>
-        <details><summary>查看收入来源和各剧集分配</summary>
-          <p>历史算例中，预售本金 $500,000 进入回购储备，本期假设共创池全部释放，期间支持度不变。</p>
-          ${detailRows([["创作费 · 20%","$100,000"],["普通买卖成交额","$20,000,000"],["手续费 · 1%","$200,000"],["平台 · 手续费的 30%","$60,000"],["创作者 · 手续费的 70%","$140,000"],["快讯发出前 · 50%","$120,000"],["冻结之后 · 30%","$72,000"],["理赔来电 · 20%","$48,000"]])}
-        </details>
-        ${detailRows([["沿用 10 / 30 分钟","−$24,000"],["新片可分","$48,000"],["本片有效播放","500 / 2,000"],["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
+      ${sample?`<p>历史结算示例 · 沿用原始凭证</p>
+        ${detailRows([["本片应收","$12,000"],["收款凭证","LAST · 001 · Alice"]])}
         ${splitDisplay(exampleShares,12000)}`:v?splitDisplay(v.sheet.rows):""}
       <div class="node-actions">
       ${projectEditAccess(film).canEdit?workNodeButton(film,state.edition,row.id,"查看分支详情"):""}
@@ -95,12 +91,36 @@ function renderWalletStoryNodes(){
       <a class="text-button" data-story-id="${film.id}" data-story-edition="${state.edition}" ${routeLink("studio-detail",film)}>查看所属叙事 ${icon("right")}</a></div>
     </details>`;
   }));
-  return `<div class="sf-stack"><p>现金收入来自共创池已释放的创作费和交易手续费的 70%。点击作品查看结算。</p>${rows.join("")||"暂无参与的节点"}</div>`;
+  return `<div class="sf-stack"><p>以下为我参与的作品，展开可查看分配比例与支付记录。</p>${rows.join("")||"暂无参与的节点"}</div>`;
 }
+// Only recorded trades have a fee and a realizable sale basis. Demo starting balances are not trades.
+function tradingStats(id) {
+  const orders=book.orders.filter(o=>o.side && (!id||o.id===id));
+  const sales=orders.filter(o=>o.side==="sell");
+  const fees=orderTotals(orders).fee;
+  const realized=sales.every(o=>Number.isFinite(o.realized))
+    ? roundTo(sales.reduce((sum,o)=>sum+o.realized,0)) : null;
+  return {count:orders.length,fees,realized};
+}
+function tradePnl(value) {
+  if(value===null)return "待核对";
+  return (value>0?"+":"")+(Math.abs(value)<.01?cashAmount(value):money(value));
+}
+function tradeSummary(id) {
+  const stats=tradingStats(id);
+  if(!stats.count)return "";
+  return `<div class="trade-totals">
+    <span>已实现盈亏 · 未扣费<strong>${tradePnl(stats.realized)}</strong></span>
+    <span>累计交易手续费<strong>${cashAmount(stats.fees)}</strong></span>
+  </div>`;
+}
+
 function walletOrder(o) {
   const f = films.find(item=>item.id===o.id);
   if (!f) return "";
   const sell = o.side==="sell";
+  const receipt=book.receipts[o.receipt];
+  const creatorFee=receipt?.amount??roundTo(o.fee*.7);
   const status = o.side ? (sell?"卖出":"买入") : {held:"托管中",refund:"已退款",issued:"已交付"}[o.status];
   const total = cashAmount(roundTo(o.amount+(sell?-o.fee:o.fee)));
   const amountLabel = o.side ? (sell?"实收":"实付") : {held:"合计托管",refund:"原路退回",issued:"实付"}[o.status];
@@ -109,7 +129,15 @@ function walletOrder(o) {
     <summary>${htmlText(f.title)} · ${o.side?"":"预售"}${status} · ${total}</summary>
     <p>${new Date(o.time).toLocaleString("zh-CN")}</p>
     ${detailRows([[o.side?"成交额":"购币本金",cashAmount(o.amount)],[o.side?"手续费 · 1%":"创作费 · 20%",cashAmount(o.fee)],
-      [amountLabel,total],[unitsLabel,tokenNumber(o.quantity,10)+" $"+demoMarkets[f.id].symbol]])}
+      [amountLabel,total],[unitsLabel,tokenNumber(o.quantity,10)+" $"+demoMarkets[f.id].symbol],
+      o.side&&["成交均价",cashAmount(roundTo(o.amount/o.quantity))+" / 枚"],
+      sell&&["已实现盈亏 · 未扣费",tradePnl(o.realized??null)],
+      o.balanceAfter!==undefined&&["成交后持仓",tokenNumber(o.balanceAfter,10)+" 枚"],
+      o.costAfter!=null&&["成交后本金",accessMoney(o.costAfter)]].filter(Boolean))}
+    ${o.side?`<details class="fee-breakdown"><summary>手续费去向</summary>
+      ${detailRows([["创作者 · 70%",cashAmount(creatorFee)],["平台 · 30%",cashAmount(roundTo(o.fee-creatorFee))]])}
+      <p>${receipt?.status==="pending"?"创作者份额待结算。":""}按支持度和有效观看时长分给符合条件的剧集。</p>
+    </details>`:""}
     ${o.status==="held"?"<p>款项已托管，暂未计入持仓。到期未能开盘，本金和创作费全额原路退回。</p>":""}
     ${releaseLink(f)}
   </details>`;
@@ -118,18 +146,33 @@ function walletOrder(o) {
 function walletOrders(filmId){
   const orders=book.orders.filter(o=>!filmId || o.id===filmId).reverse();
   if(filmId && !orders.length)return '<p class="sf-note">暂无本叙事的交易记录</p>';
-  return `<div class="sf-stack">${orders.map(walletOrder).join("")||
+  return `<div class="sf-stack">${tradeSummary(filmId)}${orders.map(walletOrder).join("")||
     `<p>暂无交易记录</p><a class="text-button" ${routeLink("watch-list")}>浏览叙事 ${icon("right")}</a>`}</div>`;
 }
 
+function settlementGuide(){
+  return `<details class="sf-box payout-guide">
+    <summary>剧集分账规则与算例</summary>
+    <p>创作费只分给开盘时已上架的合格首期剧集。手续费分成面向结算时所有已上架的剧集。两笔收入分别按支持度和有效观看时长占比分配，再按正片有效时长和分配表结算到人。</p>
+    <h3>FTX · 白皮书算例</h3>
+    <p>本例分配创作费 10 万美元、手续费分成 14 万美元。假设支持度与有效时长各占 50%，正式权重待定。</p>
+    <div class="split-example">
+      <span>剧集</span><span>创作费</span><span>手续费分成</span>
+      <b>遗失的对账单</b><span>$55,000</span><span>$49,000</span>
+      <b>直播前九十秒</b><span>$45,000</span><span>$42,000</span>
+      <b>第七行</b><span>非首期</span><span>$49,000</span>
+    </div>
+    <p>《直播前九十秒》合计获得 $87,000。正片《耳机里的声音》占全剧有效时长的 20%，分得 $17,400。编剧孟瑶按本片分配表的 20% 获得 $3,480。</p>
+  </details>`;
+}
 function walletRevenue(){
-  const receipts=[...book.receipts].reverse();
-  return `<div class="sf-stack">${renderWalletStoryNodes()}
+  const legacy=book.receipts.filter(row=>row.versions).reverse();
+  return `<div class="sf-stack">${settlementGuide()}${renderWalletStoryNodes()}
     ${book.credits.length?`<p>AI 制作额度已领取 ${book.credits.length} 次，仅用于制作。</p>`:""}
-    ${receipts.length?`<details class="sf-box"><summary>剧集分配记录 · ${receipts.length} 笔</summary>
-      <p>交易手续费的剧集分配示例，个人收入以作品结算为准。</p>
-      ${receipts.map(row=>`<details class="sf-box"><summary>$${demoMarkets[row.id].symbol} · ${row.source} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
-        ${detailRows(row.versions.map(x=>[seriesRecordName(row.id,x.name),x.pct===null?"零支持 · 待确认":tokenNumber(x.pct*100,3)+"% · "+cashAmount(roundTo(x.pct*row.amount))]))}</details>`).join("")}</details>`:""}</div>`;
+    ${legacy.length?`<details class="sf-box"><summary>历史支持快照 · ${legacy.length} 笔</summary>
+      <p>保留原有支持记录，仅供回看。</p>
+      ${legacy.map(row=>`<details><summary>$${htmlText(demoMarkets[row.id]?.symbol||"—")} · ${new Date(row.time).toLocaleString("zh-CN")}</summary>
+        ${detailRows(row.versions.map(x=>[seriesRecordName(row.id,x.name),x.pct===null?"暂无支持":tokenNumber(x.pct*100,3)+"%"]))}</details>`).join("")}</details>`:""}</div>`;
 }
 
 function positionInfo(f){
@@ -138,27 +181,46 @@ function positionInfo(f){
   const profit=a.cost===null||value===null?null:roundTo(value-a.cost);
   return {
     basis:a.cost===null?"待核对":accessMoney(a.cost),
-    change:profit===null?"—":(profit>0?"+":"")+money(profit),
+    change:profit===null?"—":tradePnl(profit),
     direction:profit>0?"gain":profit<0?"loss":"",
     rights:[mayWatch(f)?"观影":"",projectEditAccess(f).canEdit?"共创":""].filter(Boolean).join(" · ")||(a.cost===null?"待核对":"未达标")
   };
+}
+function holdingBreakdown(a,limits) {
+  const parts=[
+    ["可支持或锁仓",limits.free,"var(--accent)"],
+    ["已支持剧集",limits.backed,"#62c4c5"],
+    ["ve 锁仓",a.locked,"#ac9eff"],
+    ["提交保证金",a.bond,"#ffbe77"]
+  ].filter(([,n],i)=>i===0||n);
+  if(parts.length===1)return "";
+  return `<div class="holding-parts">
+    <div class="holding-bar" aria-hidden="true">${parts.map(([,n,color])=>`<i style="flex:${n};background:${color}"></i>`).join("")}</div>
+    <div class="holding-legend">${parts.map(([label,n,color])=>`<span style="--part:${color}">${label}<b>${tokenNumber(n,10)}</b></span>`).join("")}</div>
+  </div>`;
 }
 function assetDetail(f){
   const a=account(f), m=demoMarkets[f.id], info=positionInfo(f);
   const backed=Object.entries(a.support).filter(([,n])=>n>0);
   const list=backed.length?publicSeries(f):[];
   const trade=!isPresale(f)&&!f.localProject;
-  openSheet("$"+m.symbol+" · 持仓",`<div class="sf-stack">
-    <h3>${htmlText(f.title)}</h3>
-    ${detailRows([["持仓数量",tokenNumber(a.units,10)],["可用余额",tokenNumber(available(f),10)],
-      a.locked&&["ve 锁仓",tokenNumber(a.locked)],a.bond&&["提交保证金",tokenNumber(a.bond)],
-      ["持仓市值",m.caps?money(a.units*curvePriceAt(m.caps,0)):"暂无报价"],
-      ["剩余购入本金",info.basis],["浮动盈亏 · 未计费用",info.change]].filter(Boolean))}
+  const limits=positionLimits(a);
+  const value=m.caps?money(a.units*curvePriceAt(m.caps,0)):"暂无报价";
+  openSheet("$"+m.symbol+" · 持仓",`<div class="sf-stack holding-detail">
+    <div class="holding-title"><img src="${htmlText(f.cover)}" alt="">${htmlText(f.title)}</div>
+    <div class="balance-pair">
+      <span>持仓市值<strong>${value}</strong></span>
+      <span>浮动盈亏 · 未扣费<strong class="pos-change ${info.direction}">${info.change}</strong></span>
+    </div>
+    ${detailRows([["持仓数量",tokenNumber(a.units,10)+" 枚"],["剩余购入本金",info.basis],
+      a.cost!==null&&a.units&&["平均购入成本",cashAmount(roundTo(a.cost/a.units))+" / 枚"]].filter(Boolean))}
+    ${holdingBreakdown(a,limits)}
+    ${backed.length?`<details><summary>已支持的剧集</summary>${detailRows(backed.map(([i,n])=>[list[i]?seriesName(list[i]):"已支持剧集",tokenNumber(n,10)+" 枚"]))}</details>`:""}
     <p>${gateMessage(f)} · ${projectEditAccess(f).canEdit?"共创已达标":"共创未达标"}</p>
-    ${backed.length?`<details><summary>已支持的剧集</summary>${detailRows(backed.map(([i,n])=>[list[i]?seriesName(list[i]):"已支持剧集",tokenNumber(n)+" 枚"]))}</details>`:""}
+    ${limits.reason&&trade?`<p class="trade-notice">${limits.reason}</p>`:""}
     ${trade?`<div class="asset-actions">
       <a class="button primary" ${storySectionLink(f,"trade")}>买入</a>
-      <a class="button outline" ${storySectionLink(f,"trade/sell")}>卖出</a>
+      <a class="button outline" ${storySectionLink(f,"trade/sell")}>${limits.quoteOnly||!limits.unlocked?"卖出报价":limits.wholeOnly?"全部卖出":"卖出"}</a>
       <button class="button outline" id="lock-ve">锁仓</button></div>
       <a class="text-button" data-route href="#vote/support/${f.id}">支持剧集 ${icon("right")}</a>`:releaseLink(f)}
     <details><summary>市价下跌会影响观影吗？</summary><p>观影看剩余购入本金。单笔买入 500 枚，每枚 $0.01，市值跌到 $2.50 也能继续看。卖出 100 枚后本金剩 $4，下次核验需补足。</p></details>

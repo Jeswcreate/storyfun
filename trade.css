@@ -103,3 +103,65 @@ button.position-line:hover {background:var(--panel)}
   .position-line.currency {grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"asset qty value";gap:12px}
   .currency .pos-qty {text-align:right}
 }
+.trade-totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 0;color:var(--secondary);font-size:12px;font-variant-numeric:tabular-nums}
+.trade-totals strong {display:block;font-size:16px;color:var(--text);margin-top:5px;overflow-wrap:anywhere}
+.trade-totals>span:last-child {text-align:right}
+.token-table-scroll>.sf-stack {padding-block:10px;min-width:0}
+.trade-totals+.sf-box {margin-top:0}
+
+/* Quantities and fees share the wallet's compact mobile layout. */
+.balance-pair,.support-overview,.holding-legend,.power-preview {display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:13px;color:var(--secondary);font-variant-numeric:tabular-nums}
+.balance-pair,.power-preview {justify-content:space-between;gap:12px}
+.balance-pair span {min-width:0;flex:1;overflow-wrap:anywhere}
+.balance-pair>span:last-child {text-align:right}
+.balance-pair strong {display:block;font-weight:650;font-size:clamp(16px,4.6vw,21px);margin-top:4px;color:var(--text)}
+.support-overview strong,.power-preview b {color:var(--accent);font-size:15px}
+.support-overview span,.power-preview b {overflow-wrap:anywhere;min-width:0}
+.holding-detail {gap:12px}
+.holding-title {display:flex;align-items:center;gap:10px;font-weight:600}
+.holding-title img {width:40px;height:40px;object-fit:cover;border-radius:10px}
+.holding-detail .sf-rows {margin:0}
+.holding-detail .sf-rows>div {padding-block:7px}
+.holding-detail .sf-rows dt,.fee-breakdown dt {flex-shrink:0}
+.holding-detail .trade-totals {padding:0}
+.holding-bar {height:6px;display:flex;overflow:hidden;border-radius:8px;margin:4px 0 12px;background:var(--ink)}
+.holding-legend {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100px,100%),1fr));gap:8px;font-size:12px}
+.holding-legend span:before {content:"";display:inline-block;width:7px;height:7px;margin-right:5px;background:var(--part);border-radius:50%}
+.holding-legend b {display:block;color:var(--text);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.sf-stack p.trade-notice,.token-quote p.trade-notice {margin:0;padding:10px 12px;border-radius:10px;background:#ffbe7712;color:#ffcf95;font-size:13px;line-height:1.6}
+.token-quote p.trade-notice {margin-bottom:10px}
+.token-quote .token-presets button.full-exit {color:var(--accent);background:var(--accent-wash)}
+.token-quote .token-wallet:disabled {background:var(--raised)!important;opacity:1;color:var(--muted)}
+.lock-manage,.support-amount {gap:13px}
+.qty-input {position:relative}
+.qty-input .sf-input {padding-right:70px}
+.qty-input .text-button {position:absolute;right:4px;bottom:1px;min-height:44px;padding-inline:10px;color:var(--accent)}
+.lock-manage .text-button,.support-amount .text-button,.holding-detail .text-button {min-height:44px;justify-content:center}
+#lock-msg {color:var(--negative)}
+.fee-breakdown {margin-top:10px}
+.fee-breakdown summary,.holding-detail summary,.lock-manage summary {font-size:14px}
+.payout-guide h3 {margin:18px 0 5px;font-size:16px}
+.split-example {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 20px;font-size:14px;margin:14px 0;font-variant-numeric:tabular-nums}
+.split-example>*:not(:nth-child(3n+1)) {text-align:right}
+.split-example>*:nth-child(-n+3) {color:var(--secondary)}
+@media(max-width:600px) {
+  .split-example {gap:10px 7px;font-size:13px}
+  .trade-totals strong {font-size:15px}
+  .trade-totals {padding:4px 0}
+  .holding-detail .sf-rows>div {font-size:13px}
+  .support-overview {gap:8px 12px}
+  .support-overview span {flex:1 0 40%}
+  .support-overview strong {display:block}
+  #sheet:has(.holding-detail,.support-amount,.lock-manage) {margin:auto auto 0;inset-block:var(--safe-top) 0;max-width:100vw;width:100%;max-height:calc(100dvh - var(--safe-top) - 12px);border-radius:18px 18px 0 0;padding-bottom:var(--safe-bottom)}
+  .asset-actions .button {padding-inline:8px;font-size:14px}
+  .holding-detail .text-button {min-height:40px}
+}
+@media(max-width:360px) {
+  .split-example {font-size:12px}
+  .holding-legend {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:700px) {
+  .split-example {grid-template-columns:minmax(0,1fr) 20% 22%}
+}
+.trade-confirm .sf-rows dd,.token-quote .token-quote-summary dd {word-break:normal}
+
