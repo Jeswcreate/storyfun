@@ -96,16 +96,23 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
 }
 
 /* 发行阶段与交易 */
-.release-filters {display:flex;gap:6px;margin:-4px 0 20px}
+.release-filters {display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 20px}
 .release-filters button {border:0;border-radius:10px;color:var(--secondary);background:transparent;min-height:44px;padding:8px 18px;font-weight:600}
 .release-filters button:hover {background:var(--panel);color:var(--text)}
 .release-filters [aria-pressed=true] {color:var(--accent);background:var(--accent-wash)}
+.verification-example a {display:block;max-width:620px;text-decoration:none}
+.verification-example .demo-banner>div {width:min(100%,390px);padding:20px}
+.verification-example h3 {margin:6px 0;font-size:22px}
+.verification-example p {margin-bottom:14px}
+.verification-example a:hover span:last-child {text-decoration:underline}
 .market-badge {position:absolute;top:12px;left:12px;background:#111213db;border-radius:6px;padding:4px 9px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12px}
 .market-badge::before {content:"";width:6px;height:6px;border-radius:50%;background:var(--secondary)}
 .market-badge[data-stage=open]::before {background:var(--positive)}
 .market-badge[data-stage=presale] {background:var(--accent);color:var(--ink)}
 .market-badge[data-stage=presale]::before {background:currentColor}
 .market-badge[data-stage=announced]::before {background:#ffcc71}
+.market-badge[data-stage=verification] {color:#ffcc71}
+.market-badge[data-stage=verification]::before {background:currentColor}
 .sf-offer {display:grid;gap:7px;margin:0;font-variant-numeric:tabular-nums}
 .sf-offer b,.goal-status {color:var(--accent)}
 .trade-link,.held-summary {display:inline-flex;align-items:center;gap:6px;color:var(--accent);text-decoration:none;font-weight:600;min-height:44px;font-size:14px}
@@ -129,6 +136,10 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
 .release-steps [aria-current] {color:var(--accent);font-weight:650}
 .release-steps [aria-current]::before {background:currentColor}
 .release-steps .icon {color:var(--accent);width:15px;height:15px}
+.release-steps .failed,.release-steps .failed .icon,.launch-criteria .failed {color:var(--negative)}
+.release-steps .failed {font-weight:650}
+.release-steps .failed::before {background:currentColor}
+.release-steps .failed .icon {stroke-width:3}
 [data-stage=refund] .release-steps [aria-current] {color:var(--text)}
 .release h3 {font-size:18px}
 .release-overview {padding:12px 0}
@@ -198,7 +209,7 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
 @media(max-width:375px) {
   .release-filters button,.release-title small {font-size:12px}
   .release-steps {font-size:11px}
-  .release-steps .icon {display:none}
+  .release-steps .passed .icon {display:none}
   .sale-goal {font-size:12px}
   .release-title small {flex-basis:100%}
   .token-quote .token-quote-summary dt,.sale-order .sf-rows>div {font-size:12px}
@@ -235,8 +246,7 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
 .demo-page fieldset button {flex:1;min-height:44px;border-radius:8px;font-size:14px}
 .demo-page fieldset button[aria-pressed=true] {background:var(--accent-wash);color:var(--accent);font-weight:600}
 .demo-page fieldset button[data-value=false][aria-pressed=true] {color:var(--negative);background:color-mix(in srgb,var(--negative) 12%,var(--ink))}
-.demo-page .demo-failure {color:var(--negative)}
-.demo-page [data-demo-summary] h3+p,.demo-page .demo-receipt+p {margin-top:6px}
+.demo-page .demo-receipt+p {margin-top:6px}
 .demo-page .sale-amount small {font-size:15px;font-weight:400;letter-spacing:0}
 .token-detail.demo-trade {margin:0}
 .demo-page .demo-receipt {color:var(--accent)}

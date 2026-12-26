@@ -10,7 +10,7 @@ function initializeCrew(film,team){
   const members={lead:["lead"],producer:["video"],reviewer:["review"],writer:["script"],artist:["art"]};
   if(mine&&teamRoles[mine])members.self=[mine];
   if(saleFor(film)?.approved)members.self=requiredJobs.slice();
-  const name=saleFor(film)?.approved?"首期剧组":film.id==="snow-beyond-the-hill"?"雪线剧组":"星野剧组";
+  const name=saleFor(film)?.approved?(saleFor(film).sampleCrew||"首期剧组"):film.id==="snow-beyond-the-hill"?"雪线剧组":"星野剧组";
   team.data.groups=[{name,members}];
   team.data.active=0;
 }
@@ -34,7 +34,7 @@ function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePag
   const target=node??(activePage.view==="branch-detail"&&filmStates.get(activePage.film.id)===state?activePage.node:undefined);
   openSheet("选择剧组",`<div class="sf-stack hub-join">
     <div><h3>${htmlText(state.film.title)} · ${applicant?"提交剧集":editionName(state)}</h3>
-      <p>${early?"预售期仅获批的首期剧组可以制作。":htmlText(reason)||"选择本次参与制作的剧组。可随时切换，原作品归属和分账不变。"}</p></div>
+      <p>${early?"开盘前仅获批的首期剧组可以制作。":htmlText(reason)||"选择本次参与制作的剧组。可随时切换，原作品归属和分账不变。"}</p></div>
     <div class="hub-options">${groups.map(g=>`<label class="hub-identity">
       <input type="radio" name="crew" value="${g.id}" ${g===selected?"checked":""} ${permits(g)?"":"disabled"}>
       <div><b>${htmlText(g.name)}</b><small>${g.createdBy===crewActor?"我创建的":"我加入的"} · ${htmlText(roleNames(g.members[crewActor])||"待分配岗位")}</small>
@@ -163,7 +163,7 @@ function splitEditor(state,id,g,board,v,refresh,series){
 // An approved first crew can submit the prebuilt complete edition, independently of open-market ballots.
 function firstEditionReview(state){
   const film=state.film,sale=saleFor(film),g=currentCrew(state.team);
-  if(!sale?.approved||sale.status!=="presale"||!projectEditAccess(film).canEdit)return;
+  if(!sale?.approved||!earlyPhase(film)||!crewCanEnter(state,g))return;
   const rows=Object.values(film.story).map(node=>[node.title,"成片齐备 · 已验收"]);
   const done=sampleApproved(film);
   openSheet("首期完整剧集 · 平台审核",`<div class="sf-stack">
@@ -172,19 +172,30 @@ function firstEditionReview(state){
     ${detailRows(rows)}
     <details><summary>查看各片分配表</summary>${rows.map(([title])=>`<h4>${htmlText(title)}</h4>${splitDisplay([["林一","导演",30],["许宁","编剧",20],["陈遇","制作",40],["周岚","监制",10]])}`).join("")}</details>
     <p>${submissionNote(true)}</p>
-    ${done?'<b>已通过平台审核并上架，等待开盘核验</b>':'<button class="button primary" id="send-initial">提交完整剧集</button>'}
+    ${done?'<b>已通过平台审核并上架，等待开盘核验</b>':sale.sampleReview?
+      '<b>整剧已提交，平台审核中</b><button class="button primary" id="approve-initial">模拟平台审核通过并上架</button>':
+      '<button class="button primary" id="send-initial">提交完整剧集</button>'}
     <a class="text-button" ${storySectionLink(film,"trade")}>查看预售及开盘条件 ${icon("right")}</a>
   </div>`);
   if(done)return;
-  const send=sheet.querySelector("#send-initial");
-  send.onclick=()=>{
+  const save=changes=>{
+    const current=saleFor(film);
+    if(!earlyPhase(film)||!crewCanEnter(state,g)||sampleApproved(film))return false;
+    return saveBookFields({sales:{...book.sales,[film.id]:{...current,...changes}}});
+  };
+  if(sale.sampleReview){
+    sheet.querySelector("#approve-initial").onclick=()=>{
+      if(!saleFor(film).sampleReview||!save({sampleReview:false,sampleComplete:true,complete:true}))return;
+      renderPage(activePage,false);
+      notify("整剧已审核上架，等待开盘核验");
+    };
+    return;
+  }
+  sheet.querySelector("#send-initial").onclick=()=>{
     if(!g.members[crewActor]?.includes("lead")||!crewCanEnter(state,g))return notify("仅获批剧组的导演可以提交完整剧集");
     if(!covered(g.members))return showCrewRoles(state,{reason:"请在首期剧组中补齐必填岗位",done:()=>firstEditionReview(state)});
-    send.textContent="模拟平台独立审核通过并上架";
-    send.onclick=()=>{
-      book.sales[film.id]={...sale,sampleComplete:true,complete:true};
-      persistModel();renderPage(activePage,false);
-      notify("完整剧集已通过审核并上架，等待到期核验");
-    };
+    if(saleFor(film).sampleReview||!save({sampleReview:true}))return;
+    renderPage(activePage,false);
+    firstEditionReview(state);
   };
 }

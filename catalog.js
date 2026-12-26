@@ -42,7 +42,7 @@ function renderTokenMarket(film) {
 function catalogShortcut(film,featured=false) {
   if (film.localProject) return "";
   if (isPresale(film)) {
-    const label = {announced:"定档详情",presale:"参与预售",refund:"退款详情"}[saleStage(film)];
+    const label = {announced:"定档详情",presale:"参与预售",verification:"核验进度",refund:"退款详情"}[saleStage(film)];
     return `<a class="catalog-shortcut" ${storySectionLink(film,"trade")}>${label}${icon("right")}</a>`;
   }
   if (!routes.has(routeHash("player",film))) return "";
@@ -54,7 +54,7 @@ function catalogShortcut(film,featured=false) {
 }
 
 function seriesLine(film) {
-  if(earlyPhase(film))return `<div class="series-line"><span>首期策划</span><div>${plansFor(film).slice(0,3).map(p=>`<span>《${htmlText(p.title)}》</span>`).join("")}</div></div>`;
+  if(earlyPhase(film))return `<div class="series-line"><span>${saleStage(film)==="verification"?"参与剧集":"首期策划"}</span><div>${plansFor(film).filter(p=>applicationsOpen(film)||p.approved).slice(0,3).map(p=>`<span>《${htmlText(p.title)}》</span>`).join("")}</div></div>`;
   return `<div class="series-line"><span>剧集</span><div>${seriesList(film).map(s=>`<span>《${htmlText(seriesName(s))}》</span>`).join("")}</div></div>`;
 }
 
@@ -93,7 +93,7 @@ function renderFilmCard(film, state) {
     ? "预售价 "+cashAmount(salePrice(film))+" / 枚" : "";
   return `
     <article class="catalog-card film-card">
-      <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="lazy" decoding="async">
+      <div class="catalog-art"><img src="${htmlText(film.cover)}" alt="" loading="${saleStage(film)==="verification"?"eager":"lazy"}" decoding="async">
         ${local?"":`<span class="market-badge" data-stage="${saleStage(film)}">${phaseNames[saleStage(film)]}</span>`}
       </div>
       <div class="catalog-copy">
@@ -114,10 +114,20 @@ function renderWatchList(main, catalog, filmStates) {
   const rank = film => film.id === trainId ? 0 : film.id === "ftx-verdict" ? 1 : 2;
   const films = [...catalog].sort((a,b) => rank(a)-rank(b));
   const featured = films.find((film) => film.id === trainId);
-  const stages = {all:"全部", announced:phaseNames.announced, presale:phaseNames.presale, open:phaseNames.open, refund:phaseNames.refund};
+  const stages = {all:"全部", ...phaseNames};
   const filters = `<div class="release-filters" role="group" aria-label="按发行阶段筛选叙事">
     ${Object.entries(stages).map(([key, name]) =>
       `<button type="button" data-stage-filter="${key}" aria-pressed="${key==="all"}">${name}</button>`).join("")}
+  </div>
+  <div class="verification-example" hidden>
+    <a class="demo-banner" href="#watch/release-demo/verification" data-route>
+      <img src="assets/n-crash.webp" alt="">
+      <div><span>发行演示 · 待核验</span>
+        <h3>${releaseDemoTitle}</h3>
+        <p>票房已达标，等待首期剧集上架。</p>
+        <span>查看核验进度 ${icon("right")}</span>
+      </div>
+    </a>
   </div>`;
   renderCatalog(main, {
     heading: "叙事",
@@ -141,7 +151,9 @@ function renderWatchList(main, catalog, filmStates) {
       row.hidden = key!=="all" && (films[index].localProject || saleStage(films[index])!==key);
       if (!row.hidden) count++;
     });
-    main.querySelector(".catalog-entries .section-meta").textContent = `共 ${count} 个`;
+    const example = key==="verification" && !count;
+    main.querySelector(".verification-example").hidden = !example;
+    main.querySelector(".catalog-entries .section-meta").textContent = example ? "1 个演示" : `共 ${count} 个`;
   }
   if (history.state?.filmStage in stages) filterList(history.state.filmStage);
   for (const b of buttons) b.onclick=()=>{
@@ -190,7 +202,7 @@ function renderStudioList(main, films, filmStates) {
             <div class="project-title"><h2>${htmlText(film.title)}</h2>
               ${access.balance !== null ? `<span class="crew-badge" data-state="${status.group}">${status.label}</span>` : ""}
             </div>
-            ${earlyPhase(film)?`<p class="project-series">${plansFor(film).map(p=>`《${htmlText(p.title)}》`).join("")}</p>`:film.topic ? `<p class="project-series ftx-roles">${seriesList(film).map(item=>{
+            ${earlyPhase(film)?`<p class="project-series">${plansFor(film).filter(p=>applicationsOpen(film)||p.approved).map(p=>`《${htmlText(p.title)}》`).join("")}</p>`:film.topic ? `<p class="project-series ftx-roles">${seriesList(film).map(item=>{
               const crew=seriesCrew(item);
               return `<span>《${htmlText(seriesName(item))}》${crew?" · "+htmlText(crew):""}</span>`;
             }).join("")}</p>` : ""}
@@ -252,7 +264,7 @@ function renderProjectEarnings(film, state, { balance, canEdit }) {
 }
 
 function renderProjectAccess({ symbol, balance, editMinimum, canEdit, early, stage }, showStatus = true) {
-  if(early)return `<div class="project-access"><span class="project-token">$${symbol}</span><span>${stage==="refund"?"未开盘，预售款已退回":stage==="announced"?"定档公示中":canEdit?"首期剧组已获批":"预售期仅获批首期剧组可制作"}</span></div>`;
+  if(early)return `<div class="project-access"><span class="project-token">$${symbol}</span><span>${stage==="refund"?"未开盘，预售款已退回":stage==="announced"?"定档公示中":stage==="verification"?"待核验 · 预购款托管中":canEdit?"首期剧组已获批":"预售期仅获批首期剧组可制作"}</span></div>`;
   const status = balance === null ? "待连接钱包" : canEdit ? "持仓达标" : balance === 0 ? "未持仓" : "持仓不足";
   return `
     <div class="project-access">

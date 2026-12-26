@@ -5,18 +5,28 @@ const trainId = "after-last-train";
 const modelKey = "storyfun-model-021";
 const book = readLocal(modelKey, { accounts:{}, sales:{}, orders:[], requests:[], credits:[], box:{}, choices:{}, support:[], receipts:[] });
 const phaseExamples = {
+  "celsius-freeze": {status:"verification", base:108000, min:100000, date:"1 月 12 日 20:00", approved:true, sampleCrew:"青禾剧组"},
+  "quadriga-ledger": {status:"verification", base:96400, min:80000, date:"1 月 14 日 20:00", approved:true, sampleCrew:"寻迹剧组", sampleReview:true},
+  "circle-weekend": {status:"verification", base:150000, min:120000, date:"1 月 16 日 20:00", sampleCrew:"时针剧组", complete:true},
   "dune-post-office": {status:"presale", base:84320, min:100000, date:"1 月 18 日 20:00"},
   "paper-moon": {status:"presale", approved:true, base:129600, min:120000, date:"1 月 20 日 20:00"},
   "borrowed-wind": {status:"announced", base:0, min:90000, date:"2 月 10 日 20:00"},
   "spring-repair-station": {status:"refund", base:52400, min:80000, reason:"预售票房未达标", date:"12 月 12 日 20:00"}
 };
-const phaseNames = {presale:"预售中",announced:"已定档",refund:"已退款",open:"已开盘"};
+const phaseNames = {announced:"已定档",presale:"预售中",verification:"待核验",open:"已开盘",refund:"已退款"};
 const money = n => usdFormatter.format(n);
 const roundTo = n => Math.round(n*1e10)/1e10;
 function persistModel() {
   if(!writeLocal(modelKey,book)) notify("存储空间不足，本次更改仅保留在当前页面");
 }
-function saleFor(film){return book.sales[film.id] ?? phaseExamples[film.id];}
+function saleFor(film){
+  const sale=book.sales[film.id] ?? phaseExamples[film.id];
+  if (!sale) return;
+  // Only an explicit presale cutoff ends subscriptions. The published verification
+  // date, hitting the funding goal and platform approval do not close a sale.
+  const ended=sale.status==="presale" && Number.isFinite(sale.presaleEndsAt) && Date.now()>=sale.presaleEndsAt;
+  return ended ? {...sale,status:"verification"} : sale;
+}
 // Shared gate for all stages without an open market, including closed refunds.
 function isPresale(film){return saleStage(film) !== "open";}
 function account(film){return book.accounts[film.id];}
@@ -87,6 +97,7 @@ function gateMessage(film){
   if(!walletIsConnected())return "连接钱包核验观影资格";
   if(saleStage(film)==="refund")return "未开盘，预售款已原路退回";
   if(saleStage(film)==="announced")return "已定档，尚未开始预售";
+  if(saleStage(film)==="verification")return "待核验，预购款仍在托管中";
   if(isPresale(film))return "剧币尚未交付，预售订单不计入持仓";
   if(cost===null)return account(film).proven?"已达观影门槛 · 本金待核对":"持仓成本待核对，暂无法确认观影资格";
   return `剩余本金 ${accessMoney(cost)} · ${cost>=5?"剧集均可看":"观影还差 "+accessMoney(roundTo(5-cost))}`;
@@ -313,10 +324,20 @@ function saleStage(film) {
 
 function releaseSteps(status) {
   const step = { announced:0, presale:1, verification:2, open:3, refund:3 }[status];
-  const labels = ["定档", "预售与制作", "到期核验", step < 3 ? "开盘或退款" : status === "refund" ? "全额退款" : "开盘交易"];
-  return `<ol class="release-steps" aria-label="发行进度">${labels.map((title, i) =>
-    `<li ${i < step ? 'class="passed"' : i === step ? 'aria-current="step"' : ""}>${i < step ? icon("check") : ""}${title}</li>`
-  ).join("")}</ol>`;
+  const refunded = status === "refund";
+  const verification = refunded ? "核验失败" : status === "open" ? "核验通过" : "待核验";
+  const labels = ["定档", "预售与制作", verification, step < 3 ? "开盘或退款" : refunded ? "已退款" : "开盘交易"];
+  return `<ol class="release-steps" aria-label="发行进度">${labels.map((title,i)=>{
+    if (i===2 && refunded) return `<li class="failed">${icon("close")}${title}</li>`;
+    if (i<step) return `<li class="passed">${icon("check")}${title}</li>`;
+    return `<li${i===step ? ' aria-current="step"' : ""}>${title}</li>`;
+  }).join("")}</ol>`;
+}
+
+function verificationProgress(sale) {
+  if (sale.base<sale.min) return "截止票房未达标";
+  if (sale.complete) return "整剧已上架，等待核验";
+  return sale.sampleReview||sale.dramaReview ? "整剧审核中" : "首期剧集制作中";
 }
 
 function saleCard(f) {
@@ -324,13 +345,13 @@ function saleCard(f) {
   const live = sale.status === "presale";
   const following=!!book.saleReminders?.[f.id];
   return `<div class="sf-offer"><span class="token-symbol">剧币 $${demoMarkets[f.id].symbol}</span>
-    ${live ? `<div class="sale-meter"><span>${following?"已开售 · ":""}预售票房 ${money(sale.base)}</span><b>${tokenNumber(100 * sale.base / sale.min, 2)}%</b></div>
+    ${live || sale.status==="verification" ? `<div class="sale-meter"><span>${live?(following?"已开售 · ":"")+"预售票房 "+money(sale.base):verificationProgress(sale)}</span><b>${live?"":"票房 "}${tokenNumber(100 * sale.base / sale.min, 2)}%</b></div>
     <progress aria-label="最低预售票房达成进度" value="${Math.min(sale.base, sale.min)}" max="${sale.min}"></progress>` :
     `<p>${sale.status === "refund" ? htmlText(sale.reason) : (following?"已关注 · ":"预计开盘 · ") + sale.date}</p>`}</div>`;
 }
 
 function releaseLink(film) {
-  const action = {announced:"查看定档信息", presale:"参与预售", refund:"查看退款结果", open:"剧币交易"};
+  const action = {announced:"查看定档信息", presale:"参与预售", verification:"查看核验进度", refund:"查看退款结果", open:"剧币交易"};
   return `<a class="trade-link" ${storySectionLink(film,"trade")}>${action[saleStage(film)]} · $${demoMarkets[film.id].symbol}${icon("right")}</a>`;
 }
 
@@ -352,30 +373,41 @@ function presaleProduction(film){
   return `<button type="button" class="presale-cast" data-plans>
     <span>${icon("people")}参与制作</span><strong>${crews.size} 个剧组 · ${confirmed.length} 部剧集 ${icon("right")}</strong></button>`;
 }
-function releaseOverview(sale, price, firstCrewFilm,film) {
-  const { base, min, complete, status } = sale;
+function releaseCriteria({base,min,complete,status,sampleReview,dramaReview}) {
+  const final = status==="refund";
+  const checks = [[base>=min,"最低预售票房 "+money(min),status==="verification"?"未达标":"待达标"]];
+  // Some older refunds only record the shortfall. Don't infer an editorial failure.
+  if (!final || complete!=null) checks.push([complete,"至少一部整剧审核上架",sampleReview||dramaReview?"审核中":"待上架"]);
+  return `<div class="launch-criteria">
+    <b>${final?"核验结果":"开盘条件"}</b>
+    ${checks.map(([ok,label,pending])=>{
+      const failed = final && !ok;
+      return `<div class="${ok?"met":failed?"failed":""}"><span>${ok?icon("check"):failed?icon("close"):"○"}</span>${label}<small>${ok?"已达标":failed?"未达标":pending}</small></div>`;
+    }).join("")}
+  </div>`;
+}
+
+function releaseOverview(sale, price, firstCrewFilm, film) {
+  const { base, min, status } = sale;
   const announced = status === "announced", refunded = status === "refund";
+  const closed = refunded || status==="verification";
   const goal = base >= min;
   const pool = roundTo(base * .2);
   return `<div class="release-overview">
     ${announced ? `<h3>预售安排</h3>
       ${detailRows([["统一预售价",cashAmount(price)+" / 枚"],["最低预售票房",money(min)]])}` :
-    `<div class="sale-meter"><h3>${refunded?"截止时预售票房":"预售票房"}</h3>
+    `<div class="sale-meter"><h3>${closed?"截止时预售票房":"预售票房"}</h3>
       <span class="goal-status">${tokenNumber(100 * base / min,2)}%</span></div>
       <div class="sale-amount">${money(base)}</div>
       <progress aria-label="最低预售票房达成进度" value="${Math.min(base,min)}" max="${min}"></progress>
       <div class="sale-meter sale-goal"><span>最低票房 ${money(min)}</span>
-      <span>${goal?"票房已达标":(refunded?"差额 ":"还差 ")+money(min-base)}</span></div>
+      <span>${goal?"票房已达标":(closed?"差额 ":"还差 ")+money(min-base)}</span></div>
     ${refunded?detailRows([["已退购币本金",money(base)],["已退创作费",cashAmount(pool)],["累计退款",cashAmount(base+pool)]]):
-      detailRows([["共创池 · 创作费托管中",cashAmount(pool)]])}`}
+      detailRows([["托管中的创作费",cashAmount(pool)]])}`}
     ${!refunded?presaleProduction(film):""}
-    ${!refunded&&!announced?`<div class="launch-criteria">
-      <b>${goal&&complete?"两项达标，等待到期核验":"开盘条件"}</b>
-      ${[[goal,"预售票房达到 "+money(min)],[complete,"至少一部完整剧集审核上架"]].map(([ok,label])=>
-      `<div class="${ok?"met":""}"><span>${ok?icon("check"):"○"}</span>${label}<small>${ok?"已达标":"待达标"}</small></div>`).join("")}
-    </div>`:""}
+    ${announced?"":releaseCriteria(sale)}
     <p>${refunded?"已退本金不计入购币支持额。":announced?"到期时票房和首期整剧上架均达标才开盘，否则全额退款。":
-      "到期核验通过后按预售价交付，否则本金和创作费全额原路退回。"}</p>
+      "核验通过后按预售价交付剧币，否则全额退回本金和创作费。"}</p>
     ${firstCrewFilm ? `<a class="text-button" ${routeLink("studio-detail",firstCrewFilm)}>进入首期制作 ${icon("right")}</a>` : ""}
   </div>`;
 }
@@ -385,6 +417,14 @@ function saleResult(sale, orders, showOrders, emptyMessage="退款示例　预�
     <p>预售同价不限量，无免费预留。</p>
     <p>本金另加 20% 创作费，分开托管，开盘后交付剧币。</p>
     ${showOrders?'<button class="button primary" id="sale-reminder">关注开售</button><small>开售后在本机叙事列表提醒</small>':""}`;
+  if (sale.status==="verification") {
+    const held=orderTotals(orders.filter(o=>o.status==="held"));
+    return `<h3>${verificationProgress(sale)}</h3>
+      <p>预售已结束，本金和创作费仍由平台托管。开盘前不交付剧币。</p>
+      ${held.amount?`<h4>我的预购</h4>
+        ${detailRows([["购币本金",cashAmount(held.amount)],["创作费",cashAmount(held.fee)],["合计托管",cashAmount(held.amount+held.fee)],["开盘后交付",tokenNumber(held.quantity)+" 枚"]])}
+        <a class="text-button" href="#wallet/orders" data-route>查看我的订单 ${icon("right")}</a>`:""}`;
+  }
   const total = orderTotals(orders.filter(o=>o.status==="refund"));
   return `<h3>未开盘 · 已全额退款</h3><p>${htmlText(sale.reason)}。本次未交付剧币，无需申请退款。</p>
     ${total.amount ? `<h4>我的退款</h4>${detailRows([["购币本金",cashAmount(total.amount)],["创作费",cashAmount(total.fee)],["原路退回",cashAmount(total.amount+total.fee)]])}` :
@@ -428,7 +468,11 @@ function confirmPresale(f, q) {
   const symbol = demoMarkets[f.id].symbol;
   presaleConfirmation(f.title, symbol, salePrice(f), q, event => {
     const sale = saleFor(f);
-    if (!walletIsConnected() || sale?.status !== "presale" || !(q.amount>0 && q.payment<=book.cash)) return;
+    if(sale?.status!=="presale"){
+      renderPage(activePage,false);
+      return notify("预售已结束，未扣款");
+    }
+    if (!walletIsConnected() || !(q.amount>0 && q.payment<=book.cash)) return;
     event.currentTarget.disabled = true;
     book.cash = roundTo(book.cash-q.payment);
     book.sales[f.id] = {...sale, base:roundTo(sale.base+q.amount)};
@@ -447,10 +491,10 @@ function mountSale(root, f) {
   const connected = walletIsConnected(), cash = connected ? book.cash : null, price = salePrice(f);
   const orders = connected ? book.orders.filter(o=>o.id===f.id && !o.side) : [];
   host.innerHTML = `<section class="release" data-stage="${sale.status}" aria-label="剧币发行">
-    <div class="release-title"><h2>${phaseNames[sale.status]} <span>$${symbol}</span></h2><small>${sale.status==="refund"?"核验结束":live?"开盘核验":"预计开盘"} · ${sale.date}</small></div>
+    <div class="release-title"><h2>${phaseNames[sale.status]} <span>$${symbol}</span></h2><small>${sale.status==="refund"?"核验结束":sale.status==="announced"?"预计开盘":"开盘核验"} · ${sale.date}</small></div>
     ${releaseSteps(sale.status)}
     <div class="sf-sales">
-      ${releaseOverview(sale, price, live && projectEditAccess(f).canEdit ? f : null, f)}
+      ${releaseOverview(sale, price, projectEditAccess(f).canEdit ? f : null, f)}
       <aside class="token-quote sale-order">${live?presaleBox(symbol,price,cash,orders):saleResult(sale,orders,connected||sale.status==="announced")}</aside>
     </div>
   </section>`;

@@ -116,6 +116,7 @@ function resolveRoute(hash) {
     const s=editions.get(chapter[1])?.[+chapter[2]-1];
     if(s&&hasChapterBallots(s.film))return {...routes.get("#studio/"+chapter[1]),hash,studioEdition:s.edition};
   }
+  if (hash === "#watch/release-demo/verification") return { ...routes.get("#watch/release-demo"), hash, verification:true };
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
   const supportedFilm = /^#vote\/support\/([a-z0-9-]+)$/.exec(hash);
   if (supportedFilm) {
@@ -221,6 +222,32 @@ function navigate(page, back = false, initialNode) {
   renderPage(page, true, initialNode);
 }
 
+// Preset examples without an explicit cutoff keep their demo stage.
+let presaleTimer;
+function watchPresaleEnd(page) {
+  clearTimeout(presaleTimer);
+  const items=page.view==="watch-detail"?[page.film]:
+    ["watch-list","studio-list","holdings"].includes(page.view)?projectFilms:[];
+  const pending=items.filter(f=>{
+    const sale=saleFor(f);
+    return sale?.status==="presale"&&Number.isFinite(sale.presaleEndsAt);
+  });
+  if(!pending.length)return;
+  const delay=Math.min(...pending.map(f=>saleFor(f).presaleEndsAt))-Date.now();
+  presaleTimer=setTimeout(()=>{
+    if(activePage!==page)return;
+    if(pending.every(f=>saleStage(f)==="presale"))return watchPresaleEnd(page);
+    const top=window.scrollY;
+    if(sheet.open&&!sheet.querySelector("#apply-early,#confirm-presale,#approve-plan,.mobile-deal")){
+      sheet.addEventListener("close",()=>{if(activePage===page)renderPage(page,false);},{once:true});
+      return;
+    }
+    renderPage(page,false);
+    if(!page.section)window.scrollTo({top,behavior:"instant"});
+    notify("预售已结束，进入待核验");
+  },Math.min(delay,2147483647));
+}
+
 function renderPage(page, focus = true, initialNode) {
   toast.hidden = true;
   activePage = page;
@@ -255,7 +282,7 @@ function renderPage(page, focus = true, initialNode) {
   if (state && page.studio && !projectEditAccess(film).canEdit) {
     showCrewGate(main, state);
   } else if (view === "release-demo") {
-    renderReleaseDemo(main);
+    renderReleaseDemo(main,page.verification);
   } else if (view === "holdings") {
     renderHoldings(main, { filmStates, onConnect: showWalletConnect, onDisconnect: () => changeWallet(false) });
   } else if(view==="crew-series"){
@@ -330,6 +357,7 @@ function renderPage(page, focus = true, initialNode) {
   window.scrollTo({ top: 0, behavior: "instant" });
   if (focus && !initialNode && view !== "player" && view !== "preview") main.focus({ preventScroll: true });
   if (page.section) focusStorySection(page);
+  watchPresaleEnd(page);
 }
 
 function setCreateStoryMenu(open) {

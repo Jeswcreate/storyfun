@@ -179,10 +179,12 @@ function publishDrama(d,g){
   }
   const finished={...d,status:initial?"review":"live"};
   if(!writeLocal(boardKey(g),updated))return notify("存储空间不足");
-  if(!saveBookFields({requests:[r,...book.requests],dramaDrafts:book.dramaDrafts.map(x=>x.id===d.id?finished:x)})){
+  const fields={requests:[r,...book.requests],dramaDrafts:book.dramaDrafts.map(x=>x.id===d.id?finished:x)};
+  if(initial)fields.sales={...book.sales,[d.film]:{...saleFor({id:d.film}),dramaReview:true}};
+  if(!saveBookFields(fields)){
     writeLocal(boardKey(g),boards);return;
   }
-  if(initial){renderPage(activePage);return notify("整剧已提交平台审核");}
+  if(initial){renderPage(activePage);return notify("整剧已提交平台，等待整剧审核");}
   loadSeriesPublication(r);
   const film=filmStates.get(d.film).film;
   for(const view of ["player","preview"]){
@@ -201,9 +203,9 @@ function approveDrama(d,g){
     plans:book.plans.map(p=>p.id===d.id?{...p,complete:true}:p),
     dramaDrafts:book.dramaDrafts.map(x=>x.id===d.id?{...x,status:"approved"}:x),
     requests:book.requests.map(r=>r.entryId==="series-"+d.id?{...r,status:"整剧已通过"}:r),
-    sales:{...book.sales,[d.film]:{...sale,sampleComplete:sale.sampleComplete??!!sale.complete,complete:true}}
+    sales:{...book.sales,[d.film]:{...sale,sampleComplete:sale.sampleComplete??!!sale.complete,complete:true,dramaReview:book.requests.some(r=>r.film===d.film&&r.entryId!=="series-"+d.id&&r.status==="整剧审核中")}}
   })){
     navigate(routes.get("#watch/"+d.film));
-    refreshPlan(d.id,"整剧已通过，等待到期核验");
+    refreshPlan(d.id,"整剧审核通过，等待开盘核验");
   }
 }

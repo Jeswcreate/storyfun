@@ -1,8 +1,9 @@
 "use strict";
 
-function renderReleaseDemo(main) {
+const releaseDemoTitle = "合约爆仓夜";
+function renderReleaseDemo(main, showVerification=false) {
   // All scenario state lives on this page. Replaying settlement starts from the same escrow.
-  const title = "合约爆仓夜", symbol = "TIDE", price = .01;
+  const symbol = "TIDE", price = .01;
   const initialCash = 1000, base = 84320, min = 100000, date = "1 月 18 日 20:00";
   let stage, order, funded, complete, market;
   const action = (key,label,style="primary") =>
@@ -16,14 +17,14 @@ function renderReleaseDemo(main) {
     <header class="demo-banner">
       <img src="assets/n-crash.webp" alt="">
       <div><span>${icon("play")}发行演示</span>
-        <h1>${title} <small>$${symbol}</small></h1>
+        <h1>${releaseDemoTitle} <small>$${symbol}</small></h1>
         <p>初始余额 ${money(initialCash)}，不影响钱包和其他叙事。</p>
       </div>
     </header>
     <section class="release" aria-labelledby="demo-heading"></section>
   </div>`;
   const page = main.querySelector(".demo-page"), host = page.querySelector(".release");
-  const titles = {announced:"已定档",presale:"预售中",verification:"到期核验",open:"开盘成功",refund:"已全额退款"};
+  const titles = {...phaseNames,open:"开盘成功",refund:"已全额退款"};
 
   function reset() {
     order = market = null;
@@ -39,14 +40,12 @@ function renderReleaseDemo(main) {
     return {base:boxOffice, min, complete, reason:reasons.join("，"), status:reasons.length?"refund":"open"};
   }
   function summary(sale) {
-    const ok = sale.status==="open";
     return `<div class="sale-meter"><h3>截止时预售票房</h3><b>${tokenNumber(100*sale.base/min,2)}%</b></div>
       <div class="sale-amount">${money(sale.base)}</div>
       <progress aria-label="最低票房达成进度" value="${Math.min(sale.base,min)}" max="${min}"></progress>
-      ${detailRows([["最低预售票房",money(min)],["首期制作",complete?"完整剧集已审核上架":"尚无完整剧集上架"],
-        ["我的托管金额",cashAmount(order?.payment||0)]])}
-      <h3 class="${ok?"accent":"demo-failure"}">${ok?"两项达标 · 将按预售价开盘":"核验未通过 · 将全额退款"}</h3>
-      <p>${ok?"开盘价与预售价相同，预购剧币将在开盘时交付。":sale.reason+"。本金和创作费将全部原路退回。"}</p>`;
+      ${releaseCriteria({...sale,status:"verification"})}
+      ${order?detailRows([["我的预购 · 托管中",cashAmount(order.payment)],["开盘后交付",tokenNumber(order.quantity)+" 枚"]]):""}
+      <p>预售已结束，停止认购和新剧组申请。获批剧组可继续交片。核验前由平台托管，未通过则全额退款。</p>`;
   }
   function condition(key,label,yes,no,value) {
     return `<fieldset><legend>${label}</legend><div class="token-segments">
@@ -79,14 +78,14 @@ function renderReleaseDemo(main) {
         ${detailRows([["购币本金",money(order.amount)],["创作费 · 20%",cashAmount(order.fee)],["合计托管",cashAmount(order.payment)],
           ["开盘后交付",tokenNumber(order.quantity)+" 枚"],["演示余额",cashAmount(initialCash-order.payment)]])}
         <p>现在仍是预售期。剧币尚未交付，不能卖出，也不增加观影或共创持仓。</p>
-        ${action("verify","推进至到期核验")}`:
+        ${action("verify","结束预售，进入待核验")}`:
         `${presaleBox(symbol,price,initialCash)}
-        <button class="text-button" type="button" data-demo-action="verify">不预购，直接到期核验 ${icon("right")}</button>`}</aside>`;
+        <button class="text-button" type="button" data-demo-action="verify">跳过预购，进入待核验 ${icon("right")}</button>`}</aside>`;
     const sale = deadline();
     if (stage==="verification") return `
       <div class="release-overview" data-demo-summary aria-live="polite">${summary(sale)}</div>
       <aside class="token-quote sale-order">
-        <h3>设置到期情景</h3>
+        <h3>设置核验条件</h3>
         ${condition("funded","预售票房","已达标","未达标",funded)}
         <p>选择达标时，模拟其他观众补足最低票房，你的订单保持不变。</p>
         ${condition("complete","完整剧集","已审核上架","未上架",complete)}
@@ -104,11 +103,11 @@ function renderReleaseDemo(main) {
     host.innerHTML = `${releaseSteps(stage)}
       <div class="release-title"><h2 id="demo-heading" tabindex="-1">${titles[stage]}</h2>
       ${settled?`<button type="button" class="text-button" data-demo-action="retry">${icon("redo")}换个情景核验</button>`:
-        `<small>${stage==="verification"?"已到核验时间":"开盘核验"} · ${date}</small>`}</div>
+        `<small>开盘核验 · ${date}</small>`}</div>
       ${market?.last?'<p class="demo-caption">换个情景核验会回到预售截止时，清除本次开盘后的演示交易。</p>':""}
       <div class="sf-sales">${content()}</div>`;
     if (stage==="presale" && !order) {
-      bindPresaleForm(host,price,initialCash,q=>presaleConfirmation(title,symbol,price,q,()=>{
+      bindPresaleForm(host,price,initialCash,q=>presaleConfirmation(releaseDemoTitle,symbol,price,q,()=>{
         sheet.close();
         order=q;
         draw();
@@ -121,7 +120,7 @@ function renderReleaseDemo(main) {
           host.querySelector("[data-quote-access]").innerHTML=`<div><span>当前持仓</span><strong>${tokenNumber(market.position.units,10)} $${symbol}</strong></div>`;
         },
         confirmOrder:q=>tradeConfirmation({
-          title,symbol,ledger:market,position:market.position,canTrade:()=>stage==="open",
+          title:releaseDemoTitle,symbol,ledger:market,position:market.position,canTrade:()=>stage==="open",
           onTrade:()=>{
             sheet.close();
             market.last=`${q.side==="buy"?"买入实付 "+cashAmount(q.payment):"卖出实收 "+cashAmount(q.net)} · 手续费 ${cashAmount(q.fee)}`;
@@ -165,5 +164,10 @@ function renderReleaseDemo(main) {
     draw();
   };
   reset();
+  if (showVerification) {
+    stage = "verification";
+    order = presaleQuote(price,5);
+    complete = false;
+  }
   draw(false);
 }

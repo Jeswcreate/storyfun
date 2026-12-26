@@ -2,6 +2,16 @@
 
 // A public plan contains no private graph, review notes, or source material.
 const planExamples={
+  "celsius-freeze":[
+    ["取不出的房租","青禾剧组","租客","账户里有钱，她却连一半房租都转不出去。","陈禾在楼道里拨了第三遍客服电话，房东的脚步声已经到了楼下。室友把自己的那份房租交给了她，却不知道钱还在平台里。","同一通电话，从房门内外听到的说辞完全不同。让观众选择先向谁开口，再看她能不能把两笔钱说清楚。","s-home",true],
+    ["第 47 张工单","岸线剧组","客服","四十六张模板回复之后，一个熟悉的名字跳了出来。","林舟在夜班队列里看见父亲的工单。对方只问了一句，什么时候能把那笔钱取出来。","交替展示客服屏幕和父亲的手机。观众要决定哪些信息可以确认，哪些承诺必须收回。","s-call",true]
+  ],
+  "quadriga-ledger":[
+    ["钥匙还在吗","寻迹剧组","遗产清点员","最早的求助信比传闻早了半年。","黎安收到一封旧邮件，附件是客户连续几个月未能提现的记录。她手边还有一份平台账单，两份材料的最后一行对不上。","让时间戳成为线索。先查邮件能找到第一个求助者，先查账单则会发现另一笔没有收据的转账。","s-books",true]
+  ],
+  "circle-weekend":[
+    ["周一发薪","时针剧组","财务主管","离发薪还有半小时，银行只发来一张受理单。","员工群里有人等着交学费，有人等着还房贷。许洁盯着刚收到的回单，犹豫要不要按下群发通知。","用三个时区的挂钟串起这一集。公告的发布时间、银行开门的时间和员工收到工资的时间各不相同。","s-wages",true]
+  ],
   "borrowed-wind":[
     ["披萨送到了，币呢？","远路剧组","外送员","门开了，两个披萨递了出去，客人却说钱已经付给了网上的人。","2010 年，宋原第一次听说有人用一万枚比特币买晚饭。送餐单上是一个地址，付款人却在另一个城市。现在顾客举着一串数字，问他能不能证明钱到了。","跟着外送员在楼道里等一通电话。每次选择都会多拼出一段账，最后看清餐费和比特币分别进了谁的口袋。","s-pizza",true],
     ["我先垫，行吗？","月台剧组","论坛网友","他能买得起两张披萨，却不确定屏幕那头的人会不会守约。","宿舍熄灯后，阿哲翻到了论坛里那张求购帖。他给披萨店拨了电话，店员报完价，室友递过来一张纸，上面写着这周剩下的饭钱。","从回帖到接通电话，观众可以先问清怎么确认收货，也可以先下单。两条路线都让他亲口向室友解释为什么愿意垫钱。","s-order",false],
@@ -18,7 +28,8 @@ const planExamples={
     ["出纳的星期天","砚台剧组","出纳","只差一行字，这份账就能交了。","实习出纳第一次独自关账。主管要她按到账币数登记，老板却想知道明天能换回多少美元。","用两本账讲述同一笔钱。镜头始终不离开桌面，人物只通过语音和批注出现。","s-books",false]
   ]
 };
-function earlyPhase(film){return ["announced","presale"].includes(saleStage(film));}
+function applicationsOpen(film){return ["announced","presale"].includes(saleStage(film));}
+function earlyPhase(film){return applicationsOpen(film)||saleStage(film)==="verification";}
 function sampleApproved(film){
   const sale=saleFor(film);
   return sale.sampleComplete??sale.complete;
@@ -27,7 +38,7 @@ function plansFor(film){
   const mine=(book.plans||[]).filter(p=>p.film===film.id);
   return [...mine,...(planExamples[film.id]||[]).map(([title,group,angle,hook,synopsis,note,art,approved],i)=>({
     title,group,angle,hook,synopsis,note,cover:"assets/"+art+".webp",approved,
-    initial:film.id==="paper-moon"&&!i
+    initial:!i&&(film.id==="paper-moon"||!!saleFor(film)?.sampleCrew)
   }))];
 }
 function seriesPath(crewId,draftId){return "#studio/crews/"+crewId+"/series/"+draftId;}
@@ -37,7 +48,7 @@ function saveBookFields(fields){
   return true;
 }
 function applicationForm(film,group,proposal){
-  if(!earlyPhase(film))return;
+  if(!applicationsOpen(film))return;
   if(!walletIsConnected())return showWalletConnect(()=>applicationForm(film));
   const directs=g=>g.members[crewActor].includes("lead");
   const crews=memberCrews().filter(g=>directs(g)||crewOwner(g)).sort((a,b)=>directs(b)-directs(a));
@@ -75,7 +86,11 @@ function applicationForm(film,group,proposal){
   form.onsubmit=e=>{
     e.preventDefault();
     const g=boardMember(fields.crew?.value);
-    if(!g||!directs(g)||!earlyPhase(film))return;
+    if(!applicationsOpen(film)){
+      renderPage(activePage,false);
+      return notify("预售已结束，申请已截止");
+    }
+    if(!g||!directs(g))return;
     const [title,synopsis,note]=["title","synopsis","note"].map(k=>fields[k].value.trim());
     if(!title||!synopsis||!note)return notify("请填写名称、简介和创作构想");
     if(plansFor(film).some(p=>p.title===title))return notify("本叙事已有同名剧集");
@@ -89,12 +104,12 @@ function refreshPlan(id,msg){
   notify(msg);
 }
 function reviewPlan(p){
-  if(p.approved||!boardMember(p.crewId))return;
+  if(p.approved||!applicationsOpen({id:p.film})||!boardMember(p.crewId))return;
   openSheet("参与申请 · 平台审核",`<div class="sf-stack"><h3>${htmlText(p.title)} · ${htmlText(p.group)}</h3>
     <p>${htmlText(p.synopsis)}</p><p>${htmlText(p.note)}</p>
     <p>通过后可制作整剧，完成后仍需单独送审。</p><button class="button primary" id="approve-plan">模拟平台审核通过</button></div>`);
   sheet.querySelector("#approve-plan").onclick=()=>{
-    if(!boardMember(p.crewId)||p.approved)return;
+    if(!applicationsOpen({id:p.film})||!boardMember(p.crewId)||p.approved)return;
     const plans=book.plans.map(r=>r.id===p.id?{...r,approved:true}:r);
     const draft={...newSeriesDraft(p.crewId,p.film),id:p.id,planId:p.id,title:p.title,synopsis:p.synopsis};
     if(saveBookFields({plans,dramaDrafts:[draft,...(book.dramaDrafts||[])]}))refreshPlan(p.id,"已转入参与剧集");
@@ -104,17 +119,20 @@ function mountPlans(host,film){
   const items=plansFor(film);
   host.removeAttribute("aria-labelledby");
   host.setAttribute("aria-label","首期剧集");
-  const groups=saleStage(film)==="announced"?[false,true]:[true,false];
+  const accepting=applicationsOpen(film);
+  const groups=!accepting?[true]:saleStage(film)==="announced"?[false,true]:[true,false];
   host.innerHTML=groups.map((approved,index)=>`<div class="plan-section">
     <div class="section-line compact episode-heading"><h2>${approved?"参与剧集":"意向剧集"}</h2>
-     ${index?"":`<button class="button primary" id="apply-plan">${icon("plus")}申请参与</button>`}</div>
+     ${!accepting||index?"":`<button class="button primary" id="apply-plan">${icon("plus")}申请参与</button>`}</div>
+    ${accepting?"":'<p class="sf-note">预售已结束，停止认购和新剧组申请。获批剧组可继续制作并提交整剧，由平台审核。</p>'}
     ${items.filter(p=>!!p.approved===approved).map(p=>{
       const mine=p.id&&boardMember(p.crewId);
       const ownDraft=mine&&book.dramaDrafts?.find(d=>d.planId===p.id);
       const ready=p.initial&&sampleApproved(film)||ownDraft?.status==="approved"||p.complete;
+      const reviewing=(p.initial&&saleFor(film).sampleReview)||ownDraft?.status==="review";
       return `<article class="plan-card" data-plan="${p.id||""}">
         <img src="${htmlText(p.cover)}" alt="">
-        <div><span class="plan-byline">${htmlText([p.group,p.angle,ready?"已通过整剧审核":approved?"制作中":""].filter(Boolean).join(" · "))}</span>
+        <div><span class="plan-byline">${htmlText([p.group,p.angle,ready?"已审核上架":reviewing?"平台审核中":approved?"制作中":""].filter(Boolean).join(" · "))}</span>
         <h3>${htmlText(p.title)}</h3>
         ${p.hook?`<strong>${htmlText(p.hook)}</strong>`:""}
         <p>${htmlText(p.synopsis)}</p>
@@ -123,6 +141,6 @@ function mountPlans(host,film){
         p.initial&&projectEditAccess(film).canEdit?`<a class="text-button" data-route href="#studio/${film.id}">首期制作 ${icon("right")}</a>`:""}</div></article>`;
     }).join("")||'<p class="sf-note">暂无剧集</p>'}
     </div>`).join("");
-  host.querySelector("#apply-plan").onclick=()=>applicationForm(film);
+  if(accepting)host.querySelector("#apply-plan").onclick=()=>applicationForm(film);
   for(const b of host.querySelectorAll("[data-review-plan]"))b.onclick=()=>reviewPlan(items.find(p=>p.id===b.dataset.reviewPlan));
 }

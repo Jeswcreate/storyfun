@@ -461,6 +461,21 @@ const seriesCatalog = [
     synopsis: "美国证监会的认证账号说比特币 ETF 批了。导播陈霜的字幕条已经做好，官网却找不到文件。离直播还剩十秒。"
   },
   {
+    id: "celsius-freeze", title: "取不出的房租", genre: "加密借贷", perspective: "租客",
+    seriesCover: "assets/s-home.webp",
+    synopsis: "交租前夜，陈禾发现账户里的数字还在，提现键却灰了。室友刚发来转账截图，问她能不能把两个人的房租一起付掉。"
+  },
+  {
+    id: "quadriga-ledger", title: "钥匙还在吗", genre: "交易所", perspective: "遗产清点员",
+    seriesCover: "assets/s-books.webp",
+    synopsis: "平台创始人去世后，所有人都在找一把钥匙。清点员黎安接到的第一封邮件却来自一名客户，他在半年前就提不出币了。"
+  },
+  {
+    id: "circle-weekend", title: "周一发薪", genre: "稳定币", perspective: "财务主管",
+    seriesCover: "assets/s-wages.webp",
+    synopsis: "周日傍晚，出纳递来两张付款单。一张按美元结算，一张按 USDC 结算。周一九点就是发薪时间，财务主管许洁还缺一份到账凭证。"
+  },
+  {
     id: "spring-repair-station", title: "最后一台矿机", genre: "以太坊", perspective: "机房工程师",
     seriesCover: "assets/s-merge.webp",
     synopsis: "以太坊合并在即，苏岚接到两个电话。一边要整批回收显卡，一边是等着第一笔渲染订单的老同事。"
@@ -476,6 +491,30 @@ const seriesCatalog = [
 
 // 事实、出处、叙事封面与各剧组创作的剧情和海报分开保存。
 const topics = {
+  "celsius-freeze": {
+    title: "Celsius 暂停提现", brief: "2022 年 6 月，借贷平台 Celsius 暂停提现和账户间转账。",
+    cover: "assets/n-trade.webp",
+    rules: ["从一笔急需用钱的支出讲起。","区分账户余额和能实际转出的金额。","用平台公告与个人记录还原时间线。"],
+    news: {publisher:"美国联邦贸易委员会诉状",date:"2023-07-13",
+      fact:"据美国联邦贸易委员会的诉状，Celsius 于 2022 年 6 月 12 日暂停提现和平台内转账。一个月后，Celsius 申请破产。",
+      url:"https://www.ftc.gov/system/files/ftc_gov/pdf/2223137celsiusnetworkcomplaint.pdf#page=3"}
+  },
+  "quadriga-ledger": {
+    title: "QuadrigaCX 停运之谜", brief: "创始人去世后，超过 7.6 万名客户未能取回资产。",
+    cover: "assets/n-home.webp",
+    rules: ["从客户提现记录追查资金去向。","区分平台内部账目和链上交易。","以监管调查报告为依据，标出推断与证据的边界。"],
+    news: {publisher:"安大略省证券委员会调查报告",date:"2020-04-14",
+      fact:"2019 年初，QuadrigaCX 宣布联合创始人去世，随后停运并申请债权人保护。安大略省证券委员会工作人员的调查发现，平台此前已长期存在挪用客户资产的问题。",
+      url:"https://www.osc.ca/sites/default/files/2020-10/QuadrigaCX-A-Review-by-Staff-of-the-Ontario-Securities-Commission.pdf"}
+  },
+  "circle-weekend": {
+    title: "Circle 在硅谷银行的 33 亿美元", brief: "银行关闭后，USDC 储备中的这笔存款何时能动用？",
+    cover: "assets/n-bank.webp",
+    rules: ["以银行停业到周一恢复营业的周末为时间线。","从依赖稳定币结算的团队视角出发。","分清存款可用、发起汇款和收款到账三个时点。"],
+    news: {publisher:"Circle 公告",date:"2023-03-12",
+      fact:"Circle 在 2023 年 3 月 12 日宣布，存放在硅谷银行的 33 亿美元约占 USDC 当时总储备的 8%，这笔存款将在次日银行开门后恢复可用。",
+      url:"https://www.circle.com/pressroom/3-3-billion-of-usdc-reserve-risk-removed-dollar-de-peg-closes"}
+  },
   "after-last-train": {
     title: "币安被盗约 63 亿美元", brief: "币安称，热钱包遭入侵，相关损失由平台承担。",
     cover: "assets/n-binance.webp",
@@ -578,6 +617,21 @@ const films = seriesCatalog.map(({title:seriesTitle, ...film}) => ({
 }));
 
 const studioOutlines = {
+  "celsius-freeze": {
+    opening:"交租前夜", choice:"零点前的电话", prompt:"只剩十分钟，陈禾先打给谁？",
+    paths:[["和房东商量","分开的收据","房东先收下室友那一份。陈禾在第二张收据上签下了补交日期。"],
+      ["告诉室友实情","一张旧回单","室友翻出上月多付的押金回单。两个人一起去找房东核账。"]]
+  },
+  "quadriga-ledger": {
+    opening:"空着的保管箱", choice:"两份记录", prompt:"黎安先核对哪条线索？",
+    paths:[["翻看半年前的邮件","早到的求助","最早一封求助信的日期，比传闻中的钥匙丢失早了六个月。"],
+      ["对照平台账单","缺失的回执","平台账上写着转出，收件人却始终没收到那笔转账的回执。"]]
+  },
+  "circle-weekend": {
+    opening:"两张付款单", choice:"周一八点半", prompt:"财务主管先核实什么？",
+    paths:[["先查银行回单","九点的余额","银行刚刚受理付款。许洁把受理时间写在白板上，等到账后再一一确认。"],
+      ["联系收款人","跨时区的周一","收款地的银行尚未开门，许洁把工资表按收款地重新排了一遍。"]]
+  },
   "ninth-window": {
     opening: "一夜刷屏", choice: "两张截图", prompt: "孟宜把哪条消息置顶？",
     paths: [["找原帖再发","还原上下文","孟宜把公开原文和时间贴在群顶。两张图里相反的结论，都来自转帖人的批注。"],
@@ -642,6 +696,9 @@ const demoEthInUsd = 2_500;
 
 // Fictional 24-hour market-cap samples in millions of USD, in chronological order.
 const demoMarkets = {
+  "celsius-freeze": {symbol:"RENT",balance:0,editMinimum:500_000},
+  "quadriga-ledger": {symbol:"KEY",balance:0,editMinimum:500_000},
+  "circle-weekend": {symbol:"WEEK",balance:0,editMinimum:500_000},
   "ftx-verdict": {symbol:"TRIAL",balance:0,editMinimum:500_000,caps:[4.85,4.66,4.78,4.52,4.36,4.44,4.82,4.64,4.32,4.42,4.19,4.28]},
   "after-last-train": { symbol: "LAST", balance: 2_500_000, editMinimum: 1_000_000, caps: [19.30 / 1.1606, 18.02, 18.16, 17.64, 19.06, 20.53, 19.66, 17.84, 17.62, 17.75, 18.47, 17.56, 18.21, 18.71, 18.06, 18.98, 19.27, 17.93, 18.60, 19.31, 20.68, 19.52, 19.46, 19.30] },
   "fog-harbor": { symbol: "FOG", balance: 850_000, editMinimum: 1_500_000, caps: [5.56, 5.23, 5.32, 5.67, 5.64, 5.92, 5.59, 6.10, 5.98, 6.32, 6.16, 6.42] },
@@ -660,6 +717,6 @@ function projectEditAccess(film) {
   const { symbol, balance, editMinimum } = demoMarkets[film.id];
   const connected = walletIsConnected();
   const early = isPresale(film);
-  const canEdit = connected && (early ? saleFor(film)?.approved && saleFor(film).status === "presale" : balance >= editMinimum);
+  const canEdit = connected && (early ? saleFor(film)?.approved && earlyPhase(film) && crewActor==="self" : balance >= editMinimum);
   return { symbol, balance: connected ? balance : null, editMinimum, canEdit: !!canEdit, early, stage:saleStage(film) };
 }

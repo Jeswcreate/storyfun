@@ -286,7 +286,7 @@ function enterCrewWork(group,state,node){
     navigate(resolveRoute(node?productionHash(state.film,node):routeHash("studio-detail",state.film)));
   }else if(!projectEditAccess(state.film).canEdit){
     navigate(resolveRoute(routeHash("studio-detail",state.film)));
-  }else notify("预售期仅限已获批的首期剧组参与");
+  }else notify("开盘前仅限已获批的首期剧组参与");
 }
 function participateDialog(group){
   if(!walletIsConnected()||!group.members[crewActor])return;

@@ -121,7 +121,7 @@ function walletOrder(o) {
   const sell = o.side==="sell";
   const receipt=book.receipts[o.receipt];
   const creatorFee=receipt?.amount??roundTo(o.fee*.7);
-  const status = o.side ? (sell?"卖出":"买入") : {held:"托管中",refund:"已退款",issued:"已交付"}[o.status];
+  const status = o.side ? (sell?"卖出":"买入") : {held:saleStage(f)==="verification"?"待核验":"托管中",refund:"已退款",issued:"已交付"}[o.status];
   const total = cashAmount(roundTo(o.amount+(sell?-o.fee:o.fee)));
   const amountLabel = o.side ? (sell?"实收":"实付") : {held:"合计托管",refund:"原路退回",issued:"实付"}[o.status];
   const unitsLabel = o.side ? status+"数量" : {held:"开盘后交付",refund:"未交付",issued:"已交付"}[o.status];
@@ -138,7 +138,7 @@ function walletOrder(o) {
       ${detailRows([["创作者 · 70%",cashAmount(creatorFee)],["平台 · 30%",cashAmount(roundTo(o.fee-creatorFee))]])}
       <p>${receipt?.status==="pending"?"创作者份额待结算。":""}按支持度和有效观看时长分给符合条件的剧集。</p>
     </details>`:""}
-    ${o.status==="held"?"<p>款项已托管，暂未计入持仓。到期未能开盘，本金和创作费全额原路退回。</p>":""}
+    ${o.status==="held"?"<p>款项已托管，暂未计入持仓。若核验未通过，本金和创作费全额原路退回。</p>":""}
     ${releaseLink(f)}
   </details>`;
 }

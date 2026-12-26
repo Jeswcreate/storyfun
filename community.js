@@ -31,7 +31,7 @@ function showCrewGate(main, state) {
       </div>
     </section>
     ${ftxLineup(film)}
-    <section class="crew-blocked"><p>${balance === null ? "连接钱包，查看共创资格。" : access.stage==="refund"?"本次发行已结束，暂未开放共创。":access.stage==="announced"?"预售尚未开始。":access.early?"预购订单暂不计入共创持仓。": `还差 ${tokenNumber(editMinimum - balance)} $${symbol} 即可参与共创。`}
+    <section class="crew-blocked"><p>${balance === null ? "连接钱包，查看共创资格。" : access.stage==="refund"?"本次发行已结束，暂未开放共创。":access.stage==="announced"?"预售尚未开始。":access.stage==="verification"?"申请已截止，仅获批剧组可继续制作和送审。":access.early?"预购订单暂不计入共创持仓。": `还差 ${tokenNumber(editMinimum - balance)} $${symbol} 即可参与共创。`}
       </p>
       <div class="actions">${balance === null ? '<button type="button" class="button primary" id="join-connect">连接钱包</button>' : buyTokenLink(film)}
       ${voteLink(state)}
@@ -54,7 +54,7 @@ function crewControls(state, membersId) {
 
 function crewToolbar(state) {
   return `<div class="crew-toolbar">
-    ${isPresale(state.film)?`<button type="button" id="first-submit">${icon("film")}${sampleApproved(state.film)?"首版已上架":"提交首版审核"}</button>`:`<button type="button" id="crew-ballots">${icon("branch")}选片进度</button>`}
+    ${isPresale(state.film)?`<button type="button" id="first-submit">${icon("film")}${sampleApproved(state.film)?"首版已上架":saleFor(state.film).sampleReview?"平台审核中":"提交首版审核"}</button>`:`<button type="button" id="crew-ballots">${icon("branch")}选片进度</button>`}
     <button type="button" id="crew-credits">${icon("wallet")}作品与分账</button>
     <span id="crew-hint">${crewHint(state)}</span>
   </div>`;
