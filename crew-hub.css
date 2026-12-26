@@ -35,12 +35,10 @@
 .hub-hero>div:not(.hub-blank-art,.hub-numbers) {flex:1;min-width:min(260px,100%)}
 .hub-blank-art {position:absolute;inset:0;z-index:-2;overflow:hidden;background:radial-gradient(ellipse at 75% 65%,#475945,transparent 68%),linear-gradient(118deg,#263337,#1e2b24)}
 .hub-blank-art .icon {height:156%;width:auto;position:absolute;top:-20%;right:7%;transform:rotate(21deg);color:#c5ef633d;stroke-width:.85}
-.hub-types {display:grid;gap:10px}
-.hub-types label {background:var(--raised);display:flex;align-items:flex-start;gap:12px;border-radius:12px;padding:13px 16px;cursor:pointer}
-.hub-types label:has(:checked) {background:var(--accent-wash);box-shadow:inset 0 0 0 1px #c5ef6366}
-.hub-types input {accent-color:var(--accent);width:18px;height:18px;flex:none;margin:3px 0}
-.hub-types small {display:block;line-height:1.5;margin-top:3px}
-.hub-types label:has(:checked) b {color:var(--accent)}
+#sheet:has(#new-crew) {width:min(420px,calc(100% - 30px))}
+#new-crew [role=status]:empty {display:none}
+#new-crew [role=status] {color:var(--negative)}
+#new-crew .button {min-height:44px}
 .hub-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
 .hub-tools button {padding-inline:17px}
 .hub-tools .primary {margin-left:auto}

@@ -39,27 +39,43 @@ function saveBookFields(fields){
 function applicationForm(film,group,proposal){
   if(!earlyPhase(film))return;
   if(!walletIsConnected())return showWalletConnect(()=>applicationForm(film));
-  const crews=memberCrews().filter(g=>g.members[crewActor].includes("lead"));
+  const directs=g=>g.members[crewActor].includes("lead");
+  const crews=memberCrews().filter(g=>directs(g)||crewOwner(g)).sort((a,b)=>directs(b)-directs(a));
   const plans=book.plans||[];
   openSheet("申请参与",`<form class="sf-stack" id="apply-early">
     <h3>${htmlText(film.title)}</h3>
-    ${crews.length?`<label>导演所属剧组<select class="sf-input" name="crew">${crews.map(g=>`<option value="${g.id}" ${g.id===group?.id?"selected":""}>${htmlText(g.name)}</option>`).join("")}</select></label>
+    ${crews.length?`<label>申请剧组<select class="sf-input" name="crew">${crews.map(g=>`<option value="${g.id}" ${g.id===group?.id?"selected":""}>${htmlText(g.name)}</option>`).join("")}</select></label>
+    <div id="plan-roles" hidden><div class="sf-head"><p>申请需担任导演。</p><button type="button" class="text-button" id="plan-assign">分配岗位</button></div></div>
     <label>剧集名称<input class="sf-input" name="title" required maxlength="36" placeholder="给剧集取个名字"></label>
     <label>故事简介<textarea class="sf-input" name="synopsis" required rows="4" maxlength="600" placeholder="谁正在经历什么？观众将替谁做选择？"></textarea></label>
     <label>创作构想<textarea class="sf-input" name="note" rows="3" maxlength="350" required placeholder="你打算怎样讲述这个故事？"></textarea></label>
-    <p>提交后公开列为意向剧集，平台通过后进入首期制作。</p>`:"<p>由剧组导演代表本组申请。你也可以创建单人剧组。</p>"}
+    <p>提交后公开列为意向剧集，平台通过后进入首期制作。</p>`:"<p>由剧组导演代表本组申请。</p>"}
     <div class="sf-foot"><button type="button" class="text-button" id="new-plan-group">创建剧组</button>
     ${crews.length?'<button class="button primary">提交申请</button>':""}</div></form>`);
   const form=sheet.querySelector("form"),fields=form.elements;
-  if(proposal)for(const k of ["title","synopsis","note"])fields[k].value=proposal[k]||"";
+  if(fields.crew){
+    if(proposal)for(const k of ["title","synopsis","note"])fields[k].value=proposal[k]||"";
+    const selected=()=>crews.find(g=>g.id===fields.crew.value);
+    const syncRole=()=>{
+      const ready=directs(selected());
+      form.querySelector("#plan-roles").hidden=ready;
+      form.querySelector(".primary").disabled=!ready;
+    };
+    fields.crew.onchange=syncRole;
+    syncRole();
+    form.querySelector("#plan-assign").onclick=()=>{
+      const g=selected(),data=Object.fromEntries(new FormData(form));
+      crewRosterDialog(g,()=>applicationForm(film,g,data));
+    };
+  }
   form.querySelector("#new-plan-group").onclick=()=>{
     const data=Object.fromEntries(new FormData(form));
     createCrewDialog(g=>applicationForm(film,g,data));
   };
   form.onsubmit=e=>{
     e.preventDefault();
-    const g=boardMember(fields.crew.value);
-    if(!g?.members[crewActor].includes("lead")||!earlyPhase(film))return;
+    const g=boardMember(fields.crew?.value);
+    if(!g||!directs(g)||!earlyPhase(film))return;
     const [title,synopsis,note]=["title","synopsis","note"].map(k=>fields[k].value.trim());
     if(!title||!synopsis||!note)return notify("请填写名称、简介和创作构想");
     if(plansFor(film).some(p=>p.title===title))return notify("本叙事已有同名剧集");

@@ -142,23 +142,21 @@ function crewCard(entry){
 function createCrewDialog(onCreated){
   if(!walletIsConnected())return showWalletConnect(()=>createCrewDialog(onCreated));
   openSheet("创建剧组",`<form class="sf-stack" id="new-crew">
-    <label>剧组名称<input class="sf-input" maxlength="16" id="group-name" placeholder="给你的剧组起个名字" required autocomplete="off"></label>
-    <div class="hub-types">
-      <label><input type="radio" name="kind" value="multi" checked><span><b>多人剧组</b><small>建组后邀请成员，再分配岗位。</small></span></label>
-      <label><input type="radio" name="kind" value="solo"><span><b>单人剧组</b><small>我兼任导演、编剧、制作和监制，也可以稍后邀请成员。</small></span></label>
-    </div>
-    <p role="status">使用画布无需持币，参与叙事创作时核验持仓。</p>
-    <button id="save-group" class="button primary">创建剧组</button>
+    <label>剧组名称<input class="sf-input" maxlength="16" id="group-name" placeholder="给你的剧组起个名字" required autocomplete="off" enterkeyhint="done"></label>
+    <p role="status"></p>
+    <button type="submit" id="save-group" class="button primary" disabled>创建剧组</button>
   </form>`);
-  sheet.scrollTop=0;
   const form=sheet.querySelector("#new-crew");
+  const input=form.querySelector("#group-name");
+  const submit=form.querySelector("#save-group");
+  input.oninput=()=>{submit.disabled=!input.value.trim();};
+  input.focus({preventScroll:true});
   form.onsubmit=e=>{
     e.preventDefault();
-    const name=form.querySelector("#group-name").value.trim();
-    if(!name){form.querySelector("[role=status]").textContent="请填写剧组名称";return;}
+    const name=input.value.trim();
+    if(!name)return;
     const id="g-"+(globalThis.crypto?.randomUUID?.()??Date.now().toString(36));
-    const solo=form.elements.kind.value==="solo";
-    const group={id,name,createdBy:crewActor,members:{[crewActor]:solo?[...requiredJobs]:[]}};
+    const group={id,name,createdBy:crewActor,members:{[crewActor]:[]}};
     if(!rememberCrew(group))return;
     if(typeof onCreated==="function")onCreated(group);
     else navigate(resolveRoute("#studio/crews/"+id));
@@ -369,7 +367,7 @@ function renderCrewHub(root,id){
     history.replaceState({...history.state,crewFilter:kind},"");
     filter(kind);
   });
-  host.querySelector("#hub-create").onclick=createCrewDialog;
+  host.querySelector("#hub-create").onclick=()=>createCrewDialog();
   filter(history.state?.crewFilter||0);
 }
 

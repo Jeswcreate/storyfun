@@ -99,14 +99,15 @@ function mountCrewSeries(host,g){
 }
 function chooseSeriesHome(root,topicId,pick){
   const topic=films.find(f=>f.id===topicId);
-  const groups=memberCrews().filter(g=>canWriteSeries(g)&&(!pick||pick.crewId===g.id));
+  const groups=memberCrews().filter(g=>(canWriteSeries(g)||crewOwner(g))&&(!pick||pick.crewId===g.id));
   const key=topicId||pick?.filmId;
   root.innerHTML=`<div class="page drama-choice">${detailBar("crew-list","返回我的剧组","剧集编排")}
     <div class="sf-head"><h1>${pick?"成片加入剧集":topic?"提交剧集":"剧集编排"}</h1>
-     ${walletIsConnected()?'<button class="text-button" id="create-crew">创建剧组</button>':""}</div>
+     ${walletIsConnected()&&!pick?'<button class="text-button" id="create-crew">创建剧组</button>':""}</div>
     <p>${topic?htmlText(topic.title)+" · ":""}${pick?"选择新剧集，或打开草稿为节点选片。":"导演或编剧创建剧集，导演完成整剧提交。"}</p>
     ${!walletIsConnected()?'<button class="button primary" id="login">连接钱包</button>':groups.length?"":'<p>当前账户未在剧组中担任导演或编剧。</p>'}
     ${groups.map((g,i)=>{
+      if(!canWriteSeries(g))return `<section><div class="sf-head"><h2>${htmlText(g.name)}</h2><button class="button outline" data-assign-crew="${i}">分配岗位</button></div></section>`;
       ensureDraftExample(g);
       const available=draftList(g).filter(d=>d.status==="draft"&&!d.planId&&(!key||!d.film||d.film===key));
       const legacy=book.requests.filter(r=>r.edition&&r.status==="草稿"&&r.crewId===g.id&&(!key||key===r.film));
@@ -116,6 +117,7 @@ function chooseSeriesHome(root,topicId,pick){
     }).join("")}</div>`;
   root.querySelector("#login")?.addEventListener("click",()=>showWalletConnect(()=>chooseSeriesHome(root,topicId,pick)));
   root.querySelector("#create-crew")?.addEventListener("click",()=>createCrewDialog(()=>{sheet.close();chooseSeriesHome(root,topicId,pick);}));
+  for(const b of root.querySelectorAll("[data-assign-crew]"))b.onclick=()=>crewRosterDialog(groups[b.dataset.assignCrew],()=>chooseSeriesHome(root,topicId,pick));
   for(const b of root.querySelectorAll("[data-start]"))b.onclick=()=>makeDraft(groups[b.dataset.start],key,pick);
   for(const b of root.querySelectorAll("[data-legacy]"))b.onclick=()=>{
     const r=book.requests[b.dataset.legacy];makeDraft(boardMember(r.crewId),r.film,null,r);
