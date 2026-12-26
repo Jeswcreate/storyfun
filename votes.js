@@ -113,8 +113,8 @@ function lockDialog(film){
 function supportNumbers(film){
   const a=account(film);
   const seed=film.id===trainId?[500000,300000,200000]:film.id===ftxId?ftxCases.map(x=>x.support):[];
-  const titles=publicSeries(film).map(seriesName);
-  const amounts=titles.map((_,i)=>(seed[i]||0)+(a.support[i]||0));
+  const entries=publicSeries(film),titles=entries.map(seriesName);
+  const amounts=entries.map((s,i)=>(!s.publication && marketDramas[film.id]?.[s.head]?.support||seed[i]||0)+(a.support[i]||0));
   const total=amounts.reduce((sum,n)=>sum+n,0);
   return amounts.map((n,i)=>({name:titles[i],n,pct:total?n/total:null}));
 }
@@ -183,7 +183,7 @@ function renderVoting(root,view,state){
     <div class="vote-stories">${list.map(({film})=>{
       const items=activeRounds(film),voted=items.filter(x=>x.r.votes[demoWallet.address]!==undefined).length;
       const ideas=items.filter(x=>x.idea).length,clips=items.length-ideas;
-      const summary=[ideas&&ideas+" 个提案",clips&&clips+(film.id===ftxId?" 场成片投票":" 场选片")].filter(Boolean).join(" · ");
+      const summary=[ideas&&ideas+" 个提案",clips&&clips+(hasChapterBallots(film)?" 场成片投票":" 场选片")].filter(Boolean).join(" · ");
       return `<a class="vote-story" ${routeLink("vote-detail",film)}><div class="vote-art"><img src="${film.cover}" alt="">
         <div><h2>${film.title}</h2><span>$${demoMarkets[film.id].symbol}</span></div></div>
         ${seriesLine(film)}
@@ -222,7 +222,7 @@ function votingBlocks(items){
   const blocks=[],groups=new Map();
   items.forEach((item,index)=>{
     const {state,r,idea}=item;
-    const source=idea&&state.film.id===ftxId&&r.sourceNode;
+    const source=idea&&hasChapterBallots(state.film)&&r.sourceNode;
     if(!source)return blocks.push({...item,index});
     const key=state.edition+"/"+source;
     if(!groups.has(key)){
@@ -238,10 +238,10 @@ function renderVoteStory(host,state,kind="all"){
   const film=state.film,selected=activePage.voteEdition,connected=walletIsConnected();
   const rounds=activeRounds(film).filter(x=>selected==null||x.state.edition===selected);
   const ideas=rounds.filter(x=>x.idea).length;
-  const both=film.id===ftxId&&ideas&&rounds.length>ideas;
+  const both=hasChapterBallots(film)&&ideas&&rounds.length>ideas;
   if(!both)kind="all";
   const items=rounds.filter(x=>kind==="all"||x.idea===(kind==="ideas"));
-  const ftx=film.id===ftxId;
+  const ftx=hasChapterBallots(film);
   const blocks=votingBlocks(items),ballotClips=[];
   const types=both?`<nav class="ballot-types" aria-label="投票类型">
     ${[["all","全部"],["ideas","剧情提案 "+ideas],["films","成片投票 "+(rounds.length-ideas)]].map(([k,label])=>
@@ -320,7 +320,7 @@ function renderVoteHistory(host, states, filter) {
   const connected = walletIsConnected();
   const entries = pastVotes([...editions.values()].flat());
   const included = states.filter((state) => state === filter || editions.get(state.film.id).some(hasVotingHistory));
-  host.innerHTML = `${filter?.film.id===ftxId?`<div class="sf-head"><a class="text-button" ${routeLink("vote-detail",filter.film)}>${icon("left")}返回 FTX 投票</a>${ftxTry(filter.film,"vote-detail")}</div>`:""}
+  host.innerHTML = `${hasChapterBallots(filter?.film)?`<div class="sf-head"><a class="text-button" ${routeLink("vote-detail",filter.film)}>${icon("left")}返回本叙事投票</a>${ftxTry(filter.film,"vote-detail")}</div>`:""}
   <div class="history-tools">
     <select aria-label="筛选叙事">
       <option value="">全部叙事</option>

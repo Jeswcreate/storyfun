@@ -183,8 +183,8 @@ function seedFtx(state){
 
 // The optional rehearsal lives only in this tab. Never credit the normal demo wallet.
 function ftxTry(film,view,hash=routeHash(view,film)){
-  if(film.id!==ftxId||ftxSession)return "";
-  return `<a class="text-button ftx-try" href="?demo=ftx${hash}">体验${view==="vote-detail"?"投票":"剧组共创"} ${icon("right")}</a>`;
+  if(!hasChapterBallots(film)||ftxSession)return "";
+  return `<a class="text-button ftx-try" href="?demo=${film.id===ftxId?"ftx":"crypto"}${hash}">体验${view==="vote-detail"?"投票":"剧组共创"} ${icon("right")}</a>`;
 }
 // Only the FTX rehearsal can select a roster member. The simulated wallet and its ballot stay the same.
 const demoSeat=ftxSession&&new URLSearchParams(location.search).get("as");
@@ -196,7 +196,7 @@ function switchFtxMember(){
   const active=activePage.crewId||currentCrew(filmStates.get(ftxId).team).id;
   const initial=choices.find(g=>g.id===active&&g.members[crewActor])||choices.find(g=>g.members[crewActor])||choices[0];
   openSheet("切换演示身份",`<form class="sf-stack" id="ftx-person">
-    <label class="field">FTX 剧组<select name="crew">${choices.map(g=>
+    <label class="field">演示剧组<select name="crew">${choices.map(g=>
       `<option value="${g.id}" ${initial===g?"selected":""}>${htmlText(g.name)}</option>`).join("")}</select></label>
     <div class="ftx-people" role="group" aria-label="选择剧组成员"></div>
     <p>按该成员的岗位进入画布。各成员共用本标签页的演示钱包和投票记录。</p>
@@ -230,16 +230,19 @@ function switchFtxMember(){
 function ftxModeBar(){
   if(!ftxSession)return;
   const strip=document.createElement("div");
+  const label=marketSession?"币圈":"FTX";
+  const back=marketSession && marketDramas[activePage.film?.id] ? activePage.hash :
+    marketSession ? (activePage.vote?"#vote":"#studio") : (activePage.vote?"#vote/ftx-verdict":"#studio/ftx-verdict");
   strip.className="ftx-mode";
-  strip.innerHTML=`<span>FTX 演示 · ${crewActor==="self"?"原账户":htmlText(teamMembers[crewActor].name)}</span>
+  strip.innerHTML=`<span>${label}演示 · ${crewActor==="self"?"原账户":htmlText(teamMembers[crewActor].name)}</span>
     <button type="button" id="ftx-switch">切换身份</button><button type="button" id="ftx-reset">重置演示</button>
-    <a href="${location.pathname}${activePage.vote?"#vote/ftx-verdict":"#studio/ftx-verdict"}">退出演示</a>`;
+    <a href="${location.pathname}${htmlText(back)}">退出演示</a>`;
   strip.querySelector("#ftx-switch").onclick=switchFtxMember;
   strip.querySelector("#ftx-reset").onclick=()=>{
-    openSheet("重置 FTX 演示",`<div class="sf-stack"><p>将清除这个标签页的演示记录，重新开启投票。原钱包与本地作品不受影响。</p><button class="button primary" id="reset-ftx">确认重置</button></div>`);
+    openSheet("重置"+label+"演示",`<div class="sf-stack"><p>将清除这个标签页的演示记录，重新开启投票。原钱包与本地作品不受影响。</p><button class="button primary" id="reset-ftx">确认重置</button></div>`);
     sheet.querySelector("#reset-ftx").onclick=()=>{
       for(const key of Object.keys(sessionStorage))if(key.startsWith(ftxPrefix))sessionStorage.removeItem(key);
-      history.replaceState(null,"",activePage.vote?"#vote/ftx-verdict":"#studio/ftx-verdict");
+      history.replaceState(null,"",back);
       location.reload();
     };
   };
@@ -247,13 +250,13 @@ function ftxModeBar(){
   main.before(strip);
 }
 function seriesVoteLink(state){
-  if(state.film.id!==ftxId)return routeLink("vote-detail",state.film);
-  return `href="#vote/${ftxId}/${state.edition+1}" data-route`;
+  if(!hasChapterBallots(state.film))return routeLink("vote-detail",state.film);
+  return `href="#vote/${state.film.id}/${state.edition+1}" data-route`;
 }
 function ftxLineup(film){
-  if(film.id!==ftxId)return "";
-  return `<div class="ftx-lineup">${editions.get(film.id).slice(0,ftxCases.length).map((s,i)=>
-    `<a ${seriesVoteLink(s)}><img src="${s.film.seriesCover}" alt=""><span><strong>${htmlText(editionName(s))}</strong><small>${ftxCrews[i].name} · ${s.film.perspective}视角</small></span>${icon("right")}</a>`).join("")}</div>`;
+  if(!hasChapterBallots(film))return "";
+  return `<div class="ftx-lineup">${publicSeries(film).filter(s=>!s.publication).map(s=>
+    `<a ${seriesVoteLink(s)}><img src="${s.film.seriesCover}" alt=""><span><strong>${htmlText(editionName(s))}</strong><small>${htmlText(seriesCrew(s))} · ${htmlText(s.film.perspective)}视角</small></span>${icon("right")}</a>`).join("")}</div>`;
 }
 function pitchSource(state,proposal){
   const id=proposal?.sourceNode;
@@ -271,8 +274,8 @@ function pitchText(state,proposal){
 function ftxWork(state){
   const sample=episodeCase(state);
   if(!sample)return "";
-  const {edition,film,elections,draft}=state,crew=ftxCrews[state.head??edition];
-  const {sourceNode}=sample;
+  const {edition,film,elections,draft}=state,crew=sampleDirector(film,state.head??edition);
+  const {sourceNode="a"}=sample;
   const pitches=Object.entries(elections).filter(([id,e])=>draft[id]&&e.proposal?.sourceNode===sourceNode);
   function contest(node){
     const round=elections[node]?.round;
@@ -297,7 +300,7 @@ function ftxWork(state){
 }
 
 function voteSeriesTabs(film,selected){
-  if(film.id!==ftxId)return "";
+  if(!hasChapterBallots(film))return "";
   const current=editions.get(film.id)[selected];
   const all=publicSeries(film).filter(s=>!s.publication||activeRounds(film).some(a=>seriesKey(a.state)===seriesKey(s))||current&&seriesKey(current)===seriesKey(s));
   const parts=current?chapterList(current):[];

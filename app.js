@@ -107,14 +107,14 @@ function storySectionLink(film, section) {
 }
 
 function studioChapterPath(state){
-  return "#studio/"+ftxId+"/episode/"+(state.edition+1);
+  return "#studio/"+state.film.id+"/episode/"+(state.edition+1);
 }
 
 function resolveRoute(hash) {
-  const chapter=/^#studio\/ftx-verdict\/episode\/(\d+)$/.exec(hash);
+  const chapter=/^#studio\/([a-z0-9-]+)\/episode\/(\d+)$/.exec(hash);
   if(chapter){
-    const s=editions.get(ftxId)[+chapter[1]-1];
-    if(s)return {...routes.get("#studio/"+ftxId),hash,studioEdition:s.edition};
+    const s=editions.get(chapter[1])?.[+chapter[2]-1];
+    if(s&&hasChapterBallots(s.film))return {...routes.get("#studio/"+chapter[1]),hash,studioEdition:s.edition};
   }
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
   if (routes.has(hash)) return routes.get(hash);
@@ -145,7 +145,7 @@ function resolveRoute(hash) {
   if (vote) {
     const state = filmStates.get(vote[1]);
     if (state && (!state.film.localProject || hasPublicNodes(state) || openVoteIds(state).length || hasVotingHistory(state))) {
-      const voteEdition=vote[1]===ftxId&&editions.get(ftxId)[+vote[2]-1] ? +vote[2]-1 : undefined;
+      const voteEdition=hasChapterBallots(state.film)&&editions.get(vote[1])[+vote[2]-1] ? +vote[2]-1 : undefined;
       return { ...pages["vote-detail"], view: "vote-detail", film: state.film, hash, voteEdition };
     }
     return routes.get("#vote");

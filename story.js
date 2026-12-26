@@ -48,8 +48,10 @@ function mediaTime(seconds) {
   return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
 }
 
-const ftxSession = new URLSearchParams(location.search).get("demo")==="ftx";
-const ftxPrefix = "storyfun-ftx-demo:";
+const demoMode = new URLSearchParams(location.search).get("demo");
+const marketSession = demoMode==="crypto";
+const ftxSession = demoMode==="ftx" || marketSession;
+const ftxPrefix = marketSession ? "storyfun-crypto-demo:" : "storyfun-ftx-demo:";
 function readLocal(key, fallback) {
   try {
     const value = ftxSession ? sessionStorage.getItem(ftxPrefix+key) : localStorage.getItem(key);

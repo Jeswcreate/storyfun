@@ -74,15 +74,17 @@ const followupBallots={
 };
 
 function episodeCase(s){
-  if(s.film.id!==ftxId||s.publication)return null;
+  if(s.publication)return null;
+  if(marketDramas[s.film.id])return marketDramas[s.film.id][s.head].episodes[s.part];
+  if(s.film.id!==ftxId)return null;
   return s.part?followupBallots[s.head+"/"+s.part]:ftxCases[s.edition];
 }
 
-function seedChapterVotes(s,root){
+function seedChapterVotes(s,reels){
   const sample=episodeCase(s);
   if(!sample)return;
   const {film,team,production,draft,elections,storage}=s;
-  const owner=ftxCrews[s.head],started=Date.now(),snapshot=account(film).snapshot;
+  const owner=sampleDirector(film,s.head),started=Date.now(),snapshot=account(film).snapshot;
   function guest(key){
     const group=ftxByKey.get("ftx-"+key);
     if(!team.data.groups.some(g=>g.id===group.id))team.data.groups.push(structuredClone(group));
@@ -92,7 +94,7 @@ function seedChapterVotes(s,root){
     const group=guest(key),id="idea-"+s.head+"-"+s.part+"-"+key;
     const entry=elections[id]??={};
     if(!entry.proposal){
-      const p={...newProposal(s,title),sourceNode:sample.sourceNode,crewId:group.id,crew:group.name,outline,started,snapshot};
+      const p={...newProposal(s,title),sourceNode:sample.sourceNode||"a",crewId:group.id,crew:group.name,outline,started,snapshot};
       p.candidates[0].initialVotes=votes;
       entry.proposal=p;
     }
@@ -108,7 +110,7 @@ function seedChapterVotes(s,root){
     const indices=[0];
     for(const [key,source,title,editStyle,script] of cuts){
       const group=guest(key),asset="take-"+id+"-"+key;
-      film.assets[asset]={...clipForLine(root.film.assets[source],title,script.split("|")),editStyle};
+      film.assets[asset]={...clipForLine(reels[source],title,script.split("|")),editStyle};
       let i=data.versions.findIndex(v=>v.ftxSample&&v.asset===asset);
       if(i<0)i=data.versions.push(ftxVersion(film,asset,group,owner,script))-1;
       indices.push(i);

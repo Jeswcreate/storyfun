@@ -200,7 +200,7 @@ function proposalDialog(state,id,sourceNode=state.elections[id]?.proposal?.sourc
       if(!id){delete draft[key];saveDraft(state);}
       return;
     }
-    navigate(resolveRoute(routeHash("vote-detail",film)+(film.id===ftxId?"/"+(state.edition+1):"")));
+    navigate(resolveRoute(routeHash("vote-detail",film)+(hasChapterBallots(film)?"/"+(state.edition+1):"")));
     main.querySelector("[data-proposal-id='"+key+"']")?.scrollIntoView({block:"center"});
   };
 }

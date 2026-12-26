@@ -38,7 +38,7 @@ const storyNotes={
 
 function illustratedNotes(state){
   const root=chapterList(state)[0];
-  const rows=state.publication?[]:storyNotes[state.film.id]?.[state.head??state.edition];
+  const rows=state.publication?[]:marketDramas[state.film.id]?.[state.head]?.notes||storyNotes[state.film.id]?.[state.head??state.edition];
   if(!rows?.length){
     const poster=state.publication?.cover||state.film.seriesCover;
     return poster?`<img class="drama-poster" src="${htmlText(poster)}" alt="${htmlText(seriesName(state))} 剧集封面">`:"";

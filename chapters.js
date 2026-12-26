@@ -49,10 +49,10 @@ const continuations=[
   ]]
 ];
 
-function scriptedChapter(root,rows){
-  const names=["opening","a","b","c","d"];
+function scriptedChapter(reels,rows){
+  const names=["opening","a","b","c","d","e","f"];
   const scenes=rows.map(([asset,title,text,prompt,labels],i)=>{
-    const clip=clipForLine(root.film.assets[asset],title,text.split("|"));
+    const clip=clipForLine(reels[asset],title,text.split("|"));
     delete clip.editStyle;
     const node={title,asset:names[i]};
     if(labels){
@@ -107,11 +107,17 @@ function loadChapters(){
   const list=editions.get(ftxId);
   for(const [head,title,intro,rows] of continuations){
     const root=list[head],part=chapterList(root).length;
-    const s=chapterState(root.film,head,part,{title,intro,scenes:scriptedChapter(root,rows)},ftxCrews[head]);
-    seedChapterVotes(s,root);
+    const s=chapterState(root.film,head,part,{title,intro,scenes:scriptedChapter(root.film.assets,rows)},ftxCrews[head]);
+    seedChapterVotes(s,root.film.assets);
     list.push(s);
   }
-  for(const r of [...book.requests].reverse())if(r.status==="已上架"&&r.entryId)loadSeriesPublication(r);
+  const published=[...book.requests].reverse().filter(r=>r.status==="已上架"&&r.entryId);
+  // Existing local series must retain both their episode numbers and support slots.
+  const prior=readLocal("storyfun-before-market-series",null)??published.filter(r=>marketDramas[r.film]).map(r=>r.entryId);
+  writeLocal("storyfun-before-market-series",prior);
+  for(const r of published)if(prior.includes(r.entryId))loadSeriesPublication(r);
+  loadMarketChapters();
+  for(const r of published)if(!prior.includes(r.entryId))loadSeriesPublication(r);
 }
 
 const dramaIntros={
@@ -137,7 +143,7 @@ function seriesBylines(state){
     c.work.add(work);
   };
   const head=state.head??state.edition;
-  const primary=state.film.id===ftxId&&ftxCrews[head];
+  const primary=!state.publication&&sampleDirector(state.film,head);
   const fallback=[["林一","导演"],["许宁","编剧"],["陈遇","制作"],["周岚","监制"]];
   for(const part of chapterList(state)){
     for(const [id,node] of Object.entries(part.saved)){
@@ -158,12 +164,12 @@ function seriesBylines(state){
 
 function episodePoster(p){
   const opening=p.film.assets[p.saved.opening.asset].poster;
-  return p.film.id===ftxId&&!p.publication&&!p.part?p.film.seriesCover:opening;
+  return hasChapterBallots(p.film)&&!p.publication&&!p.part?p.film.seriesCover:opening;
 }
 
 function mountDramaInfo(host,state,pause,select){
   const parts=chapterList(state),teams=seriesBylines(state);
-  const description=state.publication?.synopsis||dramaIntros[state.film.id]?.[state.head??state.edition]||state.film.teaser;
+  const description=state.publication?.synopsis||marketDramas[state.film.id]?.[state.head]?.intro||dramaIntros[state.film.id]?.[state.head??state.edition]||state.film.teaser;
   host.innerHTML=`<div class="drama-intro">
     <h2>剧集介绍</h2><p>${htmlText(description)}</p>
     <div class="story-notes">${illustratedNotes(state)}</div>

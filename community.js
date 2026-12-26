@@ -69,7 +69,7 @@ function bindCrewToolbar(main, state, node, done) {
 }
 
 function showBallotQueue(state){
-  if(state.film.id===ftxId){
+  if(hasChapterBallots(state.film)){
     const rows=Object.entries(state.elections).filter(([id,e])=>state.draft[id]&&(e.proposal||e.round));
     return openSheet(editionName(state)+" · 投票进度",`<div class="sf-stack">
       ${rows.map(([id,e])=>{
@@ -114,10 +114,10 @@ function restoreCommunityVideos(film, saved, production, elections) {
       };
     }
   }
-  // The demo wallet holds FOG but cannot join its crew. Keep a public ballot
-  // here so that the audience's independent voting eligibility is visible.
+  // Old FOG rounds compared two endings on a text-only choice. Restore existing
+  // ballots only. The new samples compare cuts on the same published video node.
   if (film.id === "fog-harbor" && saved.choice && !saved.choice.asset &&
-      (!elections.choice || elections.choice.communityDemo)) {
+      elections.choice?.communityDemo) {
     const data = production.choice ??= defaultProduction(film, saved.choice);
     const candidates = {};
     for (const [asset, initialVotes] of [["a", 324], ["b", 275]]) {

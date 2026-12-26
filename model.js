@@ -42,8 +42,9 @@ function setupWallet(){
     const early=isPresale(film);
     const legacy=demoPurchases.some(x=>x.filmId===film.id);
     const demo=ftxSession&&film.id===ftxId;
-    const units=demo?800000:early&&!legacy ? 0 : m.balance;
-    const locked=demo||[trainId,"fog-harbor"].includes(film.id)?6000:0;
+    const rehearsal=marketSession&&marketDramas[film.id];
+    const units=rehearsal?m.editMinimum+300000:demo?800000:early&&!legacy ? 0 : m.balance;
+    const locked=rehearsal||demo||[trainId,"fog-harbor"].includes(film.id)?6000:0;
     const a=book.accounts[film.id] ??= {
       units,locked,bond:0,days:locked?90:0,snapshot:locked/2,
       // Only pre-defined single lots carry a known cost. No reconstruction from a past market value.
@@ -116,7 +117,7 @@ function seriesRecordName(id,name){
 }
 function editionName(state){
   const title=seriesName(state);
-  return state.compiled||state.film.id===ftxId?title+" · 第 "+episodeNo(state)+" 集":title;
+  return state.compiled||hasChapterBallots(state.film)?title+" · 第 "+episodeNo(state)+" 集":title;
 }
 function selectEdition(film,index){
   const state=editions.get(film.id)[index];
@@ -142,8 +143,8 @@ function mountEdition(state){
   if(addPitch)addPitch.onclick=()=>proposalDialog(state,null,episodeCase(state).sourceNode);
   main.querySelectorAll("[data-edition]").forEach(b=>b.onclick=()=>{
     selectEdition(state.film,Number(b.dataset.edition));
-    if(state.film.id===ftxId){
-      const hash=studioChapterPath(filmStates.get(ftxId));
+    if(hasChapterBallots(state.film)){
+      const hash=studioChapterPath(filmStates.get(state.film.id));
       history.replaceState(history.state,"",hash);
       activePage=resolveRoute(hash);
     }
@@ -163,7 +164,7 @@ function recordCompletion(state,id,video){
   const key=[demoWallet.address,"example-period",state.edition,id,clip,state.elections[id]?.current?.version??"original"].join(":");
   if(state.plays[key])return;
   // Before crew samples were added, these same original clips had no version index.
-  if(state.film.id===ftxId&&state.production[id]?.versions[state.elections[id]?.current?.version]?.ftxSample
+  if(hasChapterBallots(state.film)&&state.production[id]?.versions[state.elections[id]?.current?.version]?.ftxSample
     && state.plays[key.replace(/:\d+$/,":original")])return;
   state.plays[key]={node:id,count:1,complete:true,credits:publishedCredits(state,id),version:state.elections[id]?.current?.version};
   book.box[state.film.id] ??= {first:id,time:Date.now()};

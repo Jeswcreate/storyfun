@@ -17,7 +17,7 @@ function seriesKey(item) {
 
 function seriesStats(item) {
   const local = audience[seriesKey(item)] || {};
-  const [plays, hearts] = audienceSamples[item.film.id]?.[item.head??item.edition] || [0,0];
+  const [plays, hearts] = (!item.publication && marketDramas[item.film.id]?.[item.head]?.plays) || audienceSamples[item.film.id]?.[item.head??item.edition] || [0,0];
   return { plays: plays + (local.viewers?.length || 0), hearts: hearts + Number(!!local.liked),
     liked: !!local.liked, favorite: !!local.favorite };
 }
@@ -102,7 +102,7 @@ function seriesList(film) {
 function seriesCrew({film,edition,head,publication}) {
   edition=head??edition;
   if(publication)return publication.group;
-  if(film.id===ftxId)return ftxCrews[edition]?.name;
+  if(hasChapterBallots(film))return sampleDirector(film,edition)?.name;
   return film.id===trainId ? [crewHistory.light.name,crewHistory.ticket.name,"星野剧组"][edition] : "";
 }
 
