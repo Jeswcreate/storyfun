@@ -228,7 +228,8 @@ function renderPage(page, focus = true, initialNode) {
   const state = film && (view === "player" || view === "watch-detail"
     ? editions.get(film.id)?.[page.edition] ?? latestEpisode(film)
     : filmStates.get(film.id));
-  document.title = [view==="player"&&state?seriesName(state):film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
+  document.title = view === "watch-list" ? "StoryFun" :
+    [view==="player"&&state?seriesName(state):film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
   const inCrews = view.startsWith("crew-") || view === "edition-create";
   const currentNav = inCrews ? crewsNav : page.vote ? voteNav : page.studio ? storiesNav : homeNav;
   for (const link of [homeNav, storiesNav, crewsNav, voteNav]) {
