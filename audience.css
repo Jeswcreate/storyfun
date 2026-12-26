@@ -324,17 +324,14 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 }
 
 /* Public voting shares the editor's published versions but only shows approved candidates. */
-.vote-page { width: min(1240px, calc(100% - 48px)); padding: 32px 0 42px; }
+.vote-page { padding-bottom: max(42px, env(safe-area-inset-bottom)); }
 .vote-page a { text-decoration: none; }
-.vote-title, .vote-tabs, .vote-art > div, .vote-story-footer, .vote-story-footer > *,
+.vote-tabs, .vote-art > div, .vote-story-footer, .vote-story-footer > *,
 .vote-access, .vote-access strong, .branch-jumps, .branch-jumps button,
 .history-tools, .history-tools label, .result-main, .result-main a, .result-reward strong {
   display: flex; align-items: center;
 }
-.vote-title { justify-content: space-between; gap: 10px; margin-bottom: 16px; }
-.vote-title h1 { font-size: clamp(26px, 3vw, 36px); font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
-.vote-title small { color: var(--accent); font-size: 17px; font-weight: 600; }
-.vote-title .text-button, .history-tools .text-button { color: var(--accent); font-size: 14px; }
+.history-tools .text-button { color: var(--accent); font-size: 14px; }
 .vote-tabs { gap: 30px; margin-bottom: 22px; }
 .vote-tabs a {
   display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 2px 8px;
@@ -344,7 +341,7 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
 .vote-tabs a[aria-current] { color: var(--accent); border-color: var(--accent); }
 .vote-tabs span { font-size: 13px; font-variant-numeric: tabular-nums; }
 .vote-tabs .all-votes { font-weight: 500; font-size: 14px; margin-left: auto; color: var(--secondary); gap: 5px; }
-.vote-tabs .icon, .vote-story-footer .icon, .branch-jumps .icon, .vote-title .icon, .history-tools .icon { width: 17px; height: 17px; }
+.vote-tabs .icon, .vote-story-footer .icon, .branch-jumps .icon, .history-tools .icon { width: 17px; height: 17px; }
 .vote-stories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; }
 .vote-story { display: block; min-width: 0; border-radius: var(--radius); }
 .vote-story:hover .vote-story-footer > span { text-decoration: underline; text-underline-offset: 4px; }
@@ -432,10 +429,6 @@ html:has(#sheet[open] .route-map) { overflow: hidden; }
   .vote-story-footer { min-height: 40px; }
 }
 @media (max-width: 620px) {
-  .vote-page { width: calc(100% - 28px); padding-top: 19px; }
-  .vote-title { margin-bottom: 10px; }
-  .vote-title h1 { font-size: 24px; }
-  .vote-title small { font-size: 13px; }
   .vote-tabs { gap: 16px; margin-bottom: 15px; }
   .vote-tabs a { font-size: 14px; gap: 5px; padding-bottom: 3px; }
   .vote-tabs .all-votes { font-size: 13px; }

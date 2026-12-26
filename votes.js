@@ -166,8 +166,8 @@ function renderVoting(root,view,state){
   const states=films.map(f=>filmStates.get(f.id));
   const open=states.filter(s=>activeRounds(s.film).length);
   const list=all?[...open,...states.filter(s=>!open.includes(s))]:open;
-  root.innerHTML=`<div class="page vote-page"><header class="vote-title"><h1>投票</h1></header>
-    <nav class="sf-tabs sf-nav">${[["vote-list","剧情与正片",!history&&!support],["support","支持剧集",support],["vote-history","历史投票",history]].map(([v,t,on])=>`<a ${routeLink(v)} aria-current="${on?"page":"false"}">${t}</a>`).join("")}</nav>
+  root.innerHTML=`<div class="page catalog-page vote-page"><header class="hub-header"><h1>投票</h1></header>
+    <nav class="catalog-tabs sf-nav" aria-label="投票分类">${[["vote-list","剧情与正片",!history&&!support],["support","支持剧集",support],["vote-history","历史投票",history]].map(([v,t,on])=>`<a ${routeLink(v)} aria-current="${on?"page":"false"}">${t}</a>`).join("")}</nav>
     <section id="ballot-body"></section></div>`;
   const host=root.querySelector("#ballot-body");
   if(support)return versionSupport(host);

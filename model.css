@@ -25,7 +25,6 @@ video.sf-cover {object-fit:contain}
 .sf-tabs a,.sf-tabs button {display:inline-flex;padding:10px 16px;align-items:center;justify-content:center;min-height:44px;line-height:1.35;border:0;background:var(--raised);border-radius:10px;text-decoration:none;font-weight:600;color:var(--secondary);overflow-wrap:anywhere}
 .sf-tabs :is([aria-current=page],[aria-pressed=true]) {background:var(--accent);color:var(--ink)}
 .sf-tabs :is(a,button):hover,.sf-stack summary:hover,.sf-stack .text-button:hover {filter:brightness(1.15)}
-.sf-nav {margin:14px 0 30px}
 .sf-editions {display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin:22px 0 0}
 .studio-page .sf-editions {margin:16px 0 14px}
 .feature .sf-view-cost {color:#ddd;font-size:13px;margin-top:14px}
@@ -56,7 +55,6 @@ button.holding-asset {background:none;color:inherit;text-align:left;min-width:0;
 .sf-sales .token-quote {scroll-margin-top:96px}
 @media(max-width:800px){
   .sf-create,.sf-sales {grid-template-columns:minmax(0,1fr);gap:24px;margin:20px 0}
-  .sf-nav {margin-bottom:22px}
   .sf-editions {display:grid;gap:10px}
   .sf-tabs {gap:5px}
   .sf-tabs a,.sf-tabs button {padding:10px 8px;flex:auto;font-size:14px}

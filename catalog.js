@@ -170,7 +170,7 @@ function renderStudioList(main, films, filmStates) {
   const selector = connected ? `<select id="project-filter" aria-label="按参与状态筛选叙事">
     ${options.map(([key, label]) => `<option value="${key}">${label}（${counts[key]}）</option>`).join("")}
   </select>` : "";
-  const filters = connected ? `<div class="project-filters" role="group" aria-label="按参与状态筛选叙事">
+  const filters = connected ? `<div class="catalog-tabs project-filters" role="group" aria-label="按参与状态筛选叙事">
     ${options.map(([key, label]) =>
       `<button type="button" data-project-filter="${key}" aria-pressed="${key === "all"}">${label}<span>${counts[key]}</span></button>`).join("")}
   </div>` : `<p class="project-login"><button type="button" class="text-button" id="project-connect">连接钱包</button>后查看持仓、岗位和节点收入。</p>`;

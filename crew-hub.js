@@ -355,8 +355,8 @@ function renderCrewHub(root,id){
   host.innerHTML=`<header class="hub-header"><h1>我的剧组</h1>
     <button class="button primary" id="hub-create">${icon("plus")}创建剧组</button>
     </header>
-    <div class="hub-filters">
-    <div role="group" aria-label="按剧组关系筛选">${filters.map(([title,list],i)=>`<button data-kind="${i}" aria-pressed="${i===0}">${title} <small>${list.length}</small></button>`).join("")}</div>
+    <div class="catalog-tabs hub-filters" role="group" aria-label="按剧组关系筛选">
+      ${filters.map(([title,list],i)=>`<button data-kind="${i}" aria-pressed="${i===0}">${title}<span>${list.length}</span></button>`).join("")}
     </div><div class="hub-grid" aria-live="polite"></div>`;
   const buttons=host.querySelectorAll("[data-kind]");
   function filter(i){

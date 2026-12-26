@@ -14,14 +14,26 @@
 .public-vote-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; justify-content: space-between; margin: 0 0 18px; padding: 13px 16px; border-radius: 12px; background: var(--panel); }
 .public-vote-info p { margin-top: 3px; color: var(--secondary); font-size: 13px; }
 .public-vote-info > span { color: var(--accent); font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
-.project-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 18px; }
+.hub-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 44px; margin-bottom: 18px; }
+.hub-header h1 { font: 680 clamp(26px,3vw,36px)/1.3 var(--sans); letter-spacing: -.025em; }
+.catalog-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.catalog-tabs > :is(a,button) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 6px 12px; border: 0; border-radius: 10px;
+  font-size: 14px; font-weight: 550; color: var(--secondary); background: transparent; text-decoration: none;
+}
+.catalog-tabs > :hover { color: var(--text); background: var(--panel); }
+.catalog-tabs > :is([aria-pressed="true"],[aria-current="page"]) { background: var(--accent-wash); color: var(--accent); }
+.catalog-tabs button span { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .84; }
+@media (max-width: 620px) {
+  .hub-header { margin-bottom: 8px; }
+  .hub-header h1 { font-size: 24px; }
+  .catalog-tabs { gap: 4px; margin-bottom: 14px; }
+  .catalog-tabs > :is(a,button) { flex: auto; gap: 4px; padding-inline: 6px; }
+}
 #project-filter { display: none; }
 .project-login { margin-top: -12px; color: var(--secondary); font-size: 14px; }
 #project-connect { color: var(--accent); font-size: inherit; min-height: 44px; padding: 0; }
-.project-filters button { display: inline-flex; align-items: center; gap: 7px; min-height: 37px; padding: 6px 12px; font-size: 13px; border: 0; border-radius: 10px; color: var(--secondary); background: transparent; }
-.project-filters button:hover { color: var(--text); background: var(--panel); }
-.project-filters button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
-.project-filters button span { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .84; }
 .project-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; overflow-wrap: anywhere; }
 .crew-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; font-weight: 600; color: var(--secondary); }
 .crew-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
