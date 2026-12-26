@@ -102,8 +102,9 @@ function tokenDetailData(film, market) {
     if(market.balance)holders.push({address:demoWallet.address,balance:market.balance,label:"演示钱包"});
   }
   for(const row of book.orders.filter(o=>o.id===film.id && o.side)){
-    trades.unshift({...row, address:demoWallet.address,minutes:Math.floor((Date.now()-row.time)/60000)});
+    trades.push({...row, address:demoWallet.address,minutes:Math.max(0,Math.floor((Date.now()-row.time)/60000))});
   }
+  trades.sort((a,b)=>a.minutes-b.minutes || (b.time||0)-(a.time||0));
   return {
     film, ...market, price, valuation, circulation,
     address: address(0x65), owner,
@@ -120,7 +121,7 @@ function marketTotals(film){
     ${presale===null?"":detailRows([["开盘价 · 与预售价相同",cashAmount(salePrice(film))+" / 枚"],["本金转入回购储备",money(presale)],["创作费转入共创池",money(presale*.2)]])}
     <p>预售票房达标且至少一部完整剧集审核上架后，按预售价交付剧币。本金全部进入回购储备，创作费全部归创作者，释放节奏待定。</p></details>
     <details><summary>票房与购币支持额</summary>
-    ${detailRows([["预售票房",presale===null?"暂无数据":money(presale)],["本地新增买入本金",money(buys)],["购币支持额 · 已记录",money((presale||0)+buys)],["观影票房 · 本钱包",walletIsConnected()&&book.box[film.id]?"$5.00":"—"]])}
+    ${detailRows([["预售票房",presale===null?"暂无数据":money(presale)],["开盘后买入本金",money(buys)],["购币支持额 · 已记录",money((presale||0)+buys)],["观影票房 · 本钱包",walletIsConnected()&&book.box[film.id]?"$5.00":"—"]])}
     <p>购币支持额已包含预售本金，仅计入有记录的买入。每个钱包首次完整观看该叙事下任一正片时，折算一次观影票房，不计入现金分账。</p></details>`;
 }
 
@@ -171,7 +172,7 @@ function tokenHistoryTable(data, history, page) {
           <td>${tokenQuantity(row.quantity)}</td>
           <td><code title="${row.address}">${shortTokenAddress(row.address)}</code></td>
           <td>${tokenNumber(row.amount,row.amount<.01?10:2)}</td>
-          <td>${row.minutes === 0 ? "刚刚" : row.minutes < 60 ? row.minutes + " 分钟前" : Math.floor(row.minutes / 60) + " 小时前"}</td>
+          <td>${row.minutes>=1440 ? new Date(row.time).toLocaleDateString("zh-CN") : row.minutes === 0 ? "刚刚" : row.minutes < 60 ? row.minutes + " 分钟前" : Math.floor(row.minutes / 60) + " 小时前"}</td>
         </tr>` : `
         <tr>
           <td>

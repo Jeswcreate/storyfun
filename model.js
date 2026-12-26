@@ -70,8 +70,46 @@ function openingMarket(film){
   caps.units=roundTo(sale.base/caps.openPrice);
   demoMarkets[film.id].caps=caps;
 }
-// Historical orders are already reflected in the demo cash balance and box office.
-// A stored order (including a sale down to zero) always takes precedence.
+// These single-lot trades explain existing demo positions. They are already
+// included in the opening cash balance, not new payments or creator receipts.
+function sampleTrades(){
+  // Story, purchase day in December, initial quantity, then [day, quantity, execution price].
+  const examples=[
+    [trainId,2,3000000,[[12,200000,.0085],[26,300000,.019]]],
+    ["fog-harbor",4,1000000,[[14,100000,.0124],[25,50000,.0056]]],
+    ["sunday-lost-and-found",9,1500000,[[23,300000,.0036]]],
+    ["ninth-window",10,500000,[[17,80000,.0145]]],
+    ["long-day-observatory",13,2100000,[[16,100000,.0028]]],
+    ["silent-bronze-bell",15,520000,[[16,20000,.012]]],
+    ["snow-beyond-the-hill",17,1000000,[[18,89000,.007]]]
+  ];
+  if(ftxSession)examples.push([ftxId,6,1000000,[[22,200000,.0045]]]);
+  const history=[];
+  for(const [id,day,quantity,sales] of examples){
+    const a=book.accounts[id];
+    if(!a||a.lots!==1||a.cost===null||book.sales[id]||book.orders.some(o=>o.id===id)||
+      demoPurchases.some(o=>o.filmId===id))continue;
+    const buy=tradeQuote("buy",quantity*.01,.01);
+    const lot={units:buy.quantity,cost:buy.principal,lots:1};
+    const entry=(q,d,realized=null)=>({
+      id,side:q.side,time:Date.UTC(2026,11,d,q.side==="buy"?1:8,25),
+      amount:q.principal,fee:q.fee,quantity:q.quantity,
+      balanceAfter:lot.units,costAfter:lot.cost,realized
+    });
+    const trades=[entry(buy,day)];
+    for(const [d,units,price] of sales){
+      const q=tradeQuote("sell",units,price);
+      const {remaining,cost}=sellImpact(lot,units,0);
+      const realized=roundTo(q.principal-(lot.cost-cost));
+      lot.units=remaining;
+      lot.cost=cost;
+      trades.push(entry(q,d,realized));
+    }
+    if(lot.units===a.units&&lot.cost===a.cost)history.push(...trades);
+  }
+  return history;
+}
+// Existing orders (including a sale down to zero) always take precedence.
 function addWalletExamples(){
   const examples=[
     ["norway-power",30,"12-05"], ["ico-notice",60,"12-07"], ["shapella-exit",120,"12-09"],
@@ -94,7 +132,8 @@ function addWalletExamples(){
       market.balance=quantity;
     }
   }
-  book.orders.unshift(...history);
+  history.push(...sampleTrades());
+  book.orders.unshift(...history.sort((a,b)=>a.time-b.time));
 }
 function setupWallet(){
   for(const film of projectFilms){

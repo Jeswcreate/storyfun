@@ -118,6 +118,8 @@ button.position-line:hover {background:var(--panel)}
 .support-overview strong,.power-preview b {color:var(--accent);font-size:15px}
 .support-overview span,.power-preview b {overflow-wrap:anywhere;min-width:0}
 .holding-detail {gap:12px}
+.holding-detail .balance-pair {align-items:flex-start}
+.holding-detail #holding-trades {min-height:42px;color:var(--accent)}
 .holding-title {display:flex;align-items:center;gap:10px;font-weight:600}
 .holding-title img {width:40px;height:40px;object-fit:cover;border-radius:10px}
 .holding-detail .sf-rows {margin:0}
@@ -187,6 +189,10 @@ button.position-line:hover {background:var(--panel)}
 .wallet-order>summary>.icon {width:16px;height:16px;color:var(--muted)}
 .wallet-order[open]>summary>.icon {transform:rotate(90deg);color:var(--accent)}
 .order-status {font-size:12px;padding:4px 9px;border-radius:7px;color:var(--secondary);background:var(--raised)}
+.order-status.buy {color:#a9caff;background:#82acff16}
+.order-status.sell {color:#ffca86;background:#ffbe7714}
+.order-name .pos-change {display:inline-block;margin-left:16px;font-weight:600}
+.order-empty {text-align:center;padding:20px}
 [data-wallet-kind="presale"] .order-status {color:var(--accent);background:var(--accent-wash)}
 [data-wallet-kind="verification"] .order-status {color:#ffca86;background:#ffbe7714}
 [data-wallet-kind="issued"] .order-status {color:var(--positive);background:#55ce8915}
@@ -199,6 +205,7 @@ button.position-line:hover {background:var(--panel)}
   .wallet-order img {grid-area:cover;width:34px;height:34px}
   .order-name {grid-area:name}
   .order-name small {font-size:11px}
+  .order-name .pos-change {display:block;margin:3px 0 0}
   .wallet-order>summary strong {grid-area:total}
   .wallet-order>summary>.icon {grid-area:arrow}
   .order-status {grid-area:state;justify-self:end;padding:2px 6px;font-size:11px}
@@ -221,10 +228,10 @@ button.position-line:hover {background:var(--panel)}
 .income-totals strong {display:block;margin-top:4px;font-size:clamp(21px,3vw,28px);letter-spacing:-.025em}
 .income-totals>div:first-child strong {color:var(--positive)}
 .income-totals>div.muted strong {color:var(--muted)}
-.income-filters {display:flex;gap:8px;margin-bottom:4px}
-.income-filters select {min-width:0;min-height:42px;padding:0 12px;cursor:pointer;background:var(--panel);color:var(--secondary);font:inherit;font-size:14px;border:0;border-radius:10px}
-.income-filters select:has(option:checked:not([value=""])) {color:var(--accent);background-color:var(--accent-wash)}
-.income-filters option {background:var(--panel);color:var(--text)}
+:is(.income-filters,.trade-filters) {display:flex;gap:8px;margin-bottom:4px}
+:is(.income-filters,.trade-filters) select {min-width:0;min-height:42px;padding:0 12px;cursor:pointer;background:var(--panel);color:var(--secondary);font:inherit;font-size:14px;border:0;border-radius:10px}
+:is(.income-filters,.trade-filters) select:has(option:checked:not([value=""])) {color:var(--accent);background-color:var(--accent-wash)}
+:is(.income-filters,.trade-filters) option {background:var(--panel);color:var(--text)}
 .earning>summary {grid-template-columns:72px minmax(0,1fr) auto minmax(105px,auto) 16px}
 .earning img {width:72px;height:54px}
 .earning .order-name b {font-weight:650}
@@ -237,8 +244,9 @@ button.position-line:hover {background:var(--panel)}
 .unpriced>summary {color:var(--secondary)}
 @container (max-width:650px) {
   .income-totals {margin:0;gap:8px}
+  .trade-filters {display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .income-filters {display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}
-  .income-filters select {width:100%;min-height:44px;font-size:13px;padding:0 4px}
+  :is(.income-filters,.trade-filters) select {width:100%;min-height:44px;font-size:13px;padding:0 4px}
   .earning>summary {grid-template-columns:46px minmax(0,1fr) auto 14px;grid-template-areas:"cover name total arrow" "cover name state arrow";gap:3px 8px;font-size:14px}
   .earning img {width:46px;height:54px;grid-area:cover}
   .earning .order-name {grid-area:name}
@@ -252,7 +260,7 @@ button.position-line:hover {background:var(--panel)}
 @container (max-width:348px) {
   .earning>summary {grid-template-columns:minmax(0,1fr) auto 14px;grid-template-areas:"name total arrow" "name state arrow";font-size:13px}
   .earning img {display:none}
-  .income-filters {gap:4px}
-  .income-filters select {font-size:12px;padding:0 1px}
+  :is(.income-filters,.trade-filters) {gap:4px}
+  :is(.income-filters,.trade-filters) select {font-size:12px;padding:0 1px}
 }
 

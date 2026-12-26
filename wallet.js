@@ -179,25 +179,22 @@ function bindIncomeFilters(root){
   filters.onchange=apply;
   apply();
 }
-// Only recorded trades have a fee and a realizable sale basis. Demo starting balances are not trades.
-function tradingStats(id) {
-  const orders=book.orders.filter(o=>o.side && (!id||o.id===id));
-  const sales=orders.filter(o=>o.side==="sell");
-  const fees=orderTotals(orders).fee;
-  const realized=sales.every(o=>Number.isFinite(o.realized))
-    ? roundTo(sales.reduce((sum,o)=>sum+o.realized,0)) : null;
-  return {count:orders.length,fees,realized};
+function pnlClass(value){
+  return value>0?"gain":value<0?"loss":"";
 }
 function tradePnl(value) {
   if(value===null)return "待核对";
   return (value>0?"+":"")+(Math.abs(value)<.01?cashAmount(value):money(value));
 }
-function tradeSummary(id) {
-  const stats=tradingStats(id);
-  if(!stats.count)return "";
+function tradeSummary(orders){
+  const trades=orders.filter(o=>o.side);
+  if(!trades.length)return "";
+  const sales=trades.filter(o=>o.side==="sell");
+  const realized=sales.every(o=>Number.isFinite(o.realized))
+    ? roundTo(sales.reduce((sum,o)=>sum+o.realized,0)) : null;
   return `<div class="trade-totals">
-    <span>已实现盈亏 · 未扣费<strong>${tradePnl(stats.realized)}</strong></span>
-    <span>累计交易手续费<strong>${cashAmount(stats.fees)}</strong></span>
+    <span>已实现盈亏 · 未扣费<strong class="pos-change ${pnlClass(realized)}">${tradePnl(realized)}</strong></span>
+    <span>交易手续费合计<strong>${cashAmount(orderTotals(trades).fee)}</strong></span>
   </div>`;
 }
 
@@ -215,8 +212,8 @@ function orderType(o,f){
   if(o.status==="held")return saleStage(f)==="verification"?"verification":"presale";
   return o.status;
 }
-const orderLabels={presale:"预售中",verification:"待核验",refund:"已退款",issued:"已交付",trade:"买卖"};
-function walletOrder(o, f, type) {
+const orderLabels={trade:"买卖",presale:"预售中",verification:"待核验",refund:"已退款",issued:"已交付"};
+function walletOrder(o, f, type, index) {
   const sell = o.side==="sell";
   const receipt=book.receipts[o.receipt];
   const creatorFee=receipt?.amount??roundTo(o.fee*.7);
@@ -229,11 +226,12 @@ function walletOrder(o, f, type) {
     type==="verification" ? verificationProgress(sale) :
     type==="refund" && sale ? refundSummary(sale) : "";
   const date=new Date(o.time);
-  return `<details class="sf-box wallet-order" data-wallet-kind="${type}">
+  const outcome=sell?`<span class="pos-change ${pnlClass(o.realized)}">未扣费盈亏 ${tradePnl(o.realized??null)}</span>`:"";
+  return `<details class="sf-box wallet-order" data-order-index="${index}" data-wallet-kind="${type}">
     <summary>
       <img src="${htmlText(f.cover)}" width="40" height="40" loading="lazy" alt="">
-      <span class="order-name">${htmlText(f.title)}<small>$${demoMarkets[f.id].symbol} · ${date.toLocaleDateString("zh-CN")}</small></span>
-      <span class="order-status">${status}</span>
+      <span class="order-name">${htmlText(f.title)}<small>$${demoMarkets[f.id].symbol} · ${date.toLocaleDateString("zh-CN")}${outcome}</small></span>
+      <span class="order-status${o.side?(sell?" sell":" buy"):""}">${status}</span>
       <strong>${total}</strong>${icon("right")}
     </summary>
     <div class="order-info">
@@ -241,6 +239,7 @@ function walletOrder(o, f, type) {
     ${detailRows([["下单时间",date.toLocaleString("zh-CN")],[o.side?"成交额":"购币本金",cashAmount(o.amount)],[o.side?"手续费 · 1%":"创作费 · 20%",cashAmount(o.fee)],
       [amountLabel,total],[unitsLabel,tokenNumber(o.quantity,10)+" $"+demoMarkets[f.id].symbol],
       o.side&&["成交均价",cashAmount(roundTo(o.amount/o.quantity))+" / 枚"],
+      sell&&Number.isFinite(o.realized)&&["卖出部分本金",accessMoney(roundTo(o.amount-o.realized))],
       sell&&["已实现盈亏 · 未扣费",tradePnl(o.realized??null)],
       o.balanceAfter!==undefined&&["成交后持仓",tokenNumber(o.balanceAfter,10)+" 枚"],
       o.costAfter!=null&&["成交后本金",accessMoney(o.costAfter)]].filter(Boolean))}
@@ -254,15 +253,53 @@ function walletOrder(o, f, type) {
   </details>`;
 }
 
+function tradeFilters(rows){
+  const coins=new Set(rows.filter(r=>r.o.side).map(r=>r.f.id));
+  if(!coins.size)return "";
+  return `<div class="trade-filters" hidden>
+    <select name="tradeCoin" aria-label="按剧币筛选"><option value="">全部剧币</option>
+      ${[...coins].map(id=>`<option value="${htmlText(id)}">$${htmlText(demoMarkets[id].symbol)}</option>`).join("")}
+    </select>
+    <select name="tradeSide" aria-label="按买卖和盈亏筛选">
+      <option value="">全部买卖</option><option value="buy">买入</option><option value="sell">卖出</option>
+      <option value="gain">盈利卖出</option><option value="loss">亏损卖出</option>
+    </select>
+  </div>`;
+}
 function walletOrders(filmId){
-  const rows=book.orders.filter(o=>!filmId || o.id===filmId).sort((a,b)=>b.time-a.time).flatMap(o=>{
+  const rows=book.orders.flatMap((o,index)=>{
+    if(filmId&&o.id!==filmId)return [];
     const f=films.find(item=>item.id===o.id);
-    return f?[{o,f,type:orderType(o,f)}]:[];
-  });
+    return f?[{o,f,index,type:orderType(o,f)}]:[];
+  }).sort((a,b)=>b.o.time-a.o.time||b.index-a.index);
   if(filmId && !rows.length)return '<p class="sf-note">暂无本叙事的交易记录</p>';
-  const filters=filmId?"":walletFilters("按订单状态筛选",orderLabels,rows.map(row=>row.type));
-  return `<div class="sf-stack order-list">${filters}${tradeSummary(filmId)}${rows.map(({o,f,type})=>walletOrder(o,f,type)).join("")||
-    `<p>暂无交易记录</p><a class="text-button" ${routeLink("watch-list")}>浏览叙事 ${icon("right")}</a>`}</div>`;
+  const filters=filmId?"":walletFilters("按订单状态筛选",orderLabels,rows.map(row=>row.type))+tradeFilters(rows);
+  const totals=tradeSummary(rows.map(r=>r.o));
+  return `<div class="sf-stack order-list">${filters}
+    ${totals?`<div class="order-stats" aria-live="polite">${totals}</div>`:""}
+    ${rows.map(({o,f,type,index})=>walletOrder(o,f,type,index)).join("")||
+      `<p>暂无交易记录</p><a class="text-button" ${routeLink("watch-list")}>浏览叙事 ${icon("right")}</a>`}
+    <p class="order-empty" role="status" hidden>暂无符合条件的买卖记录</p></div>`;
+}
+function filterOrders(list,filter){
+  const controls=list.querySelector(".trade-filters");
+  const trading=filter==="trade";
+  if(controls)controls.hidden=!trading;
+  const coin=trading?controls?.querySelector("[name=tradeCoin]").value:"";
+  const side=trading?controls?.querySelector("[name=tradeSide]").value:"";
+  const visible=[];
+  for(const row of list.querySelectorAll("[data-order-index]")){
+    const o=book.orders[row.dataset.orderIndex];
+    const matches=(!coin||o.id===coin)&&(!side||side===o.side||o.side==="sell"&&side===pnlClass(o.realized));
+    row.hidden=filter!=="all"&&(filter!==row.dataset.walletKind||!matches);
+    if(!row.hidden)visible.push(o);
+  }
+  const stats=list.querySelector(".order-stats");
+  if(stats){
+    stats.innerHTML=tradeSummary(visible);
+    stats.hidden=!stats.firstElementChild;
+  }
+  list.querySelector(".order-empty").hidden=!trading||visible.length>0;
 }
 
 function settlementGuide(){
@@ -298,7 +335,7 @@ function positionInfo(f){
     basis:a.cost===null?"待核对":accessMoney(a.cost),
     change:profit===null?"—":tradePnl(profit),
     rate:profit!==null&&a.cost>0 ? (profit>0?"+":"")+(profit/a.cost*100).toFixed(2)+"%" : "",
-    direction:profit>0?"gain":profit<0?"loss":"",
+    direction:pnlClass(profit),
     rights:[mayWatch(f)?"观影":"",projectEditAccess(f).canEdit?"共创":""].filter(Boolean).join(" · ")||(a.cost===null?"待核对":"未达标")
   };
 }
@@ -315,21 +352,23 @@ function holdingBreakdown(a,limits) {
     <div class="holding-legend">${parts.map(([label,n,color])=>`<span style="--part:${color}">${label}<b>${tokenNumber(n,10)}</b></span>`).join("")}</div>
   </div>`;
 }
-function assetDetail(f){
+function assetDetail(f,showTrades){
   const a=account(f), m=demoMarkets[f.id], info=positionInfo(f);
   const backed=Object.entries(a.support).filter(([,n])=>n>0);
   const list=backed.length?publicSeries(f):[];
   const trade=!isPresale(f)&&!f.localProject;
   const limits=positionLimits(a);
+  const summary=tradeSummary(book.orders.filter(o=>o.id===f.id));
   const value=m.caps?money(a.units*curvePriceAt(m.caps,0)):"暂无报价";
   openSheet("$"+m.symbol+" · 持仓",`<div class="sf-stack holding-detail">
     <div class="holding-title"><img src="${htmlText(f.cover)}" alt="">${htmlText(f.title)}</div>
     <div class="balance-pair">
       <span>持仓市值<strong>${value}</strong></span>
-      <span>浮动盈亏 · 未扣费<strong class="pos-change ${info.direction}">${info.change}${info.rate?" · "+info.rate:""}</strong></span>
+      <span>浮动盈亏 · 未扣费<strong class="pos-change ${info.direction}">${info.change}${info.rate?`<small class="pnl-rate">${info.rate}</small>`:""}</strong></span>
     </div>
     ${detailRows([["持仓数量",tokenNumber(a.units,10)+" 枚"],["剩余购入本金",info.basis],
       a.cost!==null&&a.units&&["平均购入成本",cashAmount(roundTo(a.cost/a.units))+" / 枚"]].filter(Boolean))}
+    ${summary?`${summary}<button class="text-button" id="holding-trades">查看买卖记录 ${icon("right")}</button>`:""}
     ${holdingBreakdown(a,limits)}
     ${backed.length?`<details><summary>已支持的剧集</summary>${detailRows(backed.map(([i,n])=>[list[i]?seriesName(list[i]):"已支持剧集",tokenNumber(n,10)+" 枚"]))}</details>`:""}
     <p>${gateMessage(f)} · ${projectEditAccess(f).canEdit?"共创已达标":"共创未达标"}</p>
@@ -341,6 +380,8 @@ function assetDetail(f){
       <a class="text-button" data-route href="#vote/support/${f.id}">支持剧集 ${icon("right")}</a>`:releaseLink(f)}
     <details><summary>市价下跌会影响观影吗？</summary><p>观影看剩余购入本金。单笔买入 500 枚，每枚 $0.01，市值跌到 $2.50 也能继续看。卖出 100 枚后本金剩 $4，下次核验需补足。</p></details>
   </div>`);
+  const orders=sheet.querySelector("#holding-trades");
+  if(orders)orders.onclick=()=>{sheet.close();showTrades(f.id);};
   const lock=sheet.querySelector("#lock-ve");
   if(lock)lock.onclick=()=>lockDialog(f);
 }
@@ -413,15 +454,26 @@ function renderHoldings(main, { filmStates, onConnect, onDisconnect }) {
     for(const button of buttons)button.onclick=()=>{
       const filter=button.dataset.walletFilter;
       for(const b of buttons)b.setAttribute("aria-pressed",String(b===button));
+      if(list.classList.contains("order-list"))return filterOrders(list,filter);
       for(const row of list.querySelectorAll("[data-wallet-kind]")){
         row.hidden=filter!=="all" && filter!==row.dataset.walletKind;
       }
-      const trades=list.querySelector(".trade-totals");
-      if(trades)trades.hidden=filter!=="all" && filter!=="trade";
     };
   }
 
-  main.querySelectorAll("[data-asset-id]").forEach(b=>b.onclick=()=>assetDetail(filmStates.get(b.dataset.assetId).film));
+  const orders=main.querySelector("#wallet-orders .order-list");
+  const controls=orders.querySelector(".trade-filters");
+  if(controls)controls.onchange=()=>filterOrders(orders,"trade");
+  function showTrades(id){
+    showTab(2);
+    controls.querySelector("[name=tradeCoin]").value=id;
+    controls.querySelector("[name=tradeSide]").value="";
+    const button=orders.querySelector('[data-wallet-filter="trade"]');
+    button.click();
+    button.focus({preventScroll:true});
+    main.querySelector(".wallet-tabs").scrollIntoView({block:"center"});
+  }
+  main.querySelectorAll("[data-asset-id]").forEach(b=>b.onclick=()=>assetDetail(filmStates.get(b.dataset.assetId).film,showTrades));
   main.querySelectorAll("[data-story-id]").forEach(link=>link.onclick=()=>selectEdition(filmStates.get(link.dataset.storyId).film,+link.dataset.storyEdition));
   const tabs = ["wallet-positions", "wallet-nodes","wallet-orders"].map((id) => ({
     button: main.querySelector("#" + id + "-tab"),
