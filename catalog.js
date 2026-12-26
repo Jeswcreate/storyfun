@@ -270,7 +270,7 @@ function renderCatalog(main, { heading, count, layout, featured = "", filters = 
   const headingTag = featured||studio ? "h2" : "h1";
   main.innerHTML = `
     <div class="catalog-page page${featured ? " watch-catalog" : ""}">
-      ${studio?studioSectionTabs(false):featured}
+      ${studio?'<header class="hub-header"><h1>故事中心</h1></header>':featured}
       <section class="catalog-entries" aria-labelledby="catalog-heading">
         <div class="section-line">
           <${headingTag} id="catalog-heading"${studio?' class="visually-hidden"':""}>${heading}</${headingTag}>

@@ -101,7 +101,7 @@ function chooseSeriesHome(root,topicId,pick){
   const topic=films.find(f=>f.id===topicId);
   const groups=memberCrews().filter(g=>canWriteSeries(g)&&(!pick||pick.crewId===g.id));
   const key=topicId||pick?.filmId;
-  root.innerHTML=`<div class="page drama-choice">${detailBar("studio-list","返回故事中心","剧集编排")}
+  root.innerHTML=`<div class="page drama-choice">${detailBar("crew-list","返回我的剧组","剧集编排")}
     <div class="sf-head"><h1>${pick?"成片加入剧集":topic?"提交剧集":"剧集编排"}</h1>
      ${walletIsConnected()?'<button class="text-button" id="create-crew">创建剧组</button>':""}</div>
     <p>${topic?htmlText(topic.title)+" · ":""}${pick?"选择新剧集，或打开草稿为节点选片。":"导演或编剧创建剧集，导演完成整剧提交。"}</p>

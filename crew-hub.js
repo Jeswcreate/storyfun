@@ -36,13 +36,6 @@ function rememberCrew(group){
   }
   return true;
 }
-function studioSectionTabs(mine){
-  return `<header class="hub-header"><h1>故事中心</h1>
-    <nav class="sf-tabs hub-tabs" aria-label="故事中心">
-      <a ${routeLink("studio-list")} ${mine?"":'aria-current="page"'}>叙事列表</a>
-      <a ${routeLink("crew-list")} ${mine?'aria-current="page"':""}>我的剧组</a>
-    </nav></header>`;
-}
 
 const crewHistory={
   light:{id:"light",name:"光影剧组",createdBy:"self",members:{self:["video"],lead:["lead"],writer:["script"],producer:["video"],reviewer:["review"]}},
@@ -339,10 +332,11 @@ function participateDialog(group){
 }
 
 function renderCrewHub(root,id){
-  root.innerHTML=`<div class="page catalog-page hub-page">${studioSectionTabs(true)}<section id="hub-body"></section></div>`;
+  root.innerHTML=`<div class="page catalog-page hub-page"><section id="hub-body"></section></div>`;
   const host=root.querySelector("#hub-body");
   if(!walletIsConnected()){
-    host.innerHTML=`<div class="hub-blank">${icon("people")}<h2>我的剧组</h2><p>连接钱包后查看你创建和加入的剧组、参与作品与收益。</p><button class="button primary" id="hub-login">连接钱包</button></div>`;
+    host.innerHTML=`<header class="hub-header"><h1>我的剧组</h1></header>
+      <div class="hub-blank">${icon("people")}<p>连接钱包后查看你创建和加入的剧组、参与作品与收益。</p><button class="button primary" id="hub-login">连接钱包</button></div>`;
     host.querySelector("#hub-login").onclick=()=>showWalletConnect();
     return;
   }
@@ -358,9 +352,11 @@ function renderCrewHub(root,id){
     return;
   }
   const filters=[["全部",entries],["我创建的",entries.filter(e=>e.created)],["我加入的",entries.filter(e=>!e.created)]];
-  host.innerHTML=`<div class="hub-filters">
-    <div role="group" aria-label="按剧组关系筛选">${filters.map(([title,list],i)=>`<button data-kind="${i}" aria-pressed="${i===0}">${title} <small>${list.length}</small></button>`).join("")}</div>
+  host.innerHTML=`<header class="hub-header"><h1>我的剧组</h1>
     <button class="button primary" id="hub-create">${icon("plus")}创建剧组</button>
+    </header>
+    <div class="hub-filters">
+    <div role="group" aria-label="按剧组关系筛选">${filters.map(([title,list],i)=>`<button data-kind="${i}" aria-pressed="${i===0}">${title} <small>${list.length}</small></button>`).join("")}</div>
     </div><div class="hub-grid" aria-live="polite"></div>`;
   const buttons=host.querySelectorAll("[data-kind]");
   function filter(i){
@@ -419,7 +415,7 @@ function renderCrewDetail(host,entry){
   const {own,total}=crewTotals(nodes);
   host.innerHTML=`${detailBar("crew-list","返回我的剧组","剧组详情")}
     <section class="hub-hero">${crewArt(entry)}
-      <div><span class="hub-label">${created?"我创建的":"我加入的"}</span><h2>${htmlText(group.name)}</h2>
+      <div><span class="hub-label">${created?"我创建的":"我加入的"}</span><h1>${htmlText(group.name)}</h1>
       <p>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</p></div>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的收益<b>${crewAmount(own)}</b></div></div>
     </section>

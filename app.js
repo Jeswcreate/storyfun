@@ -5,6 +5,7 @@ const sheet = document.querySelector("#sheet");
 const toast = document.querySelector("#toast");
 const homeNav = document.querySelector("#nav-home");
 const storiesNav = document.querySelector("#nav-stories");
+const crewsNav = document.querySelector("#nav-crews");
 const voteNav = document.querySelector("#nav-vote");
 const headerWallet = document.querySelector("#header-wallet");
 const createStoryButton = document.querySelector("#create-story");
@@ -228,10 +229,12 @@ function renderPage(page, focus = true, initialNode) {
     ? editions.get(film.id)?.[page.edition] ?? latestEpisode(film)
     : filmStates.get(film.id));
   document.title = [view==="player"&&state?seriesName(state):film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
-  homeNav.removeAttribute("aria-current");
-  storiesNav.removeAttribute("aria-current");
-  voteNav.removeAttribute("aria-current");
-  if (view !== "holdings") (page.vote ? voteNav : page.studio ? storiesNav : homeNav).setAttribute("aria-current", "page");
+  const inCrews = view.startsWith("crew-") || view === "edition-create";
+  const currentNav = inCrews ? crewsNav : page.vote ? voteNav : page.studio ? storiesNav : homeNav;
+  for (const link of [homeNav, storiesNav, crewsNav, voteNav]) {
+    if (view !== "holdings" && link === currentNav) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   renderHeaderWallet();
   ftxModeBar();
 
