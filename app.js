@@ -126,8 +126,9 @@ function resolveRoute(hash) {
     return film ? {...support,hash,film} : support;
   }
   if (routes.has(hash)) return routes.get(hash);
-  const draft=/^#studio\/crews\/([a-z0-9-]+)\/series\/([a-z0-9-]+)$/.exec(hash);
-  if(draft)return {view:"crew-series",title:"剧集编排",studio:true,crewId:draft[1],draftId:draft[2],hash};
+  const draft=/^#studio\/crews\/([a-z0-9-]+)\/series\/([a-z0-9-]+)(?:\/episode\/([1-9]\d*)\/node\/([a-z0-9-]+))?$/.exec(hash);
+  if(draft)return {view:"crew-series",title:"剧集编排",studio:true,crewId:draft[1],draftId:draft[2],
+    partIndex:draft[3]?Number(draft[3])-1:0,sceneId:draft[4],hash};
   const play=/^#watch\/([a-z0-9-]+)\/play\/(\d+)$/.exec(hash);
   if(play){
     const s=editions.get(play[1])?.[+play[2]];
@@ -170,14 +171,14 @@ function resolveRoute(hash) {
   if (project?.film.localProject && hasPublicNodes(project)) {
     return { ...pages["watch-detail"], view: "watch-detail", film: project.film, hash };
   }
-  const match = /^#studio\/([a-z0-9-]+)\/node\/([a-z0-9-]+)$/.exec(hash);
+  const match = /^#studio\/([a-z0-9-]+)(?:\/episode\/([1-9]\d*))?\/node\/([a-z0-9-]+)$/.exec(hash);
   if (!match) return;
-  const [, filmId, node] = match;
-  const state = filmStates.get(filmId);
+  const [, filmId, episode, node] = match;
+  const state = episode ? editions.get(filmId)?.[Number(episode)-1] : filmStates.get(filmId);
   if (!state) return;
   const story = projectEditAccess(state.film).canEdit ? state.draft : state.saved;
   if (!Object.hasOwn(story, node)) return;
-  return { hash, view: "branch-detail", studio: true, title: "分支详情", film: state.film, node };
+  return { hash, view: "branch-detail", studio: true, title: "分支详情", film: state.film, node, studioEdition:episode?state.edition:undefined };
 }
 
 function pageFromHash() {
@@ -360,6 +361,15 @@ function renderPage(page, focus = true, initialNode) {
   window.scrollTo({ top: 0, behavior: "instant" });
   if (focus && !initialNode && view !== "player" && view !== "preview") main.focus({ preventScroll: true });
   if (page.section) focusStorySection(page);
+  if (view==="crew-series" && page.sceneId) {
+    const node=main.querySelector('.assembly-node[aria-pressed="true"]');
+    if(node && node.dataset.scene===page.sceneId){
+      const rect=node.getBoundingClientRect();
+      const top=main.querySelector(".part-bar").getBoundingClientRect().top;
+      window.scrollBy({top:Math.max(top-104,rect.bottom-innerHeight+24),behavior:"instant"});
+      node.focus({preventScroll:true});
+    }
+  }
   watchPresaleEnd(page);
 }
 

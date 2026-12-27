@@ -111,7 +111,9 @@ function renderSeriesEditor(host,page){
     host.querySelector("#login")?.addEventListener("click",()=>showWalletConnect(()=>renderPage(page)));
     return;
   }
-  let index=0,selected="opening",scale=initialGraphScale();
+  const linked=d.parts[page.partIndex]?.nodes.find(n=>n.id===page.sceneId);
+  let index=linked?page.partIndex:0,selected=linked?.id||"opening",scale=initialGraphScale();
+  if(page.sceneId&&!linked)notify("原节点已移除，已打开剧集编排");
   const active=d.status==="draft",writing=active&&canWriteSeries(g),director=g.members[crewActor].includes("lead");
   const mayBind=active&&g.members[crewActor].some(k=>["lead","video"].includes(k));
   const record=book.requests.find(r=>r.entryId==="series-"+d.id);
@@ -135,7 +137,7 @@ function renderSeriesEditor(host,page){
     const fork=d.type==="从已有剧集分叉";
     const progress=d.parts.flatMap(p=>p.nodes);
     host.innerHTML=`<div class="page assembly">
-    <div class="detail-bar"><a href="#studio/crews/${g.id}" data-route class="text-button">${icon("left")}${htmlText(g.name)}</a>
+    <div class="detail-bar"><a href="#studio/crews/${g.id}${page.sceneId?"/videos":""}" data-route data-route-back class="text-button">${icon("left")}${page.sceneId?"返回视频草稿":htmlText(g.name)}</a>
       <span id="draft-status">${active?"自动保存":htmlText(record?.status||"")}</span></div>
     <div class="sf-head"><h1>剧集编排</h1><button id="preview-drama" class="button outline">${icon("play")}预览剧集</button></div>
     <div class="assembly-meta">

@@ -13,7 +13,7 @@ function attachDraftNames(group,boards,persisted){
     // Keep existing selections across the upgrade. Other accepted takes stay on the board.
     const linked=bound.has(b.id+":"+i);
     const demo=!i&&(group.id==="workshop-cut"&&b.id.startsWith("rough-")||
-      ftxSession&&group.id.startsWith("ftx-")&&(b.id.startsWith("demo-reel-")||["inbox","callback","retell","stubs","edit","draft"].includes(b.id)));
+      ftxSession&&group.id.startsWith("ftx-")&&(b.id.startsWith("demo-reel-")||["inbox","callback","retell","stubs","edit","draft","reply","stop","midnight","review","entry","original"].includes(b.id)));
     if(linked||demo){
       v.videoDraft={name:b.name+(i?" · 版本 "+(i+1):""),savedAt:0};
       if(linked&&!demo&&persisted?.includes(b))migrated=true;
@@ -72,13 +72,48 @@ function draftNameDialog(group,board,v,refresh){
 function draftMovie(c){
   return `<video class="asset-video" controls playsinline preload="metadata" poster="${htmlText(c.v.clip.poster)}" src="${htmlText(c.v.clip.file)}"></video>`;
 }
+// Usage is derived from exact selections, never from a clip title or a file shared by several takes.
+function locateDraftUses(group,items){
+  const byKey=new Map(items.map(c=>[c.key,c]));
+  for(const c of items)c.uses=[];
+  for(const d of draftList(group))d.parts.forEach((part,i)=>{
+    for(const n of part.nodes){
+      const c=byKey.get(n.key);
+      if(!c)continue;
+      // A submission elsewhere leaves an invalid selection on unfinished drafts until replaced.
+      if(d.status==="draft"&&(!editableTake(c.v)||c.v.reference))continue;
+      c.uses.push({
+        series:d.title?.trim()||"未命名剧集",episode:i+1,node:n.title?.trim()||c.name,
+        url:`#studio/crews/${group.id}/series/${d.id}/episode/${i+1}/node/${n.id}`
+      });
+    }
+  });
+  for(const c of items){
+    if(c.v.stage!=="published")continue;
+    const match=publishedTake(c.v);
+    if(!match)continue;
+    const {state,id,e,index,won}=match;
+    if(e.current?.version!==index&&!won)continue;
+    const node=state.saved[id]||state.draft[id];
+    if(node)c.uses.push({
+      series:seriesName(state),episode:episodeNo(state),node:node.title||"未命名节点",
+      url:`#studio/${state.film.id}/episode/${state.edition+1}/node/${id}`
+    });
+  }
+}
+function draftDestinations(c){
+  return c.uses.map(u=>`<a class="draft-destination" data-route href="${htmlText(u.url)}">
+    <span><b>${htmlText(u.series)}</b> <small>第 ${u.episode} 集</small><span>${htmlText(u.node)}</span></span>${icon("right")}
+  </a>`).join("");
+}
 function draftPreview(g,c,refresh){
   const {v,board,index,name}=c;
   openSheet(name,`<div class="sf-stack">
     ${draftMovie(c)}
     <div class="sf-head"><a class="text-button" href="${boardURL(g,board)}" data-route>来源画布 · ${htmlText(board.name)} · 版本 ${index+1} ${icon("right")}</a>
     <button class="text-button" id="draft-rename">重命名</button></div>
-    ${cutControls(g,v,true)}
+    ${c.uses.length?`<div class="draft-uses">${draftDestinations(c)}</div>`:""}
+    ${cutControls(g,v,true,!!c.uses.length)}
   </div>`);
   bindClipPlayers(sheet,[v.clip]);
   sheet.querySelector("#draft-rename").onclick=()=>draftNameDialog(g,board,v,refresh);
@@ -89,15 +124,36 @@ function draftPreview(g,c,refresh){
 }
 function renderDraftShelf(host,group){
   const items=draftClips(group);
+  locateDraftUses(group,items);
+  const used=items.filter(c=>c.uses.length).length;
+  const filters=[["all","全部",items.length],["used","已使用",used],["unused","未使用",items.length-used]];
   host.innerHTML=`<div class="sf-head"><h2>视频草稿</h2><a class="text-button" data-route href="#studio/crews/${group.id}/boards">剧组画布 ${icon("right")}</a></div>
-    ${items.length?`<div class="draft-grid">${items.map((c,i)=>`<article>
+    ${items.length?`<div class="sf-tabs crew-kind draft-filter" role="group" aria-label="按使用情况筛选">
+      ${filters.map(([key,title,count])=>`<button type="button" data-usage="${key}">${title} <small>${count}</small></button>`).join("")}
+    </div>
+    <div class="draft-grid">${items.map((c,i)=>`<article data-use="${c.uses.length?"used":"unused"}">
       <button class="draft-open" data-draft-open="${i}">
-        <span class="draft-still"><img alt="" loading="lazy" src="${htmlText(c.v.clip.poster)}">${icon("play")}<span>${mediaTime(c.v.clip.duration)}</span></span>
+        <span class="draft-still"><strong class="draft-flag">${c.uses.length?"已使用":"未使用"}</strong><img alt="" loading="lazy" src="${htmlText(c.v.clip.poster)}">${icon("play")}<span>${mediaTime(c.v.clip.duration)}</span></span>
         <b>${htmlText(c.name)}</b>
       </button>
       <div class="draft-meta"><span class="board-state" data-status="${c.v.stage||"pending"}">${draftStatus(c.v)}</span>
         <button class="text-button" data-rename="${i}" aria-label="重命名 ${htmlText(c.name)}">重命名</button></div>
-      </article>`).join("")}</div>`:'<p class="sf-note">还没有视频草稿。在剧组画布中打开生成的视频，选择「保存到草稿」。</p>'}`;
+      ${draftDestinations(c)}
+      </article>`).join("")}</div><p hidden class="sf-note draft-empty"></p>`:'<p class="sf-note">还没有视频草稿。在剧组画布中打开生成的视频，选择「保存到草稿」。</p>'}`;
+  if(!items.length)return;
+  const buttons=host.querySelectorAll("[data-usage]");
+  function filter(key){
+    for(const b of buttons)b.setAttribute("aria-pressed",b.dataset.usage===key);
+    for(const card of host.querySelectorAll("[data-use]"))card.hidden=key!=="all"&&card.dataset.use!==key;
+    const blank=host.querySelector(".draft-empty");
+    blank.hidden=!!host.querySelector("[data-use]:not([hidden])");
+    if(!blank.hidden)blank.textContent=key==="used"?"暂无已使用的视频草稿":"暂无未使用的视频草稿";
+  }
+  for(const b of buttons)b.onclick=()=>{
+    filter(b.dataset.usage);
+    history.replaceState({...history.state,draftFilter:b.dataset.usage},"");
+  };
+  filter(history.state?.draftFilter||"all");
   const refresh=()=>renderPage(activePage,false);
   for(const b of host.querySelectorAll("[data-draft-open]"))b.onclick=()=>draftPreview(group,items[b.dataset.draftOpen],refresh);
   for(const b of host.querySelectorAll("[data-rename]"))b.onclick=()=>{

@@ -1,5 +1,17 @@
 "use strict";
 
+// A ballot belongs to one crew's exact asset at one episode and node.
+function publishedTake(v){
+  const state=targetState(v.target),id=v.target?.node,asset=v.cutId||v.asset;
+  const e=state?.elections[id];
+  if(!asset||!e)return;
+  const index=state.production[id]?.versions.findIndex(item=>item.asset===asset&&
+    (!v.crewId||(item.crewId||item.sheet?.crewId)===v.crewId))??-1;
+  if(index<0)return;
+  const won=Object.values(e.history||{}).filter(r=>r.kind!=="剧情提案"&&r.winner===index)
+    .sort((a,b)=>b.number-a.number)[0];
+  return {state,id,e,index,won};
+}
 function cutProgress(v){
   if(v.stage==="series"){
     const r=book.requests.find(r=>r.entryId===v.entryId);
@@ -9,18 +21,13 @@ function cutProgress(v){
     const label={accepted:v.videoDraft?"待导演投稿":"已验收",platform:"平台审核中",revision:"待修改"}[v.stage];
     return {status:v.stage||"pending",label:label||"待监制验收"};
   }
-  // Match the actual submission, not its title, poster, or position on the private canvas.
-  const state=targetState(v.target), id=v.target?.node;
-  const e=state?.elections[id], asset=v.cutId||v.asset;
-  const index=state?.production[id]?.versions.findIndex(item=>item.asset===asset&&
-    (!v.crewId||(item.crewId||item.sheet?.crewId)===v.crewId))??-1;
-  if(!e||index<0)return {status:"published",label:"已投稿"};
+  const match=publishedTake(v);
+  if(!match)return {status:"published",label:"已投稿"};
+  const {e,index,won:record}=match;
   const result=branchVersionStatus(e,index);
   const active=e.round?.phase==="voting"&&e.round.candidates[index]?.status==="approved";
   const round=active?`第 ${e.round.number} 轮 · 截止后揭票`:"";
   if(result.status==="current"){
-    const record=Object.values(e.history||{}).filter(r=>r.kind!=="剧情提案"&&r.winner===index)
-      .sort((a,b)=>b.number-a.number)[0];
     const option=record?.options.find(o=>o.index===index);
     const detail=option?`第 ${record.number} 轮 · ${tokenNumber(option.votes)} 票`:"当前分支视频";
     return {status:"current",label:"已经当选",detail:detail+(active?" · 本轮继续参选":"")};
@@ -39,17 +46,17 @@ function reviewTakeLabel(group,v){
   if(roles.includes("review"))return "监制验收";
   return roles.includes("lead")&&Object.values(group.members).some(j=>j.includes("review"))?"模拟监制验收":"";
 }
-function cutControls(group,v,inShelf=false){
+function cutControls(group,v,inShelf=false,showingUsage=false){
   if(!v?.clip)return "";
   const roles=group.members[crewActor], target=targetState(v.target);
   const {status,label,detail}=cutProgress(v);
-  const targetName=target?`<p>${htmlText(editionName(target))} · ${htmlText(target.draft[v.target.node]?.title||"")}</p>`:"";
+  const targetName=target&&!showingUsage?`<p>${htmlText(editionName(target))} · ${htmlText(target.draft[v.target.node]?.title||"")}</p>`:"";
   let actions;
   if(v.stage==="series"){
     const r=book.requests.find(t=>t.entryId===v.entryId);
     actions=r?`<a class="text-button" data-route href="#watch/${r.film}">查看《${htmlText(r.title)}》</a>`:"";
   }else if(v.stage==="published"){
-    actions=target?'<button class="button outline" data-cut="branch">查看分支详情</button>':"";
+    actions=target&&!showingUsage?'<button class="button outline" data-cut="branch">查看分支详情</button>':"";
   }else if(v.stage==="platform"){
     actions=`<button class="button outline" data-cut="approve">模拟平台审核通过</button>
       <button class="text-button" data-cut="reject">模拟平台退修</button>`;
