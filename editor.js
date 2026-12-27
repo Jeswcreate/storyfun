@@ -122,7 +122,8 @@ function renderSeriesEditor(host,page){
     selected=n.id;
     const state=filmStates.get(d.film);
     const cuts=sceneCuts(d,g);
-    record?.chapters?.forEach((ch,i)=>ch.scenes.forEach((s,j)=>cuts.set(d.parts[i].nodes[j].key,{v:{clip:s.clip}})));
+    const crewSources=new Map(record?crewBoards(g).map(b=>[b.id,b]):[]);
+    record?.chapters?.forEach((ch,i)=>ch.scenes.forEach((s,j)=>cuts.set(d.parts[i].nodes[j].key,{v:{clip:s.clip},board:crewSources.get(d.parts[i].nodes[j].key?.split(":")[0])})));
     const children=part.nodes.filter(c=>c.parentId===selected);
     const cut=cuts.get(n.key),picked=mayBind&&cuts.get(page.pick?.key);
     const writable=writing?"":"disabled";
@@ -154,6 +155,7 @@ function renderSeriesEditor(host,page){
     ${picked&&picked!==cut?`<button class="button outline" id="use-picked">使用《${htmlText(picked.board.name)}》</button>`:""}
     ${cut?`<video class="asset-video" controls playsinline preload="metadata" src="${htmlText(cut.v.clip.file)}" poster="${htmlText(cut.v.clip.poster)}"></video>`:
       `<a data-route class="text-button" href="#studio/crews/${g.id}">前往剧组画布 ${icon("right")}</a>`}
+    ${cut?.board?`<a class="text-button" data-route href="${boardURL(g,cut.board)}">来源画布 · ${htmlText(cut.board.name)} ${icon("right")}</a>`:""}
     ${cut&&canSend?`<button class="text-button" id="split-node">${sceneReady(cut)?"✓ 分配已确认":"确认本片分配与授权"} ${icon("right")}</button>`:""}
     ${children.length>1?`<label>选择问题<input id="scene-prompt" class="sf-input" value="${htmlText(n.prompt)}" maxlength="80" ${writable}></label>
       ${children.map((c,i)=>`<label>选项 ${optionLetter(i)}<input class="sf-input" data-answer="${c.id}" value="${htmlText(c.label)}" maxlength="42" ${writable}></label>`).join("")}`:!children.length?`<label>结尾文案<input id="scene-summary" class="sf-input" value="${htmlText(n.summary)}" maxlength="100" placeholder="选填" ${writable}></label>`:""}

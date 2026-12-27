@@ -96,13 +96,16 @@ function renderProduction(main,group,data){
   }
   const source=data.legacy?editions.get(data.legacy.film)?.[data.legacy.edition]:null;
   const demoIndex=guestCanvases[group.id.slice(4)]?.edition??ftxCrews.findIndex(g=>g.id===group.id);
-  const sample=source||editions.get(ftxId)?.[demoIndex]||editions.get(trainId)[0];
+  const sample=source||editions.get(data.topic)?.[data.edition??0]||editions.get(ftxId)?.[demoIndex]||editions.get(trainId)[0];
   for(const node of Object.values(sample.film.story)){
     if(node.asset&&!node.asset.startsWith("cut-"))addAsset(node.asset,sample.film.assets[node.asset]);
   }
-  if(!Object.keys(demoAssets).length)addAsset("sample",sample.film.assets.sample||editions.get(trainId)[0].film.assets.opening);
+  if(!Object.keys(demoAssets).length){
+    const example=sample.film.assets.sample||editions.get(trainId)[0].film.assets.opening;
+    addAsset("sample",data.art?{...example,title:"演示镜头",poster:data.art}:example);
+  }
   data.versions.forEach((v,i)=>{if(!v.reference)addAsset("own-"+i,v.clip);});
-  library.cover={type:"image",name:"示例封面",src:sample.film.seriesCover||sample.film.cover};
+  library.cover={type:"image",name:data.art?data.name:"示例封面",src:data.art||sample.film.seriesCover||sample.film.cover};
 
   let selected = "output";
   let previewMedia;
@@ -456,7 +459,7 @@ function renderProduction(main,group,data){
   main.querySelector("#production-zoom-reset").onclick = () => setZoom(100);
   main.querySelector("#board-comments").onclick=()=>boardComments(group,data,
     selected==="output"&&versionIndex>=0?branchVersionLabel(versionIndex):productionTypes[selected].label);
-  select(canProduce()||data.versions.length?"output":canWrite()?"script":canSupply()?"image":"output");
+  select(data.kind&&data.script&&!data.versions.length?"script":canProduce()||data.versions.length?"output":canWrite()?"script":canSupply()?"image":"output");
 
   presence = mountTeamCursors(workspace, canvas, graph, team, productionActions, main.querySelector("#team-demo-toggle"));
   const observer = new ResizeObserver(presence.refresh);

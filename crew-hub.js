@@ -102,54 +102,12 @@ function crewReceipt(state,id){
 function crewForVersion(state,v){
   return v.sheet?.crewId||v.crewId||state.team.data.groups[v.owner]?.id;
 }
-function earlyExampleNode(state,id){
-  return state.film.id==="snow-beyond-the-hill"&&id==="choice"&&state.team.data.nodes?.choice?.stage==="review";
-}
 function collectCrews(){
-  const entries=new Map();
-  for(const group of Object.values(book.crewProfiles||{}).reverse()){
-    if(group.members[crewActor])entries.set(group.id,{group,projects:new Map()});
-  }
-  function project(group,state,index){
-    if(!entries.has(group.id))entries.set(group.id,{group:book.crewProfiles?.[group.id]||group,projects:new Map()});
-    const entry=entries.get(group.id);
-    if(!entry.projects.has(state))entry.projects.set(state,{state,index,nodes:new Map()});
-    return entry.projects.get(state);
-  }
-  for(const list of editions.values())for(const state of list){
-    const {team,draft,production,elections}=state;
-    const mine=new Map();
-    team.data.groups.forEach((group,index)=>{
-      if(group.members[crewActor]&&state.publication?.crewId!==group.id)mine.set(group.id,project(group,state,index));
-    });
-    for(const [id,node] of Object.entries(draft)){
-      const receipt=crewActor==="self"&&crewReceipt(state,id);
-      if(receipt)project(receipt.group,state).nodes.set(id,{id,receipt,versions:[]});
-      const data=production[id];
-      const proposal=elections[id]?.proposal;
-      const participants=new Set([node.crewId,node.writerCrewId,proposal?.crewId,...Object.keys(data?.contributors??{}),...(team.data.participation?.[id]||[])]);
-      if(!node.writerCrewId&&node.writer===crewActor&&state.film.id==="paper-moon")participants.add(team.data.groups[0].id);
-      if(team.data.nodes?.[id]?.crewId)participants.add(team.data.nodes[id].crewId);
-      if(earlyExampleNode(state,id))participants.add(team.data.groups[0].id);
-      for(const [crewId,part] of mine){
-        const versions=[];
-        data?.versions.forEach((v,index)=>{
-          if(crewForVersion(state,v)===crewId)versions.push({v,index});
-        });
-        if(!versions.length&&!participants.has(crewId))continue;
-        part.nodes.set(id,{id,versions,receipt:part.nodes.get(id)?.receipt,proposal:proposal?.crewId===crewId?proposal:null});
-      }
-    }
-  }
-  return [...entries.values()].map(({group,projects})=>{
-    const works=[...projects.values()];
-    const nodes=works.flatMap(item=>[...item.nodes.values()]);
-    const posted=book.requests.filter(r=>r.entryId&&r.status==="已上架"&&r.crewId===group.id);
-    const stories=new Set([...works.map(item=>item.state.film.id),...posted.map(r=>r.film)]).size;
-    return {group,works,nodes,posted,created:group.createdBy===crewActor,stories};
+  return memberCrews().map(group=>{
+    ensureDraftExample(group);
+    return crewLibrary(group);
   });
 }
-
 function crewTotals(nodes){
   const receipts=nodes.map(n=>n.receipt).filter(r=>r?.own);
   const own=receipts.length?receipts.reduce((sum,row)=>sum+row.own,0):null;
@@ -167,16 +125,13 @@ function memberAvatar(person){
   return `<span class="hub-avatar" aria-hidden="true" style="--avatar:${person.color}">${htmlText(person.name[0])}</span>`;
 }
 function crewArt(entry){
-  if(entry.posted[0]?.cover)return `<img src="${htmlText(entry.posted[0].cover)}" alt="">`;
-  if(!entry.works.length)return '<div class="hub-blank-art" aria-hidden="true">'+icon("film")+'</div>';
-  const first=entry.works[0].state;
-  const src=first.film.seriesCover||first.film.cover;
-  return `<img src="${htmlText(src)}" alt="">`;
+  const src=entry.series.find(r=>r.cover)?.cover||entry.boards[0]?.art||entry.boards[0]?.versions.at(-1)?.clip?.poster;
+  return src?`<img src="${htmlText(src)}" alt="">`:'<div class="hub-blank-art" aria-hidden="true">'+icon("film")+'</div>';
 }
 function crewCard(entry){
-  const {group,works,stories,nodes,created}=entry;
+  const {group,boards,series,records,created}=entry;
   const people=crewMembers(group);
-  const {own,total}=crewTotals(nodes);
+  const {own,total}=crewTotals(records);
   return `<a class="hub-card" href="#studio/crews/${group.id}" data-route data-crew="${group.id}">
     <div class="hub-art">${crewArt(entry)}
       <div class="hub-chips"><span>${created?"我创建的":"我加入的"}</span>${icon("right")}</div>
@@ -184,7 +139,7 @@ function crewCard(entry){
     <div class="hub-card-body">
       <div class="hub-line"><div class="hub-faces">${people.slice(0,5).map(memberAvatar).join("")}<span>${people.length} 人</span></div>
         <span>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</span></div>
-      <p>${stories?stories+" 个叙事":"尚未参与制作"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
+      <p>${series.length?series.length+" 部剧集 · ":""}${boards.length} 张画布 · ${records.length?records.length+" 条投稿":"未投稿"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的已结算<b>${crewAmount(own)}</b></div></div>
     </div></a>`;
 }
@@ -300,6 +255,7 @@ function inviteMembers(group){
   };
   send.onclick=()=>{
     if(!chosen.size||!updateRoster(group,{invites:invites.concat([...chosen])}))return;
+    history.replaceState({...history.state,library:{crew:group.id,section:"team"}},"");
     renderPage(activePage,false);
     main.querySelector(".hub-pending")?.scrollIntoView({block:"nearest"});
     notify("已创建本地邀请，可模拟成员接受");
@@ -341,7 +297,7 @@ function enterCrewWork(group,state,node){
 function participateDialog(group){
   if(!walletIsConnected()||!group.members[crewActor])return;
   const first=projectFilms.find(f=>crewCanEnter(filmStates.get(f.id),group))||projectFilms[0];
-  openSheet("参与制作",`<div class="sf-stack hub-join">
+  openSheet("参与叙事",`<div class="sf-stack hub-join">
     <div><h3>${htmlText(group.name)}</h3><p>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</p></div>
     <label>选择叙事<select class="sf-input" id="hub-project">${projectFilms.map(f=>`<option value="${f.id}" ${f.id===first.id?"selected":""}>${htmlText(f.title)} · $${projectEditAccess(f).symbol}</option>`).join("")}</select></label>
     <div class="sf-stack" id="hub-target"></div>
@@ -352,10 +308,21 @@ function participateDialog(group){
   function refresh(){
     const state=filmStates.get(project.value), f=state.film;
     const {early,editMinimum,balance,symbol}=projectEditAccess(f);
+    if(early&&!crewCanEnter(state,group)){
+      const apply=applicationsOpen(f)&&(group.members[crewActor].includes("lead")||crewOwner(group));
+      const plans=(book.plans||[]).filter(p=>p.crewId===group.id&&p.film===f.id&&p.approved);
+      target.innerHTML=`<p>${phaseNames[saleFor(f).status]} · ${apply?"申请通过后即可制作首期剧集。":earlyPhase(f)?"由获批剧组制作首期剧集。":"参与申请已结束。"}</p>
+        ${plans.map(p=>`<a class="text-button" data-route href="${seriesPath(group.id,p.id)}">查看《${htmlText(p.title)}》 ${icon("right")}</a>`).join("")}
+        ${apply?'<button class="button primary" id="crew-apply">申请参与</button>':""}
+        <a class="button outline" ${routeLink("watch-detail",f)}>查看叙事详情</a>`;
+      target.querySelector("#crew-apply")?.addEventListener("click",()=>{
+        navigate(resolveRoute("#watch/"+f.id));
+        applicationForm(f,group);
+      });
+      return;
+    }
     if(!crewCanEnter(state,group)){
-      target.innerHTML=early?`<p>${phaseNames[saleFor(f).status]} · 仅获批的首期剧组可以在开盘前制作。</p>
-        <a class="button outline" ${routeLink("watch-detail",f)}>查看叙事详情</a>`:
-        `<p>当前账户还差 ${tokenNumber(editMinimum-balance)} $${symbol} 达到共创门槛。每位成员需单独达标。</p>
+      target.innerHTML=`<p>当前账户还差 ${tokenNumber(editMinimum-balance)} $${symbol} 达到共创门槛。每位成员需单独达标。</p>
         <a class="button primary" ${storySectionLink(f,"trade/create")}>补齐共创持仓</a>`;
       return;
     }
@@ -421,50 +388,120 @@ function renderCrewHub(root,id){
   filter(history.state?.crewFilter||0);
 }
 
-function crewNode(part,row,workIndex){
-  const {state}=part,{id,receipt,proposal,versions}=row;
-  const access=projectEditAccess(state.film).canEdit;
-  const node=state.saved[id]||state.draft[id];
-  const title=(access?state.draft[id]?.title:state.saved[id]?.title)||(access?"未命名节点":"未发布节点");
-  const poster=state.film.assets[state.saved[id]?.asset]?.poster||state.film.seriesCover||state.film.cover;
-  const paymentStatus=receipt?.pending?(receipt.own?"部分已结算":"待结算"):"已结算";
-  const status=receipt?paymentStatus:versions.length?branchVersionStatus(state.elections[id]||{},versions.at(-1).index).label:
-    proposal?"提案"+pitchStatus(proposal):"制作中";
-  const mine=receipt?money(receipt.own||receipt.pending):"待统计";
-  return `<details class="hub-node" data-crew-node="${id}">
-    <summary><img src="${htmlText(poster)}" alt=""><span><b>${htmlText(title)}</b><small>${status}${versions.length?" · "+versions.length+" 个版本":""}</small></span>
-    <span class="hub-pay"><small>${receipt?.pending&&!receipt.own?"我的待结算":"我的收益"}</small><b>${mine}</b></span>${icon("right")}</summary>
+function seriesTiles(entry){
+  return entry.series.map((row,i)=>{
+    const {film,cover,draft,state,lead,plan}=row;
+    const parts=draft?.parts.length||(state?chapterList(state).length:null);
+    const desc=[film?.title,parts&&parts+" 集"].filter(Boolean).join(" · ");
+    const action= draft?`<a class="text-button" data-route href="${seriesPath(entry.group.id,draft.id)}">${draft.status==="draft"&&canWriteSeries(entry.group)?"继续编排":"查看剧集"} ${icon("right")}</a>`:
+      !lead?"":plan&&!plan.approved?`<a class="text-button" data-route href="#watch/${film.id}">查看申请 ${icon("right")}</a>`:
+      state?`<button type="button" class="text-button" data-studio="${i}">${projectEditAccess(film).canEdit?plan?"首期制作":"剧情分支":"查看门槛"} ${icon("right")}</button>`:
+      film?`<a class="text-button" data-route href="#watch/${film.id}">查看剧集 ${icon("right")}</a>`:"";
+    return `<article class="crew-series-tile" data-role="${lead?"lead":"guest"}">
+      <div class="crew-series-cover">${cover?`<img loading="lazy" alt="" src="${htmlText(cover)}">`:icon("film")}
+        <span class="hub-label">${lead?"主创":"参与"}</span></div>
+      <div class="crew-series-info"><h3>${htmlText(row.title)}</h3>
+        <p>${htmlText(desc||"未关联叙事")}</p>
+        <div class="hub-line"><span class="hub-stage">${lead?htmlText(row.status):[...new Set(row.records.map(r=>r.kind))].join(" · ")}</span>${action}</div>
+      </div>
+      <div class="crew-related">
+        <button data-show-boards="${i}">画布 <b>${row.boards.size}</b></button>
+        <button data-show-posts="${i}" ${row.records.length?"":"disabled"}>${row.records.length?"投稿 <b>"+row.records.length+"</b>":"未投稿"}</button>
+      </div></article>`;
+  }).join("");
+}
+function crewLog(entry,rec,i){
+  const {row,kind,status,s,id,receipt,proposal,request,board,v}=rec;
+  const access=s&&projectEditAccess(s.film).canEdit;
+  const title=proposal?.title||v?.clip?.title||board?.name||"";
+  const shot=proposal?proposal.sourceTitle||pitchSource(s,proposal):s?.saved[id]?.title;
+  const topic=[row.film?.title,s&&"第 "+episodeNo(s)+" 集",shot&&(proposal?"接在「"+shot+"」之后":shot)].filter(Boolean).join(" · ");
+  const label=receipt?.pending?(receipt.own?"部分已结算":"待结算"):"已结算";
+  const scene=request?.chapters?.map((ch,j)=>ch.scenes.map(n=>`<h4>第 ${j+1} 集 · ${htmlText(n.node.title)}</h4>${splitDisplay(n.sheet.rows)}`).join("")).join("");
+  const rows=receipt?.rows||v?.sheet?.rows||request?.sheet?.rows;
+  return `<details class="hub-work crew-record">
+    <summary><span class="record-main"><small>${kind}</small><b>${htmlText(row.title)}${s&&title!==row.title&&title!==shot?" · "+htmlText(title):""}</b>
+      <small>${htmlText(topic)}</small></span>
+      <span class="record-status">${htmlText(status)}${receipt?`<small>${label} ${money(receipt.own||receipt.pending)}</small>`:""}</span>${icon("right")}</summary>
     <div class="hub-node-body">
-      ${receipt?`${detailRows([["作品已结算",crewAmount(receipt.total)],["我的已结算",money(receipt.own)],["我的分配比例",receipt.percent+"%"]])}
-        ${detailRows(receipt.lines.map(l=>[l.date+" · "+incomeSources[l.source]+" · "+incomeStates[l.status],money(l.amount)]))}
-        ${receipt.rows?`<details><summary>查看本片分配表</summary>${splitDisplay(receipt.rows,receipt.total)}</details>`:""}`:
-        detailRows([["作品总收益","待统计"],["我的收益","待统计"]])}
-      ${versions.map(({v,index})=>{
-        if(v===receipt?.version)return "";
-        const status=branchVersionStatus(state.elections[id]||{},index);
-        const personal=v.sheet?.rows.find(([name])=>name===accountName(crewActor));
-        return `<div class="hub-version"><b>${branchVersionLabel(index)} · ${status.label}</b>
-          ${personal?`<p>我的分配比例 ${personal[2]}% · 收益待统计</p>`:'<p>分配尚未确认</p>'}
-          ${v.sheet?`<details><summary>${htmlText(v.sheet.name)} · 已确认分配表</summary>${splitDisplay(v.sheet.rows)}</details>`:""}</div>`;
-      }).join("")}
-      ${access?`<button class="text-button" data-work="${workIndex}" data-open-node="${id}">查看分支详情 ${icon("right")}</button>`:""}
-    </div>
-  </details>`;
+      ${rec.description?`<p>${htmlText(rec.description)}</p>`:""}
+      ${receipt?detailRows([["作品已结算",crewAmount(receipt.total)],["我的分配比例",receipt.percent+"%"],
+        ...receipt.lines.map(l=>[l.date+" · "+incomeSources[l.source]+" · "+incomeStates[l.status],money(l.amount)])]):""}
+      ${scene||rows?`<details><summary>署名与分配</summary>${scene||splitDisplay(rows,receipt?.total)}</details>`:""}
+      <div class="sf-actions">
+      ${request&&row.boards.size>1?`<button class="text-button" data-sources="${entry.series.indexOf(row)}">来源画布 ${row.boards.size} ${icon("right")}</button>`:board?`<a class="text-button" data-route href="${boardURL(entry.group,board)}">来源画布 ${icon("right")}</a>`:""}
+      ${kind==="参与申请"?`<a class="text-button" data-route href="#watch/${row.film.id}">查看申请 ${icon("right")}</a>`:""}
+      ${row.draft?`<a class="text-button" data-route href="${seriesPath(entry.group.id,row.draft.id)}">查看剧集 ${icon("right")}</a>`:""}
+      ${row.plan?.initial?`<button class="text-button" data-studio="${entry.series.indexOf(row)}">首期制作 ${icon("right")}</button>`:""}
+      ${s&&access&&s.draft[id]?`<button class="text-button" data-branch="${i}">查看分支详情 ${icon("right")}</button>`:""}
+      </div>
+    </div></details>`;
 }
-function crewWork(part,i){
-  const {state}=part,{film}=state,access=projectEditAccess(film);
-  const nodes=[...part.nodes.values()],totals=crewTotals(nodes);
-  return `<article class="hub-work">
-    <div class="hub-story"><img src="${htmlText(film.cover)}" alt=""><div><h3>${htmlText(seriesName(state))}</h3><p>${htmlText(film.title)} · 第 ${episodeNo(state)} 集 · ${nodes.length} 个节点</p></div>
-      <button class="text-button" data-work="${i}">${access.canEdit?"进入叙事":"查看门槛"}${icon("right")}</button></div>
-    <div class="hub-summary"><span>作品总收益 <b>${crewAmount(totals.total)}</b></span><span>我的已结算 <b>${crewAmount(totals.own)}</b></span></div>
-    ${nodes.map(row=>crewNode(part,row,i)).join("")||'<p class="sf-note">暂未参与节点制作</p>'}
-  </article>`;
+
+function mountCrewLibrary(host,entry){
+  const {group,boards,series,records,links}=entry;
+  const tabs=host.querySelectorAll("[data-section]");
+  const panes=host.querySelectorAll("[data-crew-pane]");
+  const bar=host.querySelector(".crew-tabs");
+  const filter=host.querySelector(".crew-scope");
+  const refresh=(section,index)=>{
+    const row=series[index];
+    filter.hidden=!row;
+    filter.innerHTML=row?`<span>${htmlText(row.title)}</span><button class="text-button">查看全部</button>`:"";
+    if(row)filter.querySelector("button").onclick=()=>refresh(section);
+    tabs.forEach(b=>b.setAttribute("aria-pressed",b.dataset.section===section));
+    panes.forEach(el=>el.hidden=el.dataset.crewPane!==section);
+    if(section==="boards"){
+      const list=row?boards.filter(b=>row.boards.has(b.id)):boards;
+      host.querySelector(".crew-board-items").innerHTML=list.length?`<div class="board-grid">${boardCards(group,list,false,links)}</div>`:
+        '<p class="sf-note">还没有画布。新建画布即可开始创作。</p>';
+    }
+    if(section==="posts"){
+      const list=row?row.records:records;
+      const root=host.querySelector(".crew-post-items");
+      const kinds=[...new Set(list.map(r=>r.kind))];
+      const show=kind=>{
+        root.querySelector(".crew-log-list").innerHTML=list.filter(r=>!kind||r.kind===kind)
+          .map(r=>crewLog(entry,r,records.indexOf(r))).join("")||'<p class="sf-note">暂无投稿。提交参与申请、剧情提案、成片或整剧后会显示在这里。</p>';
+        for(const b of root.querySelectorAll("[data-branch]"))b.onclick=()=>{
+          const {s,id}=records[b.dataset.branch];enterCrewWork(group,s,id);
+        };
+        for(const b of root.querySelectorAll("[data-sources]"))b.onclick=()=>openRelated("boards",b.dataset.sources);
+        bindStudio(root);
+      };
+      root.innerHTML=(kinds.length>1?`<div class="sf-tabs crew-kind">${["",...kinds].map(k=>`<button data-kind="${k}" aria-pressed="${!k}">${k||"全部"}</button>`).join("")}</div>`:"")+'<div class="crew-log-list"></div>';
+      const buttons=root.querySelectorAll("[data-kind]");
+      for(const b of buttons)b.onclick=()=>{
+        buttons.forEach(t=>t.setAttribute("aria-pressed",b===t));
+        show(b.dataset.kind);
+      };
+      show("");
+    }
+    history.replaceState({...history.state,library:{crew:group.id,section,key:row?.key}},"");
+  };
+  function bindStudio(root){
+    for(const b of root.querySelectorAll("[data-studio]"))b.onclick=()=>enterCrewWork(group,series[b.dataset.studio].state);
+  }
+  function openRelated(section,index){
+    refresh(section,index);
+    if(bar.getBoundingClientRect().top<0)bar.scrollIntoView({block:"start"});
+  }
+  bindStudio(host);
+  for(const b of tabs)b.onclick=()=>refresh(b.dataset.section);
+  for(const b of host.querySelectorAll("[data-show-boards],[data-show-posts]"))b.onclick=()=>{
+    openRelated(b.hasAttribute("data-show-boards")?"boards":"posts",b.dataset.showBoards??b.dataset.showPosts);
+  };
+  host.querySelector("#create-board").onclick=()=>newBoardDialog(group);
+  host.querySelector("#new-drama")?.addEventListener("click",()=>makeDraft(group));
+  const prev=history.state?.library;
+  if(prev?.crew===group.id)refresh(prev.section,series.findIndex(r=>r.key===prev.key));
+  else refresh(!series.length&&boards.length?"boards":"series");
 }
+
 function renderCrewDetail(host,entry){
-  const {group,works,nodes,posted,created}=entry;
+  const {group,boards,series,records,created}=entry;
   const members=crewMembers(group);
-  const {own,total}=crewTotals(nodes);
+  const {own,total}=crewTotals(records);
   host.innerHTML=`${detailBar("crew-list","返回我的剧组","剧组详情")}
     <section class="hub-hero">${crewArt(entry)}
       <div><span class="hub-label">${created?"我创建的":"我加入的"}</span><h1>${htmlText(group.name)}</h1>
@@ -474,30 +511,31 @@ function renderCrewDetail(host,entry){
     <div class="hub-tools">
       ${crewOwner(group)?`<button class="button outline" id="invite-members">${icon("people")}邀请成员</button>
         <button class="button outline" id="assign-jobs">${icon("sliders")}分配岗位</button>`:""}
-      <button class="button primary" id="join-work">${icon("plus")}参与制作</button>
+      <button class="button primary" id="join-work">${icon("plus")}参与叙事</button>
     </div>
     ${!covered(group.members)?`<div class="hub-setup"><p>${rosterHint(group.members)}，可先参与制作。</p>
       ${crewOwner(group)?'<button class="text-button" id="fill-four">我兼任四岗</button>':""}</div>`:""}
-    <section class="crew-dramas"></section>
-    <section class="crew-boards" aria-label="剧组画布"></section>
-    <div class="hub-columns">
-      <section class="hub-team"><h2>剧组成员 <small>${members.length}</small></h2>
+    <div class="crew-tabs" role="group" aria-label="剧组工作区">
+      ${[["series","我的剧集",series],["boards","剧组画布",boards],["posts","投稿记录",records],["team","剧组成员",members]].map(([key,title,list])=>
+        `<button data-section="${key}">${title}<small>${list.length}</small></button>`).join("")}
+    </div>
+    <div class="crew-scope" hidden></div>
+    <section class="crew-dramas" data-crew-pane="series">
+      <div class="sf-head"><h2>我的剧集</h2>${canWriteSeries(group)?`<button class="button outline" id="new-drama">${icon("plus")}创建剧集</button>`:""}</div>
+      ${series.length?`<div class="crew-library-grid">${seriesTiles(entry)}</div>`:'<p class="sf-note">暂无剧集。可先在剧组画布创作。</p>'}
+    </section>
+    <section class="crew-boards" data-crew-pane="boards" hidden>
+      <div class="sf-head"><h2>剧组画布 <small>仅本组可见</small></h2><button class="button outline" id="create-board">${icon("plus")}新建画布</button></div>
+      <div class="crew-board-items"></div>
+    </section>
+    <section data-crew-pane="posts" hidden><div class="crew-post-items"></div></section>
+    <section class="hub-team" data-crew-pane="team" hidden>
         <ul>${members.map(m=>`<li>${memberAvatar(m)}<div><b>${htmlText(m.name)}${m.id===crewActor&&m.name!=="我"?"（我）":""}</b>
           ${m.id===group.createdBy?'<span class="hub-label">创建人</span>':""}
           <p>${htmlText(m.role)}</p></div></li>`).join("")}</ul>
         ${pendingMembers(group)}
-      </section>
-      <section class="hub-stories"><h2>参与制作</h2>
-        ${posted.map((r,i)=>`<article class="hub-work">
-          <div class="hub-story"><img src="${htmlText(r.cover)}" alt=""><div><h3>${htmlText(r.title)}</h3><p>${htmlText(filmStates.get(r.film).film.title)}</p></div>
-            <button class="text-button" data-posted="${i}">查看剧集${icon("right")}</button></div>
-          <details><summary>署名与分配 · 收益待统计</summary>${r.chapters?r.chapters.map((ch,i)=>ch.scenes.map(s=>`<h4>第 ${i+1} 集 · ${htmlText(s.node.title)}</h4>${splitDisplay(s.sheet.rows)}`).join("")).join(""):splitDisplay(r.sheet.rows)}</details></article>`).join("")}
-        ${works.length||posted.length?works.map(crewWork).join(""):
-          `<div class="hub-blank hub-no-work">${icon("film")}<h3>尚未参与制作</h3><p>点击「参与制作」，选择剧集或具体节点。</p></div>`}
-      </section>
-    </div>`;
-  mountCrewSeries(host.querySelector(".crew-dramas"),group);
-  mountBoards(host.querySelector(".crew-boards"),group);
+    </section>`;
+  mountCrewLibrary(host,entry);
   host.querySelector("#join-work").onclick=()=>participateDialog(group);
   if(crewOwner(group)){
     host.querySelector("#invite-members").onclick=()=>inviteMembers(group);
@@ -519,12 +557,4 @@ function renderCrewDetail(host,entry){
       }
     });
   }
-  host.querySelectorAll("[data-posted]").forEach(b=>b.onclick=()=>{
-    const r=posted[b.dataset.posted];
-    navigate(routes.get("#watch/"+r.film));
-    locateSeries(r.entryId);
-  });
-  host.querySelectorAll("[data-work]").forEach(b=>b.onclick=()=>{
-    enterCrewWork(group,works[+b.dataset.work].state,b.dataset.openNode);
-  });
 }

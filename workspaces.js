@@ -2,7 +2,17 @@
 
 // A canvas is a crew resource. Never use the active project or its selected crew as a fallback.
 function memberCrews(){
-  return walletIsConnected()?collectCrews().map(entry=>entry.group).filter(g=>Array.isArray(g.members[crewActor])):[];
+  if(!walletIsConnected())return [];
+  // A crew can exist before its first project. Membership alone never creates a submission.
+  const members=new Map();
+  function add(initial){
+    const g=book.crewProfiles?.[initial.id]||initial;
+    if(Array.isArray(g.members[crewActor])&&!members.has(g.id))members.set(g.id,g);
+  }
+  Object.values(book.crewProfiles||{}).reverse().forEach(add);
+  for(const list of editions.values())for(const s of list)s.team.data.groups.forEach(add);
+  studioExamples.forEach(add);
+  return [...members.values()];
 }
 function boardMember(id){
   return memberCrews().find(g=>g.id===id);
@@ -74,25 +84,19 @@ function seedBoards(group){
   return boards;
 }
 
-function crewBoards(group){
-  if(!boardMember(group.id))return [];
+function savedBoards(group){
   const list=readLocal(boardKey(group),null);
-  if(list){
-    const own=list.filter(b=>b.crewId===group.id);
-    const added=[...ftxCanvasSamples(group),...sampleSeriesBoards(group)].filter(b=>!own.some(old=>old.id===b.id));
-    if(added.length){
-      own.push(...added);
-      writeLocal(boardKey(group),own);
-    }
-    return own;
-  }
-  const initial=[...seedBoards(group),...sampleSeriesBoards(group)];
-  if(initial.length)writeLocal(boardKey(group),initial);
-  return initial;
+  const own=list?list.filter(b=>b.crewId===group.id):seedBoards(group);
+  const examples=[...(list?ftxCanvasSamples(group):[]),...sampleSeriesBoards(group),...privateSamples(group)];
+  return own.concat(examples.filter(b=>!own.some(old=>old.id===b.id)));
+}
+function crewBoards(group){
+  const member=boardMember(group.id);
+  return member?crewLibrary(member).boards:[];
 }
 function storeBoard(group,board){
   if(!boardMember(group.id)||board.crewId!==group.id)return false;
-  const others=crewBoards(group).filter(b=>b.id!==board.id);
+  const others=savedBoards(group).filter(b=>b.id!==board.id);
   return writeLocal(boardKey(group),[board,...others]);
 }
 function newBoardDialog(group){
@@ -110,20 +114,15 @@ function newBoardDialog(group){
     navigate(resolveRoute(boardURL(group,b)));
   };
 }
-function boardCards(group,boards,choosing=false){
+function boardCards(group,boards,choosing=false,links){
   return boards.map(b=>{
     const cut=b.versions.at(-1), progress=cut&&cutProgress(cut);
-    const info=`<span class="board-cover">${cut?.clip?.poster?`<img src="${htmlText(cut.clip.poster)}" alt="">`:icon("spark")}</span>
-      <span><b>${htmlText(b.name)}</b><small>${progress?`<span class="board-state" data-status="${progress.status}">${progress.label}</span>${b.versions.length>1?` · ${b.versions.length} 部成片`:""}`:"创作中"}</small></span>${icon("right")}`;
+    const cover=cut?.clip?.poster||b.art;
+    const info=`<span class="board-cover">${cover?`<img loading="lazy" src="${htmlText(cover)}" alt="">`:icon("spark")}</span>
+      <span><b>${htmlText(b.name)}</b><small>${progress?`<span class="board-state" data-status="${progress.status}">${progress.label}</span>${b.versions.length>1?` · ${b.versions.length} 部成片`:""}`:htmlText(b.kind||"创作中")}</small>${links?.get(b.id)?`<small>${htmlText(links.get(b.id))}</small>`:""}</span>${icon("right")}`;
     return choosing?`<button class="board-tile" data-pick-board="${b.id}">${info}</button>`:
       `<a class="board-tile" href="${boardURL(group,b)}" data-route>${info}</a>`;
   }).join("");
-}
-function mountBoards(host,group){
-  const boards=crewBoards(group);
-  host.innerHTML=`<div class="sf-head"><h2>剧组画布 <small>仅本组可见</small></h2><button class="button outline" id="create-board">${icon("plus")}新建画布</button></div>
-    ${boards.length?`<div class="board-grid">${boardCards(group,boards)}</div>`:`<p class="sf-note">还没有画布。可以先创作，再选择投稿的剧集和节点。</p>`}`;
-  host.querySelector("#create-board").onclick=()=>newBoardDialog(group);
 }
 function chooseBoard(state,borrowNode){
   const available=memberCrews().filter(g=>!borrowNode||g.members[crewActor].includes("video")&&crewCanEnter(state,g));

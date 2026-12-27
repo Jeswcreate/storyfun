@@ -54,6 +54,7 @@ function sampleSeriesBoards(group){
   });
 }
 function ensureDraftExample(group){
+  if(group.id==="workshop-cut"&&!(book.dramaDrafts||[]).some(d=>d.id==="return-slip"))saveSeriesDraft(roughSeries(group));
   if(!ftxSession||group.id!=="ftx-trace"||book.sampleCreated)return;
   const d=newSeriesDraft(group.id,ftxId);
   d.id="photo";d.title="照片背面";d.synopsis="周然在旧手机里发现一张收据照片。签名、工位和拍照的人，指向了一笔从未记进账里的钱。";
@@ -87,15 +88,6 @@ function draftCards(group,list){
   return list.map(d=>`<a class="draft-link" href="${seriesPath(group.id,d.id)}" data-route>
     <span class="draft-icon">${icon("film")}</span><span><b>${htmlText(d.title||"未命名剧集")}</b>
     <small>${d.parts.length} 集 · ${{draft:"编排中",review:"整剧审核中",approved:"整剧已通过",live:"已上架"}[d.status]}</small></span>${icon("right")}</a>`).join("");
-}
-function mountCrewSeries(host,g){
-  ensureDraftExample(g);
-  const drafts=draftList(g),plans=(book.plans||[]).filter(p=>p.crewId===g.id&&!p.approved);
-  host.innerHTML=`<div class="sf-head"><h2>我的剧集</h2>${canWriteSeries(g)?`<button class="button outline" id="new-drama">${icon("plus")}创建剧集</button>`:""}</div>
-    <div class="drama-grid">${draftCards(g,drafts)}
-    ${plans.map(p=>`<a data-route href="#watch/${p.film}" class="draft-link">${icon("film")}<span>${htmlText(p.title)}<small>意向剧集 · 等待平台审核</small></span>${icon("right")}</a>`).join("")}</div>
-    ${plans.length||drafts.length?"":'<p class="sf-note">暂无剧集，可由导演或编剧创建。</p>'}`;
-  host.querySelector("#new-drama")?.addEventListener("click",()=>makeDraft(g));
 }
 function chooseSeriesHome(root,topicId,pick){
   const topic=films.find(f=>f.id===topicId);
@@ -171,7 +163,7 @@ function publishDrama(d,g){
   const r={title:d.title.trim(),synopsis:d.synopsis.trim(),group:g.name,crewId:g.id,author:crewActor,film:d.film,
     roster:{id:g.id,name:g.name,members:structuredClone(g.members),names:g.names,createdBy:g.createdBy},entryId,edition:true,status:initial?"整剧审核中":"已上架",cover:d.cover||chapters[0].scenes[0].clip.poster,
     chapters,type:d.type,source:d.source,episode:d.episode,rights:d.rights};
-  const boards=crewBoards(g);
+  const boards=savedBoards(g);
   const updated=structuredClone(boards);
   for(const n of d.parts.flatMap(p=>p.nodes)){
     const c=cuts.get(n.key),b=updated.find(b=>b.id===c.board.id);

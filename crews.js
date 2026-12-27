@@ -27,7 +27,7 @@ function showMissingJobs(group){
 function showCrewRoles(state,{reason="",allowed=[],done=()=>renderPage(activePage),applicant,node,preferred}={}){
   if(!projectEditAccess(state.film).canEdit)return;
   const early=isPresale(state.film);
-  const groups=collectCrews().map(entry=>entry.group).filter(g=>crewCanEnter(state,g));
+  const groups=memberCrews().filter(g=>crewCanEnter(state,g));
   const current=preferred||applicant?.id||currentCrew(state.team).id;
   const permits=g=>!allowed.length||g.members[crewActor].some(job=>allowed.includes(job));
   const selected=groups.find(g=>g.id===current&&permits(g))||groups.find(permits);

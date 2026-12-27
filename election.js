@@ -224,6 +224,8 @@ function closeBallot(state,id,proposal=false){
   result.kind=proposal?"剧情提案":"节点正片";
   if(proposal){
     Object.assign(result.options[0],{title:r.title,crew:r.crew});
+    result.crewId=r.crewId;
+    result.sourceNode=r.sourceNode;
     result.sourceTitle=pitchSource(state,r);
     result.outline=pitchText(state,r);
   }
