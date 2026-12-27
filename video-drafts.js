@@ -163,15 +163,26 @@ function renderDraftShelf(host,group){
 
 // Both selectors work with the same crew-private collection. The caller narrows
 // eligibility for a branch ballot, which also requires an accepted render.
-function draftPicker(host,items,current,empty,select){
+function draftPicker(host,items,current,empty,select,group){
   if(!items.length){host.innerHTML=empty;return;}
+  // Only the episode editor groups eligible drafts. Branch submissions keep their own eligibility rules.
+  if(group)locateDraftUses(group,items);
+  const used=items.filter(c=>c.uses?.length).length;
+  let category=group?"unused":"";
   host.innerHTML=`<div class="sf-stack">
+    ${group?`<div class="sf-tabs draft-filter" role="group" aria-label="按使用情况选片">
+      <button data-usage="unused">未使用 <small>${items.length-used}</small></button>
+      <button data-usage="used">已使用 <small>${used}</small></button>
+    </div>`:""}
     ${items.length>5?'<input type="search" class="sf-input" placeholder="搜索草稿名称" aria-label="搜索草稿名称">':""}
     <div class="draft-view" hidden></div>
     <div class="draft-options">${items.map((c,i)=>`<div class="draft-option" data-index="${i}">
       <button class="draft-thumb" aria-label="预览 ${htmlText(c.name)}"><img alt="" src="${htmlText(c.v.clip.poster)}">${icon("play")}</button>
       <button class="draft-pick" aria-pressed="${c.key===current}"><span><b>${htmlText(c.name)}</b>
-      <small>${draftStatus(c.v)} · ${mediaTime(c.v.clip.duration)} · 版本 ${c.index+1}</small></span>${c.key===current?icon("check"):icon("right")}</button>
+      <small>${draftStatus(c.v)} · ${mediaTime(c.v.clip.duration)} · 版本 ${c.index+1}</small></span>${c.key===current?icon("check"):c.uses?.length?'<em>选用</em>':icon("right")}</button>
+      ${c.uses?.length?`<div class="pick-uses">${c.uses.map(u=>`<a data-route href="${htmlText(u.url)}">
+        <span>${htmlText(u.series)} · 第 ${u.episode} 集 · ${htmlText(u.node)}</span>${icon("right")}
+      </a>`).join("")}</div>`:""}
     </div>`).join("")}</div><p class="sf-note" hidden>没有匹配的草稿</p></div>`;
   const preview=host.querySelector(".draft-view"),rows=Array.from(host.querySelectorAll("[data-index]"));
   function clear(){preview.innerHTML="";preview.hidden=true;}
@@ -186,20 +197,38 @@ function draftPicker(host,items,current,empty,select){
       preview.scrollIntoView({block:"nearest"});
     };
   });
-  const search=host.querySelector("input");
-  if(search)search.oninput=()=>{
+  const search=host.querySelector("input"),buttons=host.querySelectorAll("[data-usage]");
+  function filter(){
     clear();
-    rows.forEach((row,i)=>row.hidden=!items[i].name.toLowerCase().includes(search.value.toLowerCase().trim()));
-    host.querySelector(".sf-note").hidden=rows.some(row=>!row.hidden);
+    const query=search?.value.trim().toLowerCase()||"";
+    for(const b of buttons)b.setAttribute("aria-pressed",b.dataset.usage===category);
+    rows.forEach((row,i)=>{
+      const c=items[i];
+      const different=category && (c.uses.length?"used":"unused")!==category;
+      row.hidden=different||!c.name.toLowerCase().includes(query);
+    });
+    const note=host.querySelector(".sf-note");
+    note.hidden=rows.some(row=>!row.hidden);
+    host.querySelector(".draft-options").hidden=!note.hidden;
+    if(!note.hidden)note.textContent=query?"没有匹配的草稿":category==="used"?"暂无已使用的草稿":"暂无未使用的草稿，可从「已使用」中选片";
+  }
+  for(const b of buttons)b.onclick=()=>{
+    if(category===b.dataset.usage)return;
+    category=b.dataset.usage;
+    filter();
   };
+  if(search)search.oninput=filter;
+  filter();
 }
 function pickSceneDraft(group,cuts,current,select){
-  openSheet("选择视频草稿",`<div class="sf-stack"><p>${htmlText(group.name)} · 提交整剧前需通过监制验收</p>
+  openSheet("选择视频草稿",`<div class="sf-stack scene-picker">
+    ${current?`<div class="pick-current"><span>当前选用 · <b>${htmlText(cuts.get(current)?.name||"原视频已不可用")}</b></span>
+      <button id="unbind-draft" class="text-button">取消选用</button></div>`:""}
     <div id="scene-options"></div>
-    ${current?'<button id="unbind-draft" class="text-button">取消选用</button>':""}</div>`);
+    <p>${htmlText(group.name)} · 提交整剧前需通过监制验收</p></div>`);
   draftPicker(sheet.querySelector("#scene-options"),[...cuts.values()],current,
     `<p class="sf-note">暂无可选草稿。先从剧组画布保存视频。</p>
-    <a class="button outline" data-route href="#studio/crews/${group.id}/boards">前往剧组画布</a>`,select);
+    <a class="button outline" data-route href="#studio/crews/${group.id}/boards">前往剧组画布</a>`,select,group);
   sheet.querySelector("#unbind-draft")?.addEventListener("click",()=>select(null));
 }
 function branchDraftPicker(state,id,groups){

@@ -208,7 +208,7 @@ function focusStorySection(page) {
 function navigate(page, back = false, initialNode) {
   if (page.hash === activePage.hash) {
     if(sheet.open)sheet.close();
-    if (initialNode || page.edition !== activePage.edition) renderPage(page, true, initialNode);
+    if (initialNode || page.sceneId || page.edition !== activePage.edition) renderPage(page, true, initialNode);
     else if (page.section) focusStorySection(page);
     else main.focus({ preventScroll: true });
     return;
