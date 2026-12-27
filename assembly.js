@@ -26,9 +26,7 @@ function maySendDrama(d,g){
   return isPresale(film)?earlyPhase(film)&&approvedFor(d):projectEditAccess(film).canEdit;
 }
 function crewCuts(group){
-  return crewBoards(group).flatMap(board=>board.versions.flatMap((v,index)=>
-    v.stage==="accepted"&&v.clip?.file&&!v.reference&&(!v.crewId||v.crewId===group.id)
-      ? [{board,v,index,key:board.id+":"+index}] : []));
+  return draftClips(group).filter(c=>editableTake(c.v)&&!c.v.reference);
 }
 
 // A separate set of signed demo renders lets the director try a complete two-part release.
@@ -78,7 +76,7 @@ function makeDraft(group,topicId,pick,old){
     first.key=old.cutKey||"";
   }
   if(pick)first.key=pick.key;
-  if(first.key)first.title=crewCuts(group).find(c=>c.key===first.key)?.v.clip.title||"";
+  if(first.key)first.title=first.autoTitle=crewCuts(group).find(c=>c.key===first.key)?.name||"";
   if(!d.film&&ftxSession)d.film=ftxId;
   if(!saveSeriesDraft(d))return;
   if(old)saveBookFields({requests:book.requests.filter(r=>r!==old)});
@@ -94,14 +92,14 @@ function chooseSeriesHome(root,topicId,pick){
   const groups=memberCrews().filter(g=>(canWriteSeries(g)||crewOwner(g))&&(!pick||pick.crewId===g.id));
   const key=topicId||pick?.filmId;
   root.innerHTML=`<div class="page drama-choice">${detailBar("crew-list","返回我的剧组","剧集编排")}
-    <div class="sf-head"><h1>${pick?"成片加入剧集":topic?"提交剧集":"剧集编排"}</h1>
+    <div class="sf-head"><h1>${pick?"视频草稿加入剧集":topic?"提交剧集":"剧集编排"}</h1>
      ${walletIsConnected()&&!pick?'<button class="text-button" id="create-crew">创建剧组</button>':""}</div>
-    <p>${topic?htmlText(topic.title)+" · ":""}${pick?"选择新剧集，或打开草稿为节点选片。":"导演或编剧创建剧集，导演完成整剧提交。"}</p>
+    <p>${topic?htmlText(topic.title)+" · ":""}${pick?"创建剧集，或打开已有剧集为节点选片。":"导演或编剧创建剧集，导演完成整剧提交。"}</p>
     ${!walletIsConnected()?'<button class="button primary" id="login">连接钱包</button>':groups.length?"":'<p>当前账户未在剧组中担任导演或编剧。</p>'}
     ${groups.map((g,i)=>{
       if(!canWriteSeries(g))return `<section><div class="sf-head"><h2>${htmlText(g.name)}</h2><button class="button outline" data-assign-crew="${i}">分配岗位</button></div></section>`;
       ensureDraftExample(g);
-      const available=draftList(g).filter(d=>d.status==="draft"&&!d.planId&&(!key||!d.film||d.film===key));
+      const available=draftList(g).filter(d=>d.status==="draft"&&(!d.planId||pick)&&(!key||!d.film||d.film===key));
       const legacy=book.requests.filter(r=>r.edition&&r.status==="草稿"&&r.crewId===g.id&&(!key||key===r.film));
       return `<section><div class="sf-head"><h2>${htmlText(g.name)}</h2><button class="button outline" data-start="${i}">${icon("plus")}创建剧集</button></div>
         <div class="drama-grid">${draftCards(g,available)}
@@ -125,7 +123,7 @@ function sceneCuts(d,group){
 }
 function sceneReady(cut){
   const v=cut?.v;
-  return v?.rights&&v.split?.length&&v.split.every(x=>x.ok&&x.pct>=x.floor)&&roundTo(v.split.reduce((n,x)=>n+x.pct,0))===100;
+  return v?.stage==="accepted"&&v.videoDraft&&v.rights&&v.split?.length&&v.split.every(x=>x.ok&&x.pct>=x.floor)&&roundTo(v.split.reduce((n,x)=>n+x.pct,0))===100;
 }
 function assembleDrama(d,g,cuts,preview=false){
   if(!d.title.trim()||!d.synopsis.trim())throw Error("请填写剧集名称和简介");
@@ -134,11 +132,12 @@ function assembleDrama(d,g,cuts,preview=false){
     const prefix="第 "+(i+1)+" 集";
     const scenes=part.nodes.map((n,k)=>{
       const c=cuts.get(n.key),where=prefix+"「"+(n.title||"节点 "+(k+1))+"」";
-      if(!c)throw Error(where+" 请选择本组已验收的成片");
+      if(!c?.v.videoDraft)throw Error(where+" 请选择本组的视频草稿");
+      if(!preview&&c.v.stage!=="accepted")throw Error(where+" 尚未通过监制验收");
 
       const children=part.nodes.filter(child=>child.parentId===n.id);
       if(children.length>1&&(!n.prompt.trim()||children.some(child=>!child.label.trim())))throw Error(where+" 请补全问题和选项");
-      const title=n.title.trim()||c.v.clip.title||c.board.name;
+      const title=n.title.trim()||c.name;
       const node={title,asset:n.id};
       if(children.length){
         node.prompt=n.prompt;

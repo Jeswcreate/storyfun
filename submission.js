@@ -6,7 +6,7 @@ function cutProgress(v){
     return {status:"current",label:r?.status==="已上架"?"剧集已上架":r?.status||"已提交"};
   }
   if(v.stage!=="published"){
-    const label={accepted:"待导演投稿",platform:"平台审核中",revision:"待修改"}[v.stage];
+    const label={accepted:v.videoDraft?"待导演投稿":"已验收",platform:"平台审核中",revision:"待修改"}[v.stage];
     return {status:v.stage||"pending",label:label||"待监制验收"};
   }
   // Match the actual submission, not its title, poster, or position on the private canvas.
@@ -33,7 +33,13 @@ function cutProgress(v){
 function targetState(target){
   return target&&editions.get(target.filmId)?.[target.edition];
 }
-function cutControls(group,v){
+function reviewTakeLabel(group,v){
+  if(v.stage)return "";
+  const roles=group.members[crewActor];
+  if(roles.includes("review"))return "监制验收";
+  return roles.includes("lead")&&Object.values(group.members).some(j=>j.includes("review"))?"模拟监制验收":"";
+}
+function cutControls(group,v,inShelf=false){
   if(!v?.clip)return "";
   const roles=group.members[crewActor], target=targetState(v.target);
   const {status,label,detail}=cutProgress(v);
@@ -48,15 +54,22 @@ function cutControls(group,v){
     actions=`<button class="button outline" data-cut="approve">模拟平台审核通过</button>
       <button class="text-button" data-cut="reject">模拟平台退修</button>`;
   }else if(v.stage==="accepted"){
-    actions=roles.includes("lead")?`<button class="button primary" data-cut="submit">选择投稿节点</button>${v.reference?"":'<button class="button outline" data-cut="series">加入剧集编排</button>'}`:"<p>已验收，等待本组导演投稿。</p>";
+    actions=inShelf&&roles.includes("lead")?'<button class="button primary" data-cut="submit">选择投稿节点</button>':"";
   }else if(v.stage==="revision"){
     actions="<p>请由制作修改后生成新版本。</p>";
   }else{
-    const demo=!roles.includes("review")&&roles.includes("lead")&&Object.values(group.members).some(jobs=>jobs.includes("review"));
-    actions=roles.includes("review")||demo?`<button class="button primary" data-cut="accept">${demo?"模拟监制验收":"监制验收"}</button>`:
-      "<p>监制验收后，由本组导演投稿。</p>";
+    const review=reviewTakeLabel(group,v);
+    actions=review?`<button class="button outline" data-cut="accept">${review}</button>`:"";
   }
-  return `<div class="cut-actions" data-status="${status}"><strong>${label}</strong>${targetName}
+  if(inShelf&&editableTake(v)&&roles.includes("lead")&&!v.reference){
+    actions+='<button class="button outline" data-cut="series">加入剧集编排</button>';
+  }
+  if(!inShelf&&editableTake(v)){
+    actions=(v.videoDraft?`<a data-route class="button primary" href="#studio/crews/${group.id}/videos">查看视频草稿 ${icon("right")}</a>
+      <button data-cut="save-draft" class="text-button">重命名 · ${htmlText(v.videoDraft.name)}</button>`:
+      `<button class="button primary" data-cut="save-draft">${icon("save")}保存到草稿</button>`)+actions;
+  }
+  return `<div class="cut-actions" data-status="${status}"><strong>${v.stage==="accepted"?"已验收":label}</strong>${targetName}
     ${detail?`<p>${detail}</p>`:""}${originLine(v)}
     ${v.sheet?`<details><summary>署名与分配</summary>${splitDisplay(v.sheet.rows)}</details>`:""}${actions}</div>`;
 }
@@ -71,22 +84,23 @@ function performCutAction(action,group,board,v,refresh){
     sheet.close();
     refresh();
   }
+  if(action==="save-draft")return draftNameDialog(group,board,v,refresh);
   if(action==="accept"&&!v.stage){
     const supervisor=Object.keys(group.members).find(k=>group.members[k].includes("review"));
     if(!supervisor||!roles.includes("review")&&!roles.includes("lead"))return;
     openSheet(roles.includes("review")?"监制验收":"模拟监制验收",`<div class="sf-stack">
       <p>${htmlText(group.name)} · 监制 ${htmlText(roles.includes("review")?"我":accountName(supervisor))}</p>
       <video class="asset-video" controls playsinline src="${htmlText(v.clip.file)}" poster="${htmlText(v.clip.poster)}"></video>
-      <p>检查画面、声音与署名。通过后交由导演选择投稿目标。</p>
+      <p>检查画面、声音与署名。通过后可用于整剧提交或分支投稿。</p>
       <div class="sf-foot"><button class="button outline" id="revise-cut">退修</button>
       <button class="button primary" id="accept-cut">验收通过</button></div></div>`);
     bindClipPlayers(sheet,[v.clip]);
     sheet.querySelector("#accept-cut").onclick=()=>change("accepted");
     sheet.querySelector("#revise-cut").onclick=()=>change("revision");
-  }else if(action==="series"&&roles.includes("lead")&&v.stage==="accepted"&&!v.reference){
+  }else if(action==="series"&&v.videoDraft&&roles.includes("lead")&&editableTake(v)&&!v.reference){
     const pick={crewId:group.id,key:board.id+":"+board.versions.indexOf(v),filmId:board.legacy?.film};
     navigate({...routes.get("#edition"),pick});
-  }else if(action==="submit"&&roles.includes("lead")&&v.stage==="accepted"){
+  }else if(action==="submit"&&v.videoDraft&&roles.includes("lead")&&v.stage==="accepted"){
     chooseTarget(group,board,v,refresh);
   }else if(action==="reject"&&v.stage==="platform"){
     change("revision");
@@ -107,11 +121,12 @@ function validTarget(state,id,board,v){
 }
 
 function chooseTarget(group,board,v,refresh){
+  if(!v.videoDraft||v.stage!=="accepted")return;
   if(!covered(group.members))return showMissingJobs(group);
   const ref=v.reference;
   const topics=projectFilms.filter(f=>!ref||ref.targetFilm===f.id);
   openSheet("选择投稿节点",`<form class="sf-stack" id="cut-target">
-    <p>${htmlText(group.name)} · ${htmlText(v.clip.title)}</p>
+    <p>${htmlText(group.name)} · ${htmlText(v.videoDraft.name)}</p>
     <label class="field">叙事<select name="topic" required><option value="">请选择叙事</option>
       ${topics.map(f=>`<option value="${f.id}">${htmlText(f.title)}${isPresale(f)?" · "+(phaseNames[saleStage(f)]||"待核验"):!projectEditAccess(f).canEdit?" · 持仓未达标":""}</option>`).join("")}</select></label>
     <label class="field">剧集<select name="series" required></select></label>

@@ -45,6 +45,7 @@ function roughSeries(g){
 // node or opening a workspace isn't a submission. No copies of other crews' drafts.
 function crewLibrary(group){
   const boards=savedBoards(group),byId=new Map(boards.map(b=>[b.id,b]));
+  const videoCount=draftClips(group,boards).length;
   const items=new Map(),records=[],links=new Map();
   const owns=r=>r.crewId===group.id;
   const drafts=(book.dramaDrafts||[]).filter(owns);
@@ -191,5 +192,5 @@ function crewLibrary(group){
     row.status??=row.lead?"已上架":"参与";
     row.cover||=row.film?.cover;
   }
-  return {group,series,boards,links,records,created:group.createdBy===crewActor};
+  return {group,series,boards,videoCount,links,records,created:group.createdBy===crewActor};
 }

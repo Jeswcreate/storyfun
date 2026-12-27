@@ -141,8 +141,8 @@ function resolveRoute(hash) {
   }
   const board=/^#studio\/crews\/([a-z0-9-]+)\/canvas\/([a-z0-9-]+)$/.exec(hash);
   if(board)return {view:"crew-canvas",title:"剧组画布",studio:true,crewId:board[1],boardId:board[2],hash};
-  const crew = /^#studio\/crews\/([a-z0-9-]+)$/.exec(hash);
-  if(crew)return {view:"crew-detail",title:"剧组详情",studio:true,crewId:crew[1],hash};
+  const crew = /^#studio\/crews\/([a-z0-9-]+)(?:\/(boards|videos))?$/.exec(hash);
+  if(crew)return {view:"crew-detail",title:"剧组详情",studio:true,crewId:crew[1],crewTab:crew[2],hash};
   const archive = /^#vote\/history\/([a-z0-9-]+)$/.exec(hash);
   if (archive) {
     const state = filmStates.get(archive[1]);

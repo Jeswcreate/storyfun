@@ -158,7 +158,7 @@ function proposalControl(state,id){
   if(isPresale(state.film))return "<p>首期制作 · 平台独立审核</p>";
   if(p?.phase==="voting")return `<a class="button outline" ${seriesVoteLink(state)}>剧情提案投票中</a>`;
   if(p?.outcome==="winner")return "<p>剧情已通过，可制作成片</p>";
-  return `<button class="button outline" type="button" id="propose">${node.parent?"提交新分支提案":"提交新剧情提案"}</button>${p?"<p>提案暂缓，可修改后重新提交。</p>":node.standalone?"<p>沿用已定剧情，导演可从剧组画布投稿。</p>":""}`;
+  return `<button class="button outline" type="button" id="propose">${node.parent?"提交新分支提案":"提交新剧情提案"}</button>${p?"<p>提案暂缓，可修改后重新提交。</p>":node.standalone?"<p>沿用已定剧情，导演可从视频草稿投稿。</p>":""}`;
 }
 function bindProposal(form,state,id){
   const b=form.querySelector("#propose");

@@ -88,7 +88,7 @@ function savedBoards(group){
   const list=readLocal(boardKey(group),null);
   const own=list?list.filter(b=>b.crewId===group.id):seedBoards(group);
   const examples=[...(list?ftxCanvasSamples(group):[]),...sampleSeriesBoards(group),...privateSamples(group)];
-  return own.concat(examples.filter(b=>!own.some(old=>old.id===b.id)));
+  return attachDraftNames(group,own.concat(examples.filter(b=>!own.some(old=>old.id===b.id))),list);
 }
 function crewBoards(group){
   const member=boardMember(group.id);
@@ -200,6 +200,8 @@ function publicCuts(state,id){
 function renderBranch(host,state,id){
   const {film}=state, node=state.draft[id], e=branchElection(state,id);
   const cuts=publicCuts(state,id), p=e.proposal;
+  const directors=!isPresale(film)&&node.title.trim()&&eligibleToProduce(state,id)?
+    memberCrews().filter(g=>g.members[crewActor].includes("lead")&&crewCanEnter(state,g)):[];
   const early=isPresale(film);
   const voting=!early&&(e.round?.phase==="voting"||p?.phase==="voting");
   const ready=!early&&!voting&&[e.round,e.nextRound].some(r=>r?.phase==="review"&&branchEntries(r,true).length);
@@ -213,7 +215,10 @@ function renderBranch(host,state,id){
     </nav><button class="text-button" id="branch-settings">${icon("sliders")}剧情设置</button></div>
     <div class="branch-head">
       <div><span class="hub-label">${p?"剧情提案 · "+pitchStatus(p):"分支详情"}</span><h1>${htmlText(node.title||"未命名节点")}</h1></div>
-      <button id="open-boards" class="button outline">${icon("people")}剧组画布</button>
+      <div class="sf-actions">
+        <button id="open-boards" class="button outline">${icon("people")}剧组画布</button>
+        ${directors.length?'<button id="post-draft" class="button primary">从视频草稿投稿</button>':""}
+      </div>
     </div>
     ${p?`<section class="branch-pitch"><b>${htmlText(p.crew||"提案剧组")}</b>
       <p>${pitchSource(state,p)?"接在「"+htmlText(pitchSource(state,p))+"」之后。":""}${htmlText(pitchText(state,p))}</p></section>`:""}
@@ -228,13 +233,14 @@ function renderBranch(host,state,id){
       <span>${current?icon("check"):""}${label}</span></div>
       <div><h3>${htmlText(clip.title)}</h3><p>${htmlText(v?.sheet?.name|| (current?"正片": ["光影剧组","星野剧组","拾帧剧组"][index%3]))} · ${mediaTime(clip.duration)}</p>
         ${originLine(v)}${v?.sheet?`<details><summary>署名与分配</summary>${splitDisplay(v.sheet.rows)}</details>`:""}</div>
-    </article>`).join("")||`<div class="hub-blank"><h3>暂无分支视频</h3><p>${early?"开盘前由获批剧组统一提交首版。":p&&p.outcome!=="winner"?"提案通过后，导演可以向这个节点投稿。":"剧组内部验收后，由导演在画布中投稿。"}</p></div>`}</div>
+    </article>`).join("")||`<div class="hub-blank"><h3>暂无分支视频</h3><p>${early?"开盘前由获批剧组统一提交首版。":p&&p.outcome!=="winner"?"提案通过后，导演可以向这个节点投稿。":"监制验收后，导演可从视频草稿投稿。"}</p></div>`}</div>
     <div class="branch-tools">
       ${!early&&eligibleToProduce(state,id)&&node.title.trim()&&memberCrews().some(g=>g.members[crewActor].includes("video")&&crewCanEnter(state,g))?`<button id="borrow-video" class="text-button">${icon("branch")}引用落选视频</button>`:""}
       ${records.map(k=>`<button class="text-button" data-credit="${[film.id,state.edition,id,k].join("/")}">${branchVersionLabel(k)} · 领取 AI 额度（不能提现）</button>`).join("")}
     </div>
     </div>`;
   bindClipPlayers(host,cuts.map(item=>item.clip));
+  host.querySelector("#post-draft")?.addEventListener("click",()=>branchDraftPicker(state,id,directors));
   host.querySelector("#open-boards").onclick=()=>chooseBoard(state);
   host.querySelector("#branch-settings").onclick=()=>navigate(routes.get(routeHash("studio-detail",film)),false,id);
   const start=host.querySelector("#open-round");

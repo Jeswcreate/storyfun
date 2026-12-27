@@ -60,7 +60,7 @@ function mountPlayer(main, { state, film, story, preview, draftPreview, onBack, 
   main.innerHTML = `
     <div class="player-page page${preview ? "" : " audience-player"}">
       <div class="player-heading">
-        <button class="text-button" id="player-back" type="button">${icon("left")}返回叙事详情</button>
+        <button class="text-button" id="player-back" type="button">${icon("left")}${draftPreview?"返回剧集编排":"返回叙事详情"}</button>
         <h1>${htmlText(seriesName(state))}</h1>
         <span class="player-type">${draftPreview ? "草稿预览" : preview ? "只读预览" : htmlText(episodeLabel(state))}</span>
       </div>

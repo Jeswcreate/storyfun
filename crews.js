@@ -95,7 +95,7 @@ function submissionNote(early){
 function splitEditor(state,id,g,board,v,refresh,series){
   const {film}=state;
   const canSend=()=>boardMember(g.id)?.members[crewActor].includes("lead")&&covered(g.members)&&
-    v.stage==="accepted"&&board.versions.includes(v)&&(series?maySendDrama(series.draft,g)&&!v.reference:crewCanEnter(state,g)&&validTarget(state,id,board,v));
+    v.videoDraft&&v.stage==="accepted"&&board.versions.includes(v)&&(series?maySendDrama(series.draft,g)&&!v.reference:crewCanEnter(state,g)&&validTarget(state,id,board,v));
   if(!canSend())return;
   const save=()=>storeBoard(g,board);
   const members=Object.entries(g.members).filter(([,jobs])=>jobs.length);
@@ -108,6 +108,7 @@ function splitEditor(state,id,g,board,v,refresh,series){
   }
   function draw(){
     openSheet("确认作品分配",`<div class="sf-stack"><h3>${htmlText(g.name)} → ${series?htmlText(series.title):htmlText(editionName(state))+" · "+htmlText(state.draft[id].title)}</h3>
+      ${series?"":sharedDraftNote(g,new Set([board.id+":"+board.versions.indexOf(v)]))}
       <p>由导演登记，逐个账户确认。兼岗只列一次，已确认的比例只能提高。其他成员可在本地代入演示。</p>
       ${rows.map((r,i)=>`<div class="sf-split"><div><b>${htmlText(r.name)}</b><p>${htmlText(r.role)}</p></div>
         <label><input type="number" class="sf-input" data-share="${i}" aria-label="${htmlText(r.name)}的比例" inputmode="decimal" min="${r.floor}" max="100" step="0.01" value="${r.pct}"> %</label>
@@ -146,10 +147,10 @@ function splitEditor(state,id,g,board,v,refresh,series){
       if(series)return series.publish();
       v.target={filmId:film.id,edition:state.edition,node:id};
       v.cutId="cut-"+crypto.randomUUID();
-      v.stage="platform";
+      v.stage="platform";v.submittedName=v.videoDraft.name;
       if(!save()){
         v.stage="accepted";
-        delete v.target;delete v.sheet;
+        delete v.submittedName;delete v.target;delete v.sheet;
         return notify("未保存投稿，请检查浏览器存储空间");
       }
       sheet.close();

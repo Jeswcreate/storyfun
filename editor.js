@@ -23,8 +23,8 @@ function sceneGraph(part,cuts,selected,studio){
       return `<button type="button" class="assembly-node${n.proposal?" chapter-pitch":n.contest?" clip-poll":""}" data-scene="${n.id}" aria-pressed="${selected===n.id}" style="left:${x}px;top:${y}px">
         <small>${htmlText(n.label||(!i?"开场":part.nodes.some(s=>s.parentId===n.id)?"剧情":"结尾"))}</small>
         ${n.contest?'<span class="clip-badge">投票中</span>':""}
-        ${n.proposal?`<span class="pitch-copy">${htmlText(pitchText(studio,n.proposal))}</span>`:clip?`<img src="${htmlText(clip.poster)}" alt="">`:`<span>${icon("plus")}选择成片</span>`}
-        <b>${htmlText(n.title||clip?.title||"未命名节点")}</b>
+        ${n.proposal?`<span class="pitch-copy">${htmlText(pitchText(studio,n.proposal))}</span>`:clip?`<img src="${htmlText(clip.poster)}" alt="">`:`<span>${icon("plus")}选择视频草稿</span>`}
+        <b>${htmlText(n.title||cut?.name||clip?.title||"未命名节点")}</b>
         ${!studio&&sceneReady(cut)?`<i aria-label="分配已确认">${icon("check")}</i>`:""}</button>`;
     }).join("")}
     </div></div></div>`;
@@ -126,6 +126,8 @@ function renderSeriesEditor(host,page){
     record?.chapters?.forEach((ch,i)=>ch.scenes.forEach((s,j)=>cuts.set(d.parts[i].nodes[j].key,{v:{clip:s.clip},board:crewSources.get(d.parts[i].nodes[j].key?.split(":")[0])})));
     const children=part.nodes.filter(c=>c.parentId===selected);
     const cut=cuts.get(n.key),picked=mayBind&&cuts.get(page.pick?.key);
+    const review=cut&&active&&reviewTakeLabel(g,cut.v);
+    const missing=active&&n.key&&!cut;
     const writable=writing?"":"disabled";
     const open=films.filter(canSubmitSeries);
     const canSend=active&&director&&maySendDrama(d,g);
@@ -151,12 +153,15 @@ function renderSeriesEditor(host,page){
     </div><aside class="scene-editor sf-stack">
     <div class="sf-head"><h3>节点设置</h3>${writing&&n.parentId?'<button class="text-button" id="drop-node">移除分支</button>':""}</div>
     <label>节点名称<input id="scene-title" class="sf-input" maxlength="36" value="${htmlText(n.title)}" placeholder="默认使用片名" ${writable}></label>
-    ${mayBind?`<label>监制已验收的成片<select id="scene-cut" class="sf-input"><option value="">选择画布成片</option>${[...cuts.values()].map(c=>`<option value="${c.key}" ${c.key===n.key?"selected":""}>${htmlText(c.board.name)} · 版本 ${c.index+1}</option>`).join("")}</select></label>`:""}
-    ${picked&&picked!==cut?`<button class="button outline" id="use-picked">使用《${htmlText(picked.board.name)}》</button>`:""}
-    ${cut?`<video class="asset-video" controls playsinline preload="metadata" src="${htmlText(cut.v.clip.file)}" poster="${htmlText(cut.v.clip.poster)}"></video>`:
-      `<a data-route class="text-button" href="#studio/crews/${g.id}">前往剧组画布 ${icon("right")}</a>`}
-    ${cut?.board?`<a class="text-button" data-route href="${boardURL(g,cut.board)}">来源画布 · ${htmlText(cut.board.name)} ${icon("right")}</a>`:""}
-    ${cut&&canSend?`<button class="text-button" id="split-node">${sceneReady(cut)?"✓ 分配已确认":"确认本片分配与授权"} ${icon("right")}</button>`:""}
+    ${active?`<div class="sf-head draft-select"><b>视频草稿</b>
+      ${cut?`<span class="board-state" data-status="${cut.v.stage||"pending"}">${draftStatus(cut.v)}</span>`:""}</div>
+      ${mayBind?`<button class="button outline pick-video" id="scene-cut">${icon("film")}<span>${cut?htmlText(cut.name):"选择视频草稿"}</span>${cut?"更换":icon("right")}</button>`:cut?`<p>${htmlText(cut.name)}</p>`:"<p>导演或制作可选用视频草稿。</p>"}
+      ${missing?'<p class="sf-note">原草稿已退修或已投稿，请重新选片。</p>':""}`:""}
+    ${picked&&picked!==cut?`<button class="button outline" id="use-picked">使用《${htmlText(picked.name)}》</button>`:""}
+    ${cut?draftMovie(cut):""}
+    ${review?`<button class="button outline" id="review-scene">${review}</button>`:""}
+    ${cut?.board&&!active?`<a class="text-button" data-route href="${boardURL(g,cut.board)}">来源画布 · ${htmlText(cut.board.name)} ${icon("right")}</a>`:""}
+    ${cut&&canSend&&cut.v.stage==="accepted"?`<button class="text-button" id="split-node">${sceneReady(cut)?"✓ 分配已确认":"确认本片分配与授权"} ${icon("right")}</button>`:""}
     ${children.length>1?`<label>选择问题<input id="scene-prompt" class="sf-input" value="${htmlText(n.prompt)}" maxlength="80" ${writable}></label>
       ${children.map((c,i)=>`<label>选项 ${optionLetter(i)}<input class="sf-input" data-answer="${c.id}" value="${htmlText(c.label)}" maxlength="42" ${writable}></label>`).join("")}`:!children.length?`<label>结尾文案<input id="scene-summary" class="sf-input" value="${htmlText(n.summary)}" maxlength="100" placeholder="选填" ${writable}></label>`:""}
     ${writing?`<div class="sf-actions">${children.length?"":'<button class="button outline" id="append-shot">接下一段</button>'}<button class="button outline" id="add-branch">＋ ${children.length?"添加选项":"添加分支"}</button></div>`:""}
@@ -185,7 +190,7 @@ function renderSeriesEditor(host,page){
       const input=get(id);if(!input||input.disabled)return;
       input.oninput=()=>{
         obj[key]=input.value;
-        if(id==="scene-title")host.querySelector('[data-scene="'+selected+'"] b').textContent=n.title||cut?.v.clip.title||"未命名节点";
+        if(id==="scene-title")host.querySelector('[data-scene="'+selected+'"] b').textContent=n.title||cut?.name||"未命名节点";
         get("draft-status").textContent=persist()?"已保存":"尚未保存";
       };
     }
@@ -222,7 +227,7 @@ function renderSeriesEditor(host,page){
     for(const b of host.querySelectorAll("[data-edit-part]"))b.onclick=()=>{index=+b.dataset.editPart;pickNode("opening");};
     bind("add-part",()=>{index=d.parts.push(freshPart())-1;selected="opening";change();});
     function confirmRemoval(text,action){
-      openSheet(text,`<div class="sf-stack"><p>将从剧集草稿中移除，画布成片仍保留。</p><button id="remove-now" class="button primary">确认移除</button></div>`);
+      openSheet(text,`<div class="sf-stack"><p>移除后，视频草稿和画布仍会保留。</p><button id="remove-now" class="button primary">确认移除</button></div>`);
       sheet.querySelector("#remove-now").onclick=()=>{sheet.close();action();change();};
     }
     bind("drop-part",()=>confirmRemoval("删除本集及全部分支？",()=>{d.parts.splice(index,1);index=Math.max(0,index-1);selected="opening";}));
@@ -239,19 +244,19 @@ function renderSeriesEditor(host,page){
     }
     bind("add-branch",()=>append(children.length?1:2));bind("append-shot",()=>append(1));
     if(cut)bindClipPlayers(host,[cut.v.clip]);
-    if(get("scene-cut"))get("scene-cut").onchange=e=>{
-      n.key=e.target.value;
-      const c=cuts.get(n.key);
-      if(c&&(!n.title||n.title===cut?.v.clip.title))n.title=c.v.clip.title;
-      change();
-    };
-    bind("use-picked",()=>{
-      get("scene-cut").value=picked.key;
-      get("scene-cut").dispatchEvent(new Event("change"));
+    function choose(c){
+      if(!mayBind)return;
+      if(sheet.open)sheet.close();
       page.pick=null;
-    });
+      if(!n.title||n.autoTitle===n.title)n.title=n.autoTitle=c?.name||"";
+      n.key=c?.key||"";
+      change();
+    }
+    bind("scene-cut",()=>pickSceneDraft(g,cuts,n.key,choose));
+    bind("use-picked",()=>choose(picked));
+    bind("review-scene",()=>performCutAction("accept",g,cut.board,cut.v,draw));
     function editSheet(c,done){
-      splitEditor(state,null,g,c.board,c.v,null,{title:c.v.clip.title,draft:d,publish:()=>{
+      splitEditor(state,null,g,c.board,c.v,null,{title:c.name,draft:d,publish:()=>{
         if(!storeBoard(g,c.board))return;
         sheet.close();done();
       }});
@@ -270,13 +275,22 @@ function renderSeriesEditor(host,page){
       if(fork&&(!d.rights?.trim()||!(Number.isInteger(+d.episode)&&+d.episode>0)))return error("请填写分叉集数和授权依据");
       const fresh=sceneCuts(d,g);
       try{assembleDrama(d,g,fresh,true);}catch(e){return error(e.message);}
+      for(const [i,part] of d.parts.entries()){
+        const unreviewed=part.nodes.find(n=>fresh.get(n.key)?.v.stage!=="accepted");
+        if(unreviewed){
+          index=i;pickNode(unreviewed.id);
+          const label=unreviewed.title||fresh.get(unreviewed.key).name;
+          return error("第 "+(i+1)+" 集「"+label+"」需先通过监制验收");
+        }
+      }
       const pending=progress.find(n=>!sceneReady(fresh.get(n.key)));
       if(pending)return editSheet(fresh.get(pending.key),submit);
       openSheet(d.planId?"确认整剧送审":"确认上架",`<div class="sf-stack">
         <h3>${htmlText(d.title)} · ${htmlText(g.name)}</h3><p>${htmlText(state.film.title)}</p>
         ${d.parts.map((p,i)=>`<details><summary>第 ${i+1} 集 · ${htmlText(p.title||p.nodes[0].title)} · ${p.nodes.length} 个节点</summary>
-          ${p.nodes.map(n=>`<h4>${htmlText(n.title||fresh.get(n.key).v.clip.title)}</h4>${splitDisplay(fresh.get(n.key).v.split.map(x=>[x.name,x.role,x.pct]))}`).join("")}</details>`).join("")}
+          ${p.nodes.map(n=>`<h4>${htmlText(n.title||fresh.get(n.key).name)}</h4>${splitDisplay(fresh.get(n.key).v.split.map(x=>[x.name,x.role,x.pct]))}`).join("")}</details>`).join("")}
         <p>全部成片已验收，分配与授权已确认。</p>
+        ${sharedDraftNote(g,new Set(progress.map(n=>n.key)),d.id)}
         <button class="button primary" id="publish-drama">${d.planId?"提交整剧审核":"整剧上架"}</button></div>`);
       sheet.querySelector("#publish-drama").onclick=()=>publishDrama(d,g);
     }

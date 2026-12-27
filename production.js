@@ -304,7 +304,7 @@ function renderProduction(main,group,data){
       if(canProduce())content+=`<button class="button primary" type="button" id="production-generate"${generateTimer?" disabled":disabled}>${icon("spark")}${generateTimer?"正在准备演示版本…":"生成演示版本"}</button>`;
       if(data.versions.length)content+=`<div class="production-version">
         <label class="field"><span>组内成片</span><select name="version">${data.versions.map((v,i)=>
-          `<option value="${i}"${versionIndex===i?" selected":""}>${branchVersionLabel(i)} · ${cutProgress(v).label}</option>`).join("")}</select></label>
+          `<option value="${i}"${versionIndex===i?" selected":""}>${branchVersionLabel(i)} · ${htmlText(v.videoDraft?.name||cutProgress(v).label)}</option>`).join("")}</select></label>
         ${clip?`<video class="production-preview" src="${htmlText(clip.file)}" poster="${htmlText(clip.poster)}" controls playsinline preload="metadata"></video>`:"<p>素材暂不可用</p>"}
         ${cutControls(group,data.versions[versionIndex])}
       </div>`;

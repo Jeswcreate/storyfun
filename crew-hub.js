@@ -139,7 +139,7 @@ function crewCard(entry){
     <div class="hub-card-body">
       <div class="hub-line"><div class="hub-faces">${people.slice(0,5).map(memberAvatar).join("")}<span>${people.length} 人</span></div>
         <span>我的岗位 · ${htmlText(roleNames(group.members[crewActor])||"待分配")}</span></div>
-      <p>${series.length?series.length+" 部剧集 · ":""}${boards.length} 张画布 · ${records.length?records.length+" 条投稿":"未投稿"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
+      <p>${series.length?series.length+" 部剧集 · ":""}${boards.length} 张画布 · ${entry.videoCount?entry.videoCount+" 个视频草稿 · ":""}${records.length?records.length+" 条投稿":"未投稿"}${covered(group.members)?"":'　<span class="accent">岗位待补齐</span>'}</p>
       <div class="hub-numbers"><div>作品总收益<b>${crewAmount(total)}</b></div><div>我的已结算<b>${crewAmount(own)}</b></div></div>
     </div></a>`;
 }
@@ -413,7 +413,7 @@ function seriesTiles(entry){
 function crewLog(entry,rec,i){
   const {row,kind,status,s,id,receipt,proposal,request,board,v}=rec;
   const access=s&&projectEditAccess(s.film).canEdit;
-  const title=proposal?.title||v?.clip?.title||board?.name||"";
+  const title=proposal?.title||v?.submittedName||v?.videoDraft?.name||v?.clip?.title||board?.name||"";
   const shot=proposal?proposal.sourceTitle||pitchSource(s,proposal):s?.saved[id]?.title;
   const topic=[row.film?.title,s&&"第 "+episodeNo(s)+" 集",shot&&(proposal?"接在「"+shot+"」之后":shot)].filter(Boolean).join(" · ");
   const label=receipt?.pending?(receipt.own?"部分已结算":"待结算"):"已结算";
@@ -451,6 +451,7 @@ function mountCrewLibrary(host,entry){
     if(row)filter.querySelector("button").onclick=()=>refresh(section);
     tabs.forEach(b=>b.setAttribute("aria-pressed",b.dataset.section===section));
     panes.forEach(el=>el.hidden=el.dataset.crewPane!==section);
+    if(section==="videos")renderDraftShelf(host.querySelector("[data-crew-pane=videos]"),group);
     if(section==="boards"){
       const list=row?boards.filter(b=>row.boards.has(b.id)):boards;
       host.querySelector(".crew-board-items").innerHTML=list.length?`<div class="board-grid">${boardCards(group,list,false,links)}</div>`:
@@ -477,7 +478,9 @@ function mountCrewLibrary(host,entry){
       };
       show("");
     }
-    history.replaceState({...history.state,library:{crew:group.id,section,key:row?.key}},"");
+    const path="#studio/crews/"+group.id+(["boards","videos"].includes(section)?"/"+section:"");
+    history.replaceState({...history.state,library:{crew:group.id,section,key:row?.key}},"",path);
+    activePage.hash=path;activePage.crewTab=section;
   };
   function bindStudio(root){
     for(const b of root.querySelectorAll("[data-studio]"))b.onclick=()=>enterCrewWork(group,series[b.dataset.studio].state);
@@ -495,7 +498,7 @@ function mountCrewLibrary(host,entry){
   host.querySelector("#new-drama")?.addEventListener("click",()=>makeDraft(group));
   const prev=history.state?.library;
   if(prev?.crew===group.id)refresh(prev.section,series.findIndex(r=>r.key===prev.key));
-  else refresh(!series.length&&boards.length?"boards":"series");
+  else refresh(activePage.crewTab||(!series.length&&boards.length?"boards":"series"));
 }
 
 function renderCrewDetail(host,entry){
@@ -516,8 +519,8 @@ function renderCrewDetail(host,entry){
     ${!covered(group.members)?`<div class="hub-setup"><p>${rosterHint(group.members)}，可先参与制作。</p>
       ${crewOwner(group)?'<button class="text-button" id="fill-four">我兼任四岗</button>':""}</div>`:""}
     <div class="crew-tabs" role="group" aria-label="剧组工作区">
-      ${[["series","我的剧集",series],["boards","剧组画布",boards],["posts","投稿记录",records],["team","剧组成员",members]].map(([key,title,list])=>
-        `<button data-section="${key}">${title}<small>${list.length}</small></button>`).join("")}
+      ${[["series","我的剧集",series.length],["boards","剧组画布",boards.length],["videos","视频草稿",entry.videoCount],["posts","投稿记录",records.length],["team","剧组成员",members.length]].map(([key,title,count])=>
+        `<button data-section="${key}">${title}<small>${count}</small></button>`).join("")}
     </div>
     <div class="crew-scope" hidden></div>
     <section class="crew-dramas" data-crew-pane="series">
@@ -528,6 +531,7 @@ function renderCrewDetail(host,entry){
       <div class="sf-head"><h2>剧组画布 <small>仅本组可见</small></h2><button class="button outline" id="create-board">${icon("plus")}新建画布</button></div>
       <div class="crew-board-items"></div>
     </section>
+    <section data-crew-pane="videos" class="crew-videos" hidden></section>
     <section data-crew-pane="posts" hidden><div class="crew-post-items"></div></section>
     <section class="hub-team" data-crew-pane="team" hidden>
         <ul>${members.map(m=>`<li>${memberAvatar(m)}<div><b>${htmlText(m.name)}${m.id===crewActor&&m.name!=="我"?"（我）":""}</b>
