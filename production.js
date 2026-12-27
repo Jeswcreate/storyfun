@@ -220,7 +220,8 @@ function renderProduction(main,group,data){
   }
   function handleAction(event){
     const action=event.target.closest("[data-cut]")?.dataset.cut;
-    if(!action)return false;
+    // Let the draft link inside the preview follow its route.
+    if(!action)return;
     performCutAction(action,group,data,data.versions[versionIndex],()=>select("output"));
     return true;
   }
