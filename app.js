@@ -17,7 +17,7 @@ const pages = {
   "vote-list": { title: "投票", vote: true, hash: "#vote" },
   "vote-all": { title: "投票", vote: true, hash: "#vote/all" },
   "vote-history": { title: "历史投票", vote: true, hash: "#vote/history" },
-  "vote-detail": { title: "投票", vote: true },
+  "vote-detail": { title: "节点投票", vote: true },
   player: { title: "播放短片", suffix: "/play" },
   "studio-list": { title: "故事中心", studio: true },
   "crew-list": { title: "我的剧组", studio: true, hash:"#studio/crews" },
@@ -88,6 +88,7 @@ loadChapters();
 // Settle expired votes only after each episode has restored its candidate clips.
 for(const list of editions.values())for(const s of list)hydrateBallots(s);
 const filmStates=new Map([...editions].map(([id,list])=>[id,list[book.choices[id]]||list[0]]));
+const seriesPolls=setupSeriesPolls();
 let activePage;
 let viewCleanup;
 let toastTimer;
@@ -120,6 +121,11 @@ function resolveRoute(hash) {
   if (hash === "#watch/release-demo/verification") return { ...routes.get("#watch/release-demo"), hash, verification:true };
   if (hash === "#wallet/revenue") return { ...routes.get("#wallet"), hash, revenue: true };
   if (hash === "#wallet/orders") return { ...routes.get("#wallet"), hash, orders: true };
+  const seriesFilter=/^#vote\/series\/([a-z0-9-]+)$/.exec(hash);
+  if(seriesFilter){
+    const page=routes.get("#vote");
+    return seriesPolls.has(seriesFilter[1])?{...page,hash,seriesFilter:seriesFilter[1]}:page;
+  }
   const supportedFilm = /^#vote\/support\/([a-z0-9-]+)$/.exec(hash);
   if (supportedFilm) {
     const film = films.find(f=>f.id===supportedFilm[1] && !isPresale(f));
@@ -270,7 +276,7 @@ function renderPage(page, focus = true, initialNode) {
   document.title = view === "watch-list" ? "StoryFun" :
     [view==="player"&&state?seriesName(state):film?.title, page.title, "StoryFun"].filter(Boolean).join(" · ");
   const inCrews = view.startsWith("crew-") || view === "edition-create";
-  const currentNav = inCrews ? crewsNav : page.vote ? voteNav : page.studio ? storiesNav : homeNav;
+  const currentNav = inCrews ? crewsNav : view==="vote-detail" ? storiesNav : page.vote ? voteNav : page.studio ? storiesNav : homeNav;
   for (const link of [homeNav, storiesNav, crewsNav, voteNav]) {
     if (view !== "holdings" && link === currentNav) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -297,7 +303,7 @@ function renderPage(page, focus = true, initialNode) {
     if(view==="edition-create")chooseSeriesHome(main,page.topicId,page.pick);
     else renderCreateProject(main);
   } else if (page.vote) {
-    renderVoting(main, view, state);
+    viewCleanup=renderVoting(main, view, state);
   } else if (view === "watch-list") {
     renderWatchList(main, projectFilms.filter((item) => !item.localProject || publishedExtras(filmStates.get(item.id)).length), filmStates);
   } else if (view === "watch-detail") {

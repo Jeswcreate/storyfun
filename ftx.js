@@ -230,7 +230,8 @@ function ftxModeBar(){
   if(!ftxSession)return;
   const strip=document.createElement("div");
   const label=marketSession?"币圈":"FTX";
-  const back=marketSession && marketDramas[activePage.film?.id] ? activePage.hash :
+  const back=activePage.view==="vote-list"||activePage.view==="vote-all" ? activePage.hash :
+    marketSession && marketDramas[activePage.film?.id] ? activePage.hash :
     marketSession ? (activePage.vote?"#vote":"#studio") : (activePage.vote?"#vote/ftx-verdict":"#studio/ftx-verdict");
   strip.className="ftx-mode";
   strip.innerHTML=`<span>${label}演示 · ${crewActor==="self"?"原账户":htmlText(teamMembers[crewActor].name)}</span>

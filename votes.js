@@ -152,9 +152,19 @@ function activeRounds(film){
     ["proposal","round"].filter(key=>e[key]?.phase==="voting").map(key=>({state,id,r:e[key],idea:key==="proposal"}))));
 }
 function renderVoting(root,view,state){
+  if(view==="vote-detail"){
+    const f=state.film;
+    const back=projectEditAccess(f).canEdit?routeLink("studio-detail",f):routeLink("studio-list");
+    root.innerHTML=`<div class="page catalog-page vote-page">
+      <header class="hub-header"><a class="text-button" ${back}>${icon("left")}故事中心</a>
+        <a class="text-button" ${historyLink(f)}>节点投票历史 ${icon("right")}</a></header>
+      <div class="hub-header"><h1>节点投票</h1></div><section id="ballot-body"></section></div>`;
+    renderVoteAgenda(root.querySelector("#ballot-body"),state);
+    return;
+  }
   const history=view==="vote-history",support=view==="support";
   const states=Array.from(filmStates.values()).filter(s=>!s.film.localProject||hasPublicNodes(s)||openVoteIds(s).length||hasVotingHistory(s));
-  const tabs=[["vote-list","进行中",!history&&!support],["vote-history","历史投票",history],["support","支持剧集",support]];
+  const tabs=[["vote-list","剧集评选",!history&&!support],["vote-history","节点投票历史",history],["support","支持剧集",support]];
   root.innerHTML=`<div class="page catalog-page vote-page"><header class="hub-header"><h1>投票</h1></header>
     <nav class="catalog-tabs sf-nav" aria-label="投票分类">${tabs.map(([v,t,on])=>
       `<a ${routeLink(v)} aria-current="${on?"page":"false"}">${t}</a>`).join("")}</nav>
@@ -162,7 +172,7 @@ function renderVoting(root,view,state){
   const host=root.querySelector("#ballot-body");
   if(support)return versionSupport(host,activePage.film??films.find(f=>!isPresale(f)));
   if(history)return renderVoteHistory(host,states,state);
-  renderVoteAgenda(host,states,state);
+  return renderSeriesPolls(host,activePage.seriesFilter);
 }
 
 // Group only for display. Each proposal keeps its own deadline, weight and result.
@@ -188,42 +198,30 @@ function ballotTitle({state,r,idea,id}){
 function hasVoted(r){
   return walletIsConnected()&&Object.hasOwn(r.votes,demoWallet.address);
 }
-function renderVoteAgenda(host,states,filter){
+function renderVoteAgenda(host,filter){
   const connected=walletIsConnected(),selected=activePage.voteEdition;
-  const topics=states.map(({film})=>({film,items:activeRounds(film)}))
-    .filter(t=>t.items.length||filter?.film.id===t.film.id);
-  const all=topics.filter(t=>!filter||filter.film.id===t.film.id).flatMap(t=>t.items)
-    .filter(item=>selected==null||item.state.edition===selected);
+  const all=activeRounds(filter.film).filter(item=>selected==null||item.state.edition===selected);
   const part=selected==null?null:editions.get(filter.film.id)[selected];
   host.innerHTML=`<div class="agenda-tools">
     <nav class="ballot-types" aria-label="投票类型">${[["all","全部"],["ideas","剧情提案"],["films","成片投票"]].map(([k,t])=>
       `<button type="button" data-kind="${k}" aria-pressed="${k==="all"}">${t}</button>`).join("")}</nav>
-    <select aria-label="筛选叙事" class="sf-input" id="vote-topic">
-      <option value="">全部叙事</option>
-      ${topics.map(({film:f})=>`<option value="${f.id}" ${filter?.film.id===f.id?"selected":""}>${htmlText(f.title)} · $${htmlText(demoMarkets[f.id].symbol)}</option>`).join("")}
-    </select>
+    <span class="node-topic">${htmlText(filter.film.title)}</span>
   </div>
   ${part?`<div class="agenda-scope"><span>${htmlText(editionName(part))}</span>
     <a ${routeLink("vote-detail",part.film)}>查看全部剧集 ${icon("right")}</a></div>`:""}
   <div class="vote-agenda"></div>`;
-  host.querySelector("#vote-topic").onchange=e=>{
-    const kind=host.querySelector("[data-kind][aria-pressed=true]").dataset.kind;
-    navigate(resolveRoute(e.target.value?"#vote/"+e.target.value:"#vote"));
-    if(kind!=="all")main.querySelector('.ballot-types [data-kind="'+kind+'"]')?.click();
-  };
   const agenda=host.querySelector(".vote-agenda");
   function draw(kind){
     const blocks=[];
     const items=all.filter(item=>kind==="all"||item.idea===(kind==="ideas"));
     function row(group,common){
-      const first=group[0],{state,r,idea}=first;
+      const first=group[0],{r,idea}=first;
       const voted=group.filter(item=>hasVoted(item.r)).length;
       const count=idea?group.length:branchEntries(r,true).length;
       const available=group.some(item=>!hasVoted(item.r)&&item.r.snapshotUnits>0);
       const action=voted===group.length?"已投":voted?`已投 ${voted}/${count}`:connected&&!available?"仅查看":"去投票";
       const label=idea?"剧情提案":"成片投票";
       return `<button type="button" class="poll-row" data-block="${blocks.push(group)-1}" aria-haspopup="dialog">
-        <span class="poll-ep">第 ${episodeNo(state)} 集</span>
         <span class="poll-subject"><b>${htmlText(ballotTitle(first))}</b>
           <small>${label} · ${count}${idea?" 条":" 部"}${common?"":" · "+ballotDeadline(r)}</small></span>
         <span class="poll-action${action==="去投票"?" accent":""}">${action} ${icon("right")}</span></button>`;
@@ -239,8 +237,8 @@ function renderVoteAgenda(host,states,filter){
           <h2>${htmlText(seriesName(state))}</h2></div>${common?`<small>${end}</small>`:""}</header>
         ${sorted.map(group=>row(group,common)).join("")}
       </article>`;
-    }).join("")||`<div class="vote-empty"><h2>暂无进行中的投票</h2><a class="button outline" ${filter?historyLink(filter.film):routeLink("vote-history")}>查看历史投票 ${icon("right")}</a>
-      ${!ftxSession&&!all.length?`<a class="text-button" href="?demo=crypto#vote">体验投票演示 ${icon("right")}</a>`:""}</div>`;
+    }).join("")||`<div class="vote-empty"><h2>暂无进行中的投票</h2><a class="button outline" ${historyLink(filter.film)}>查看历史投票 ${icon("right")}</a>
+      ${!ftxSession&&!all.length?`<a class="text-button" href="?demo=crypto${htmlText(activePage.hash)}">体验投票演示 ${icon("right")}</a>`:""}</div>`;
     for(const b of agenda.querySelectorAll("[data-block]")){
       const group=blocks[b.dataset.block];
       b.onclick=()=>showPoll(group,()=>draw(kind));
