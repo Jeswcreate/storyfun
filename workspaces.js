@@ -251,9 +251,7 @@ function renderBranch(host,state,id){
     event.preventDefault();
     event.stopPropagation();
     navigate(resolveRoute(vote.hash));
-    const n=activeRounds(film).filter(x=>activePage.voteEdition==null||x.state.edition===activePage.voteEdition)
-      .findIndex(x=>x.id===id&&x.state.edition===state.edition&&x.idea===(p?.phase==="voting"));
-    host.querySelector(`[data-ballot="${n}"]`)?.scrollIntoView({block:"start"});
+    openNodeBallot(state,id,p?.phase==="voting");
   };
   const borrow=host.querySelector("#borrow-video");
   if(borrow)borrow.onclick=()=>chooseBoard(state,id);

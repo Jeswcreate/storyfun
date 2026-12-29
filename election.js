@@ -83,13 +83,13 @@ function branchEntries(round, approvedOnly = false) {
 }
 
 function branchVoteCount(round,index){
-  return (round.candidates[index].initialVotes||0)+walletVotes(round,index);
+  return roundTo((round.candidates[index].initialVotes||0)+walletVotes(round,index));
 }
 function walletVotes(round,index){
   return round.votes[demoWallet.address]===Number(index)?round.myWeight||0:0;
 }
 function branchVoteTotal(round) {
-  return branchEntries(round, true).reduce((sum, [key]) => sum + branchVoteCount(round, key), 0);
+  return roundTo(branchEntries(round, true).reduce((sum, [key]) => sum + branchVoteCount(round, key), 0));
 }
 
 function branchVersionStatus(election,index){
@@ -108,10 +108,24 @@ function branchVersionStatus(election,index){
 function eligibleToProduce(state,id){
   return (!state.draft[id].parent&&!state.elections[id]?.proposal)||isPresale(state.film)||state.elections[id]?.proposal?.outcome==="winner";
 }
+// Snapshot the demo address when voting opens, independently of wallet connection.
+function ballotOpening(film){
+  return {started:Date.now(),snapshotUnits:account(film).units};
+}
+function migrateOpenBallot(film,r){
+  if(r?.phase!=="voting" || r.snapshotUnits!==undefined)return;
+  // Only real demo trades have a receipt. The seeded history is already in the starting balance.
+  let units=account(film).units;
+  for(const order of book.orders){
+    if(order.id!==film.id || order.receipt==null || order.time<=r.started)continue;
+    units+=order.side==="sell"?order.quantity:-order.quantity;
+  }
+  r.snapshotUnits=Math.max(0,roundTo(units));
+  if(Object.hasOwn(r.votes,demoWallet.address))r.myWeight=r.snapshotUnits;
+  delete r.snapshot;
+}
 function prepareRound(state,e,round){
-  if(round.snapshot!==undefined)return;
-  round.snapshot=account(state.film).snapshot;
-  round.started=Date.now();
+  Object.assign(round,ballotOpening(state.film));
   if(e.current){
     round.candidates[e.current.version]={author:"producer",status:"approved",incumbent:true,initialVotes:e.example||e.trainBallot?320:0};
   }
@@ -131,8 +145,8 @@ function closeExpiredRounds(state){
 }
 function hydrateBallots(state){
   for(const e of Object.values(state.elections)){
-    if(e.round?.phase==="voting"){
-      if(!e.round.snapshot && e.round.votes[demoWallet.address]!==undefined && e.round.snapshot===undefined){
+    if(e.round?.phase==="voting" && e.round.started==null){
+      if(e.round.votes[demoWallet.address]!==undefined){
         e.previousPick=e.round.votes[demoWallet.address];
         e.round.votes={};
       }
@@ -147,11 +161,16 @@ function hydrateBallots(state){
       if(old.includes(p?.candidates?.[0]?.title))p.candidates[0].title=title;
     }
   }
+  // Settle expired records on their original terms before upgrading still-open rounds.
   closeExpiredRounds(state);
+  for(const e of Object.values(state.elections)){
+    migrateOpenBallot(state.film,e.round);
+    migrateOpenBallot(state.film,e.proposal);
+  }
   writeLocal(state.storage.election,state.elections);
 }
-function newProposal(state,title){
-  return {number:1,phase:"voting",title,started:Date.now(),votes:{},snapshot:account(state.film).snapshot,candidates:{0:{status:"approved",title}}};
+function newProposal(state,title,opening=ballotOpening(state.film)){
+  return {number:1,phase:"voting",title,...opening,votes:{},candidates:{0:{status:"approved",title}}};
 }
 function proposalControl(state,id){
   const node=state.draft[id],p=state.elections[id]?.proposal;
@@ -188,8 +207,7 @@ function proposalDialog(state,id,sourceNode=state.elections[id]?.proposal?.sourc
     const title=name||event.currentTarget.elements.heading.value.trim();
     const outline=sheet.querySelector("#outline").value.trim();
     if(!title||!outline)return notify("请填写提案名称和剧情走向");
-    const proposal={...newProposal(state,title),number:(prior?.number||0)+1,crew:group.name,crewId:group.id,
-      snapshot:nextPower(film),outline,sourceNode};
+    const proposal={...newProposal(state,title),number:(prior?.number||0)+1,crew:group.name,crewId:group.id,outline,sourceNode};
     const key=id||appendStoryNode(draft,null,group.id);
     if(!id)Object.assign(draft[key],{title,script:outline});
     if(!saveDraft(state)){
@@ -201,13 +219,13 @@ function proposalDialog(state,id,sourceNode=state.elections[id]?.proposal?.sourc
       return;
     }
     navigate(resolveRoute(routeHash("vote-detail",film)+(hasChapterBallots(film)?"/"+(state.edition+1):"")));
-    main.querySelector("[data-proposal-id='"+key+"']")?.scrollIntoView({block:"center"});
+    openNodeBallot(state,key,true);
   };
 }
 function castBranchVote(state,id,index,voter=demoWallet.address,proposal=false){
   const e=branchElection(state,id),key=proposal?"proposal":"round",r=e[key];
-  if(isPresale(state.film)||!walletIsConnected()||voter!==demoWallet.address||r?.phase!=="voting"||!(r.snapshot>0)||r.candidates[index]?.status!=="approved"||r.votes[voter]!==undefined)return false;
-  return commitBranchElection(state,id,{...e,[key]:{...r,myWeight:r.snapshot,votes:{...r.votes,[voter]:index}}});
+  if(isPresale(state.film)||!walletIsConnected()||voter!==demoWallet.address||r?.phase!=="voting"||Date.now()>=r.started+48*3600000||!(r.snapshotUnits>0)||r.candidates[index]?.status!=="approved"||r.votes[voter]!==undefined)return false;
+  return commitBranchElection(state,id,{...e,[key]:{...r,myWeight:r.snapshotUnits,votes:{...r.votes,[voter]:index}}});
 }
 function closeBallot(state,id,proposal=false){
   const e=state.elections[id],r=proposal?e.proposal:e.round;
@@ -260,8 +278,7 @@ function startRound(state,id){
     e.current={version:index,clip};
     writeLocal(state.storage.production,state.production);
   }
-  r.snapshot=undefined;prepareRound(state,e,r);
-  r.snapshot=nextPower(state.film);
+  prepareRound(state,e,r);
   r.phase="voting";e.round=r;delete e.nextRound;
   commitBranchElection(state,id,e);
 }

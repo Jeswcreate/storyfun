@@ -15,7 +15,7 @@ const pages = {
   "release-demo": { title: "发行演示 · 合约爆仓夜", hash: "#watch/release-demo" },
   "watch-detail": { title: "叙事详情" },
   "vote-list": { title: "投票", vote: true, hash: "#vote" },
-  "vote-all": { title: "全部叙事", vote: true, hash: "#vote/all" },
+  "vote-all": { title: "投票", vote: true, hash: "#vote/all" },
   "vote-history": { title: "历史投票", vote: true, hash: "#vote/history" },
   "vote-detail": { title: "投票", vote: true },
   player: { title: "播放短片", suffix: "/play" },
@@ -79,13 +79,14 @@ function buildFilmState(film,edition=0) {
   initializeCrew(film,state.team);
   seedFtx(state);
   identifyCrews(state);
-  hydrateBallots(state);
   return state;
 }
 
 setupWallet();
 const editions=new Map(projectFilms.map(f=>[f.id,editionNames(f).map((_,i)=>buildFilmState(f,i))]));
 loadChapters();
+// Settle expired votes only after each episode has restored its candidate clips.
+for(const list of editions.values())for(const s of list)hydrateBallots(s);
 const filmStates=new Map([...editions].map(([id,list])=>[id,list[book.choices[id]]||list[0]]));
 let activePage;
 let viewCleanup;
@@ -162,6 +163,7 @@ function resolveRoute(hash) {
   const section = /^#watch\/([a-z0-9-]+)\/(market|trade|vote)(?:\/(create|lock|support|watch|sell))?$/.exec(hash);
   if (section) {
     const film = filmStates.get(section[1])?.film;
+    if(film && section[2]==="trade" && section[3]==="lock")return resolveRoute("#vote/"+film.id);
     if (!film) return;
     if (section[2] === "vote") return resolveRoute(routeHash("vote-detail", film));
     const detail = routes.get(routeHash("watch-detail", film)) ?? { ...pages["watch-detail"], view: "watch-detail", film };

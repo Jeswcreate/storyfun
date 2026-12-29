@@ -90,7 +90,7 @@ function publishedSplits(state,work=false,nodeId){
   }
 }
 function submissionNote(early){
-  return early?"首期制作免提交费、保证金和锁仓投票，完整剧集仍需平台审核。":"提交费永久销毁，保证金另行质押。由当前账户支付，金额待定，本次不扣币。同稿退修不重复收费，正常结束原额退还保证金，仅确认恶意才没收。";
+  return early?"首期制作免提交费、保证金和投票，完整剧集仍需平台审核。":"提交费永久销毁，保证金另行质押。由当前账户支付，金额待定，本次不扣币。同稿退修不重复收费，正常结束原额退还保证金，仅确认恶意才没收。";
 }
 function splitEditor(state,id,g,board,v,refresh,series){
   const {film}=state;

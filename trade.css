@@ -134,14 +134,13 @@ button.position-line:hover {background:var(--panel)}
 .token-quote p.trade-notice {margin-bottom:10px}
 .token-quote .token-presets button.full-exit {color:var(--accent);background:var(--accent-wash)}
 .token-quote .token-wallet:disabled {background:var(--raised)!important;opacity:1;color:var(--muted)}
-.lock-manage,.support-amount {gap:13px}
+.support-amount {gap:13px}
 .qty-input {position:relative}
 .qty-input .sf-input {padding-right:70px}
 .qty-input .text-button {position:absolute;right:4px;bottom:1px;min-height:44px;padding-inline:10px;color:var(--accent)}
-.lock-manage .text-button,.support-amount .text-button,.holding-detail .text-button {min-height:44px;justify-content:center}
-#lock-msg {color:var(--negative)}
+.support-amount .text-button,.holding-detail .text-button {min-height:44px;justify-content:center}
 .fee-breakdown {margin-top:10px}
-.fee-breakdown summary,.holding-detail summary,.lock-manage summary {font-size:14px}
+.fee-breakdown summary,.holding-detail summary {font-size:14px}
 .payout-guide h3 {margin:18px 0 5px;font-size:16px}
 .split-example {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 20px;font-size:14px;margin:14px 0;font-variant-numeric:tabular-nums}
 .split-example>*:not(:nth-child(3n+1)) {text-align:right}
@@ -154,7 +153,7 @@ button.position-line:hover {background:var(--panel)}
   .support-overview {gap:8px 12px}
   .support-overview span {flex:1 0 40%}
   .support-overview strong {display:block}
-  #sheet:has(.holding-detail,.support-amount,.lock-manage) {margin:auto auto 0;inset-block:var(--safe-top) 0;max-width:100vw;width:100%;max-height:calc(100dvh - var(--safe-top) - 12px);border-radius:18px 18px 0 0;padding-bottom:var(--safe-bottom)}
+  #sheet:has(.holding-detail,.support-amount) {margin:auto auto 0;inset-block:var(--safe-top) 0;max-width:100vw;width:100%;max-height:calc(100dvh - var(--safe-top) - 12px);border-radius:18px 18px 0 0;padding-bottom:var(--safe-bottom)}
   .asset-actions .button {padding-inline:8px;font-size:14px}
   .holding-detail .text-button {min-height:40px}
 }

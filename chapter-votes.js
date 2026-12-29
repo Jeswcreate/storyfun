@@ -84,7 +84,7 @@ function seedChapterVotes(s,reels){
   const sample=episodeCase(s);
   if(!sample)return;
   const {film,team,production,draft,elections,storage}=s;
-  const owner=sampleDirector(film,s.head),started=Date.now(),snapshot=account(film).snapshot;
+  const owner=sampleDirector(film,s.head),opening=ballotOpening(film);
   function guest(key){
     const group=ftxByKey.get("ftx-"+key);
     if(!team.data.groups.some(g=>g.id===group.id))team.data.groups.push(structuredClone(group));
@@ -94,7 +94,7 @@ function seedChapterVotes(s,reels){
     const group=guest(key),id="idea-"+s.head+"-"+s.part+"-"+key;
     const entry=elections[id]??={};
     if(!entry.proposal){
-      const p={...newProposal(s,title),sourceNode:sample.sourceNode||"a",crewId:group.id,crew:group.name,outline,started,snapshot};
+      const p={...newProposal(s,title,opening),sourceNode:sample.sourceNode||"a",crewId:group.id,crew:group.name,outline};
       p.candidates[0].initialVotes=votes;
       entry.proposal=p;
     }
@@ -119,9 +119,8 @@ function seedChapterVotes(s,reels){
     if(!seed)continue;
     entry.chapterSample=true;
     entry.history=ftxFirstResult(s,id,0,counts[0]);
-    entry.round={number:2,started,phase:"voting",snapshot,votes:{},focus,
+    entry.round={number:2,...opening,phase:"voting",votes:{},focus,
       candidates:Object.fromEntries(indices.map((k,j)=>[k,{author:data.versions[k].author,
         status:"approved",incumbent:j===0,initialVotes:counts[j]}]))};
   }
-  hydrateBallots(s);
 }

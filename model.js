@@ -38,7 +38,7 @@ function available(film){
   return liquidUnits(account(film));
 }
 function liquidUnits(a){
-  return Math.max(0,roundTo(a.units-a.locked-a.bond));
+  return Math.max(0,roundTo(a.units-a.bond));
 }
 // Describe the existing demo limits. A support allocation is part of the unlocked
 // balance, but the current demo cannot sell ANY of this position after supporting.
@@ -51,9 +51,9 @@ function positionLimits(a){
   const wholeOnly=mixed && !quoteOnly && a.units>0;
   let reason="";
   if(backed>0)reason=`已支持剧集 ${tokenNumber(backed,10)} 枚，该叙事全部持仓暂停卖出，仅可查看报价。`;
-  else if(quoteOnly)reason="购入成本待核对，暂不支持部分卖出。持仓中有锁定数量，目前仅可查看报价。";
+  else if(quoteOnly)reason="购入成本待核对，暂不支持部分卖出。部分持仓用于保证金，目前仅可查看报价。";
   else if(wholeOnly)reason=a.lots>1?"多笔购入的成本待核对，部分卖出仅显示报价。选择「全部」可卖出全部持仓。":"持仓成本待核对，部分卖出仅显示报价。选择「全部」可卖出全部持仓。";
-  else if(!unlocked && a.units)reason="全部持仓已锁定，暂无可卖数量。";
+  else if(!unlocked && a.units)reason="持仓已全部用于保证金，暂无可卖数量。";
   return {unlocked,backed,free,quoteOnly,wholeOnly,reason};
 }
 function purchaseNotice(a){
@@ -121,7 +121,7 @@ function addWalletExamples(){
   for(const [id,amount,date] of examples){
     const f=films.find(item=>item.id===id), a=book.accounts[id];
     if(!f || !a || book.sales[id] || book.orders.some(o=>o.id===id))continue;
-    if(a.units || a.lots || a.cost!==0 || a.locked || a.bond || a.proven || Object.values(a.support).some(Boolean))continue;
+    if(a.units || a.lots || a.cost!==0 || a.bond || a.proven || Object.values(a.support).some(Boolean))continue;
     const market=demoMarkets[id], price=salePrice(f);
     const status={presale:"held",verification:"held",refund:"refund",open:"issued"}[saleStage(f)];
     if(!status || !price || (status==="issued" && !market.opening))continue;
@@ -136,6 +136,7 @@ function addWalletExamples(){
   book.orders.unshift(...history.sort((a,b)=>a.time-b.time));
 }
 function setupWallet(){
+  let migrated=false;
   for(const film of projectFilms){
     openingMarket(film);
     const m=demoMarkets[film.id];
@@ -144,17 +145,22 @@ function setupWallet(){
     const demo=ftxSession&&film.id===ftxId;
     const rehearsal=marketSession&&marketDramas[film.id];
     const units=rehearsal?m.editMinimum+300000:demo?800000:early&&!legacy ? 0 : m.balance;
-    const locked=rehearsal||demo||[trainId,"fog-harbor"].includes(film.id)?6000:0;
     const a=book.accounts[film.id] ??= {
-      units,locked,bond:0,days:locked?90:0,snapshot:locked/2,
+      units,bond:0,
       // Only pre-defined single lots carry a known cost. No reconstruction from a past market value.
       cost:legacy?null:units*.01,lots:units?1:0,support:{}
     };
+    // 旧版冻结的剧币一直计入总持仓。移除限制即可，不重复加币。
+    if("locked" in a || "locks" in a || "snapshot" in a){
+      delete a.locked;delete a.locks;delete a.days;delete a.snapshot;
+      migrated=true;
+    }
     m.balance=a.units;
   }
   addWalletExamples();
   book.cash ??= demoWallet.ethBalance*demoEthInUsd;
   demoWallet.ethBalance=book.cash/demoEthInUsd;
+  if(migrated)persistModel();
 }
 function viewingCost(film){return walletIsConnected()?account(film).cost:null;}
 function mayWatch(film){return !isPresale(film) && (viewingCost(film)>=5||walletIsConnected()&&account(film).proven);}
@@ -295,10 +301,9 @@ function transactionResult(f,q,intent,realized) {
   const actions={
     watch:watch?`<button data-next="watch">继续观看</button>`:"",
     create:studio?`<a data-next="create" ${routeLink("studio-detail",f)}>进入共创</a>`:"",
-    support:`<a data-next="support" href="#vote/support/${f.id}" data-route>支持剧集</a>`,
-    lock:`<button data-next="lock">管理锁仓</button>`
+    support:`<a data-next="support" href="#vote/support/${f.id}" data-route>支持剧集</a>`
   };
-  const next=[...new Set([intent,"watch","create","support","lock"])].map(key=>actions[key]).filter(Boolean);
+  const next=[...new Set([intent,"watch","create","support"])].map(key=>actions[key]).filter(Boolean);
   openSheet(buy?"买入成功":"卖出成功",`<div class="sf-stack trade-result">
     <h3>${buy?"买入":"卖出"} ${tokenNumber(q.quantity,10)} $${symbol}</h3>
     ${detailRows([[buy?"实际支付":"实际收到",cashAmount(buy?q.payment:q.net)],["当前持仓",tokenNumber(account(f).units,10)+" $"+symbol],
@@ -308,8 +313,6 @@ function transactionResult(f,q,intent,realized) {
     <a class="text-button" href="#wallet/orders" data-route>查看交易记录 ${icon("right")}</a></div>`);
   const play=sheet.querySelector('[data-next="watch"]');
   if(play)play.onclick=()=>playEpisode(latestEpisode(f));
-  const lock=sheet.querySelector('[data-next="lock"]');
-  if(lock)lock.onclick=()=>lockDialog(f);
 }
 
 function confirmTrade(f,q,afterTrade){

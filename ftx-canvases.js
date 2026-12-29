@@ -128,7 +128,7 @@ function attachFtxBallot(state,id,first,entry,include,winner){
   if(entry.demoContest)return; // Rebuild assets on reload, never reopen a finished ballot.
   if(!Object.keys(entry.history||{}).length)entry.history=ftxFirstResult(state,id,first,[2540,2340,2780][edition]);
   entry.demoContest=true;
-  entry.round={number:2,phase:"voting",started:Date.now(),snapshot:account(film).snapshot,
+  entry.round={number:2,phase:"voting",...ballotOpening(film),
     votes:{},focus:c.focus,candidates:{
       [first]:{status:"approved",author:versions[first].author,incumbent:true,initialVotes:c.counts[0]},
       [index]:{status:"approved",author:versions[index].author,initialVotes:c.counts[1]}

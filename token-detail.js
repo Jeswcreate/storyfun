@@ -278,7 +278,7 @@ function showQuoteAccess(host, film, fill) {
   const play=watch && routes.has(routeHash("player",film))?latestEpisode(film):null;
   const gap=roundTo(editMinimum-balance);
   const intent=activePage.tradeIntent;
-  const prompt={support:"购入后可前往支持剧集",lock:"购入后需另行锁仓，新增票权下一轮生效"}[intent];
+  const prompt=intent==="support"?"购入后可前往支持剧集":"";
   panel.innerHTML=`<div><span>当前持仓</span><strong>${tokenNumber(balance)} $${symbol}</strong></div>
     <div class="goal-line"><span>观影<small>${a.cost===null?(watch?"已达标":"成本待核对"):watch?"本金 "+accessMoney(a.cost):"本金还差 "+accessMoney(roundTo(5-a.cost))}</small></span>
     ${play?`<button type="button" data-watch-access>${icon("play")}${play.progress.started?"继续观看":"开始观看"}</button>`:
@@ -427,7 +427,7 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
     find("[data-sell-impact]").innerHTML=!buying&&connected&&!invalid&&!over&&!unresolved?sellPreview(a,quantity,minimum):"";
     const payUnit=buying?"USD":data.symbol;
     find("[data-token-amount-label]").textContent=buying?"买入本金":"卖出数量";
-    const label=buying?"可用":limits.quoteOnly?"未锁定":limits.wholeOnly?"整仓":"可卖";
+    const label=buying?"可用":limits.quoteOnly?"可用":limits.wholeOnly?"整仓":"可卖";
     find("[data-token-balance]").textContent=connected?label+" "+tokenNumber(buying?ledger.cash:balance,balance<.0001?10:6)+" "+payUnit:"未连接";
     find("[data-token-pay-unit]").textContent=payUnit;
     find("[data-token-estimate-label]").textContent=buying?"预计买入":unresolved?"参考成交额":"预计成交额";
@@ -436,11 +436,10 @@ function bindTradeForm(host, data, { ledger, position, connected, confirmOrder, 
     find("[data-token-total-label]").textContent=buying?"合计支付":unresolved?"预计实收":"卖出实收";
     find("[data-token-pay-summary]").textContent=invalid?"—":cashAmount(buying?payment:net);
     const note=find("[data-token-wallet-note]");
-    const locked=[a.locked&&"ve 锁仓 "+tokenNumber(a.locked,10)+" 枚",a.bond&&"保证金 "+tokenNumber(a.bond,10)+" 枚"].filter(Boolean).join("、");
-    note.textContent=!connected?"连接演示钱包后可交易。":over?(buying?"余额不足，实付金额包含手续费。":"超过未锁定数量。"):
+    note.textContent=!connected?"连接演示钱包后可交易。":over?(buying?"余额不足，实付金额包含手续费。":"超过可用数量。"):
       invalid&&amount.value?"请输入有效的正数。":buying?purchaseNotice(a):
       !a.units?"当前没有持仓，可输入数量查看参考报价。":
-      locked?locked+"，不可卖出。":unresolved?"":"普通卖出不退预售创作费。";
+      a.bond?"保证金 "+tokenNumber(a.bond,10)+" 枚，不可卖出。":unresolved?"":"普通卖出不退预售创作费。";
     note.hidden=!note.textContent;
     note.classList.toggle("trade-error",connected && (over || invalid && !!amount.value));
     wallet.textContent=!connected?"连接钱包":!buying&&!balance?"暂无可卖数量":

@@ -341,9 +341,8 @@ function positionInfo(f){
 }
 function holdingBreakdown(a,limits) {
   const parts=[
-    ["可支持或锁仓",limits.free,"var(--accent)"],
+    ["可支持剧集",limits.free,"var(--accent)"],
     ["已支持剧集",limits.backed,"#62c4c5"],
-    ["ve 锁仓",a.locked,"#ac9eff"],
     ["提交保证金",a.bond,"#ffbe77"]
   ].filter(([,n],i)=>i===0||n);
   if(parts.length===1)return "";
@@ -375,15 +374,12 @@ function assetDetail(f,showTrades){
     ${limits.reason&&trade?`<p class="trade-notice">${limits.reason}</p>`:""}
     ${trade?`<div class="asset-actions">
       <a class="button primary" ${storySectionLink(f,"trade")}>买入</a>
-      <a class="button outline" ${storySectionLink(f,"trade/sell")}>${limits.quoteOnly||!limits.unlocked?"卖出报价":limits.wholeOnly?"全部卖出":"卖出"}</a>
-      <button class="button outline" id="lock-ve">锁仓</button></div>
+      <a class="button outline" ${storySectionLink(f,"trade/sell")}>${limits.quoteOnly||!limits.unlocked?"卖出报价":limits.wholeOnly?"全部卖出":"卖出"}</a></div>
       <a class="text-button" data-route href="#vote/support/${f.id}">支持剧集 ${icon("right")}</a>`:releaseLink(f)}
     <details><summary>市价下跌会影响观影吗？</summary><p>观影看剩余购入本金。单笔买入 500 枚，每枚 $0.01，市值跌到 $2.50 也能继续看。卖出 100 枚后本金剩 $4，下次核验需补足。</p></details>
   </div>`);
   const orders=sheet.querySelector("#holding-trades");
   if(orders)orders.onclick=()=>{sheet.close();showTrades(f.id);};
-  const lock=sheet.querySelector("#lock-ve");
-  if(lock)lock.onclick=()=>lockDialog(f);
 }
 
 function positionList(assets){

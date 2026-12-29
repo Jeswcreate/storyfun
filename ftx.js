@@ -134,8 +134,7 @@ function seedFtx(state){
   const base="pitch-"+ftxEpisodes[edition].reel;
   const firstProposal=elections[base]?.proposal;
   const running=firstProposal?.phase==="voting" && Date.now()<firstProposal.started+48*3600000;
-  const started=running?firstProposal.started:Date.now();
-  const snapshot=running?firstProposal.snapshot:account(film).snapshot;
+  const opening=running?{started:firstProposal.started,snapshotUnits:firstProposal.snapshotUnits}:ballotOpening(film);
   example.pitches.forEach(([key,title,outline,votes],i)=>{
     const group=ftxByKey.get("ftx-"+key),id=i?base+"-"+key:base;
     if(!team.data.groups.some(g=>g.id===group.id))team.data.groups.push(structuredClone(group));
@@ -143,7 +142,7 @@ function seedFtx(state){
     state.draftBase[id]??=structuredClone(draft[id]);
     const entry=elections[id]??={};
     if(!entry.proposal){
-      const proposal={...newProposal(state,title),crew:group.name,crewId:group.id,outline,started,snapshot};
+      const proposal={...newProposal(state,title,opening),crew:group.name,crewId:group.id,outline};
       proposal.candidates[0].initialVotes=votes;
       entry.proposal=proposal;
     }
@@ -170,9 +169,9 @@ function seedFtx(state){
     entry.lineup=lineup;
     if(prior&&!untouched)continue;
     if(!prior){
-      const started=Date.now(),votes=[3260,2940,3570][edition];
+      const votes=[3260,2940,3570][edition];
       entry.history=ftxFirstResult(state,id,first,votes);
-      entry.round={number:2,phase:"voting",started,snapshot:account(film).snapshot,votes:{}};
+      entry.round={number:2,phase:"voting",...ballotOpening(film),votes:{}};
     }
     entry.round.focus=example.focus;
     entry.round.candidates=Object.fromEntries(indices.map((index,j)=>[index,{
@@ -299,14 +298,3 @@ function ftxWork(state){
   </section>`;
 }
 
-function voteSeriesTabs(film,selected){
-  if(!hasChapterBallots(film))return "";
-  const current=editions.get(film.id)[selected];
-  const all=publicSeries(film).filter(s=>!s.publication||activeRounds(film).some(a=>seriesKey(a.state)===seriesKey(s))||current&&seriesKey(current)===seriesKey(s));
-  const parts=current?chapterList(current):[];
-  return `<nav class="sf-tabs ftx-tabs" aria-label="按剧集查看投票">
-    <a ${routeLink("vote-detail",film)} aria-current="${!current?"page":"false"}">全部</a>
-    ${all.map(s=>`<a ${seriesVoteLink(s)} aria-current="${current&&seriesKey(current)===seriesKey(s)?"page":"false"}">${htmlText(seriesName(s))}</a>`).join("")}
-  </nav>
-  ${parts.length>1?`<nav class="sf-tabs ballot-parts" aria-label="按集数查看投票">${parts.map(p=>`<a ${seriesVoteLink(p)} aria-current="${p===current?"page":"false"}">第 ${episodeNo(p)} 集 <span>${htmlText(episodeTitle(p))}</span></a>`).join("")}</nav>`:""}`;
-}

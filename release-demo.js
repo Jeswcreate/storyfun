@@ -152,7 +152,7 @@ function renderReleaseDemo(main, showVerification=false) {
         stage=deadline().status;
         if (stage==="open") {
           market={cash:roundTo(initialCash-(order?.payment||0)),position:{
-            units:order?.quantity||0, cost:order?.amount||0, lots:order?1:0, locked:0, bond:0, support:{}
+            units:order?.quantity||0, cost:order?.amount||0, lots:order?1:0, bond:0, support:{}
           }};
         }
         break;
